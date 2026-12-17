@@ -1,0 +1,59 @@
+groups:
+  - name: liyun-availability
+    rules:
+      - alert: LiyunApiOffline
+        expr: up{job="liyun"} == 0 or absent(up{job="liyun"})
+        for: 90s
+        labels: {severity: critical}
+        annotations:
+          summary: 业务服务的监控端点持续不可达
+          description: 在宝塔中检查业务容器的运行状态、启动日志与数据库连接。
+      - alert: LiyunPreviewFailed
+        expr: liyun_preview_ready == 0
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: 模拟订单、消息、搜索或审批检查未通过
+          description: 检查业务日志中的 Preview status 以及基础服务容器。
+      - alert: LiyunSearchFallback
+        expr: liyun_search_ready == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: 商品搜索正在使用数据库回退
+          description: 检查搜索容器状态、索引刷新日志及存储容量。
+      - alert: LiyunEventStalled
+        expr: liyun_mq_oldest_seconds > 180 or liyun_mq_backlog > 150
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: 订单消息有积压
+          description: 检查队列连接和消费端，核对消息重试情况。
+      - alert: LiyunManualReview
+        expr: liyun_mq_parked > 0 or liyun_sharing_review > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: 有消息或分账任务需人工核对
+          description: 先核实订单和分账流水的最终状态，再按业务流程处理。
+      - alert: LiyunMaintenanceDelayed
+        expr: time() - liyun_maintenance_success_timestamp > 180
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: 后台对账或订单维护任务长时间未成功
+          description: 检查维护任务错误计数及服务日志。
+      - alert: LiyunRequestErrors
+        expr: sum(rate(http_server_requests_seconds_count{job="liyun",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="liyun"}[5m])), 0.1) > 0.02
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: 服务端请求错误率超过百分之二
+          description: 核对 5xx 请求及关联服务日志。
+      - alert: LiyunHeapPressure
+        expr: sum(jvm_memory_used_bytes{job="liyun",area="heap"}) / clamp_min(sum(jvm_memory_max_bytes{job="liyun",area="heap"} > 0),1) > 0.85
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Java 堆内存占用持续高于百分之八十五
+          description: 查看近期请求量、回收情况和容器资源用量。

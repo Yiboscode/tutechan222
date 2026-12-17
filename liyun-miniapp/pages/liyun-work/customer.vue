@@ -1,0 +1,762 @@
+<template>
+  <s-layout title="商城与订水" :on-share-app-message="false">
+    <view class="work market">
+      <WorkState v-if="!me" :error="error" @retry="refresh" />
+      <template v-else>
+        <view class="spread account-bar">
+          <text class="muted grow"
+            >{{ me.name }} · {{ caps.sandbox ? '模拟数据' : '会员服务' }}</text
+          >
+          <text class="link" @tap="openPage(root + 'index')">我的工作台 ›</text>
+        </view>
+        <view class="tabs">
+          <view
+            v-for="key in tabKeys"
+            :key="key"
+            :class="['tab', { active: tab === key }]"
+            @tap="switchTab(key)"
+          >
+            {{ shoppingTabs[key]
+            }}<text v-if="key === 'cart' && cart.items.length">·{{ cart.items.length }}</text>
+          </view>
+        </view>
+        <view v-if="tab === 'water' || tab === 'goods'" class="block scene">
+          <image
+            class="bg"
+            :src="tab === 'goods' ? '/static/liyun/tea-product.jpg' : '/static/liyun/spring.jpg'"
+            mode="aspectFill"
+          />
+          <view class="tint"></view>
+          <view class="intro"
+            ><text class="caption">澧 沄 臻 品</text>
+            <text class="headline">{{ tab === 'goods' ? '土特产商城' : '社区订水' }}</text>
+            <text class="caption">{{
+              tab === 'goods' ? '山野风物 · 产地直送' : '社区门店配送到家'
+            }}</text></view
+          >
+        </view>
+        <view v-if="tab !== 'orders'" class="block destination" @tap="drawer = 'address'">
+          <view class="line"
+            ><uni-icons type="location" color="#08786d" size="22" />
+            <view class="grow"
+              ><text class="mini">{{
+                tab === 'ticket' ? '核对服务门店所属地址' : '收货地址'
+              }}</text>
+              <text class="strong">{{ selected?.detail || '新增收货地址' }}</text>
+              <text v-if="selected" class="muted"
+                >{{ selected.name }} · {{ selected.phone }}</text
+              ></view
+            >
+            <text class="link">选择 ›</text></view
+          >
+        </view>
+        <view v-if="tab === 'ticket'" class="block hero">
+          <view class="spread"
+            ><text class="muted">可用水票</text><text class="badge">电子水票</text></view
+          >
+          <view class="spread gap"
+            ><text class="headline">{{ tickets.total }} 桶</text>
+            <button class="btn soft sm" :disabled="busy || !tickets.total" @tap="showCode(false)"
+              >出示核销码</button
+            >
+          </view>
+          <view v-for="point in tickets.stores" :key="point.store_id" class="spread gap">
+            <text class="mini">{{ point.store_name }}</text
+            ><text class="mini">余 {{ point.remaining }} 桶</text>
+          </view>
+          <text class="sub">付款后存入账户。到店或送水时向工作人员出示核销码。</text>
+        </view>
+        <view v-if="tab === 'water' && progress.available_gifts > 0" class="block spread">
+          <text class="strong">可兑换赠水 {{ progress.available_gifts }} 桶</text>
+          <button class="btn sm soft" :disabled="busy" @tap="redeem">兑换一桶</button>
+        </view>
+        <view v-if="tab === 'orders' && messages.length" class="block message-list">
+          <view class="spread" @tap="expanded = !expanded">
+            <text class="strong">订单通知</text>
+            <text class="link">{{ expanded ? '收起' : '查看最近通知' }}</text>
+          </view>
+          <view v-for="event in (expanded ? messages : messages.slice(0, 1))" :key="event.event_id" class="notice">
+            <text>{{ event.message }}</text>
+            <text class="mini">{{ event.number }} · {{ dateText(event.created_at * 1000, true) }}</text>
+          </view>
+        </view>
+        <BuyerOrders
+          v-if="tab === 'orders'"
+          :orders="list"
+          :busy="busy"
+          :more="more"
+          @more="loadMore"
+          @refresh="refresh"
+          @act="orderAction"
+        />
+        <template v-else>
+          <view class="spread list-head">
+            <text class="strong">{{ titles[tab] }}</text>
+            <text class="link" @tap="refresh">刷新</text>
+          </view>
+          <view class="line search" v-if="tab === 'goods'">
+            <input
+              class="input grow"
+              placeholder="搜索特产"
+              v-model="query"
+              confirm-type="search"
+              @confirm="search"
+            />
+            <button class="btn sm soft" :disabled="busy" @tap="search">搜索</button>
+          </view>
+          <view v-if="!list.length" class="block empty">
+            <text class="strong">{{ tab === 'cart' ? '购物车还是空的' : '暂无可购买的商品' }}</text>
+            <button v-if="tab === 'cart'" class="btn soft gap" @tap="switchTab('goods')"
+              >逛土特产商城</button
+            >
+          </view>
+          <view v-for="item in list" :key="item.id" class="block offer">
+            <view class="line">
+              <image class="picture" :src="(preview() && item.photo) || cover(item, configured)" mode="aspectFill" />
+              <view class="grow">
+                <text class="strong">{{ item.name }}{{ tab === 'ticket' ? ' · 水票' : '' }}</text>
+                <text class="muted">{{ item.merchant_name }}</text>
+                <view class="spread gap"
+                  ><text class="cost">{{ money(item.price_cents) }}</text>
+                  <text class="mini">余 {{ item.stock }} 件</text></view
+                >
+              </view>
+            </view>
+            <view class="spread divider">
+              <view class="line step">
+                <button :disabled="busy || qty(item) <= 1" @tap="adjust(item, -1)">−</button>
+                <text class="num">{{ qty(item) }}</text>
+                <button :disabled="busy || qty(item) >= item.stock" @tap="adjust(item, 1)"
+                  >＋</button
+                >
+              </view>
+              <text v-if="tab === 'cart'" class="link negative" @tap="remove(item)">移除</text>
+              <text v-if="tab === 'goods'" class="link" @tap="add(item)">加购</text>
+              <button
+                v-if="tab !== 'cart'"
+                :disabled="busy || !item.stock"
+                class="btn sm"
+                @tap="quote(item)"
+                >{{ buyText[tab] }}</button
+              >
+            </view>
+          </view>
+          <button v-if="more" class="btn plain" :disabled="busy" @tap="loadMore">更多商品</button>
+          <view class="block spread" v-if="tab === 'cart' && list.length">
+            <view
+              ><text class="muted">共 {{ list.length }} 种商品</text
+              ><text class="cost">{{ money(cart.total_cents) }}</text></view
+            >
+            <button class="btn" :disabled="busy" @tap="quote()">去结算</button>
+          </view>
+          <view v-if="tab === 'ticket' && tickets.redemptions?.length" class="block">
+            <text class="strong">最近核销</text>
+            <view class="pair" v-for="record in tickets.redemptions" :key="record.batch_id">
+              <view
+                ><text>{{ record.store_name }}</text
+                ><text class="mini">{{ dateText(record.created_at * 1000, true) }}</text></view
+              >
+              <text>−{{ record.quantity }} 桶</text>
+            </view>
+          </view>
+        </template>
+
+        <DeliveryAddress
+          v-if="drawer === 'address'"
+          :addresses="addresses"
+          :communities="communities"
+          :current="selected?.id"
+          :busy="busy"
+          @close="close"
+          @select="select"
+          @add="addAddress"
+        />
+        <ShopSheet v-if="drawer === 'quote'" title="确认订单" :busy="busy" @close="close">
+          <text class="sub">{{ selected.name }} · {{ selected.phone }}</text
+          ><text class="strong">{{ selected.detail }}</text>
+          <view class="divider" v-for="(group, index) in estimate.groups" :key="group.merchant_id">
+            <text v-if="estimate.groups.length > 1" class="badge">分单 {{ index + 1 }}</text>
+            <view v-for="line in group.items" :key="line.product_id" class="pair">
+              <view class="grow"
+                ><text>{{ line.name }}{{ kind === 'ticket' ? ' · 水票' : '' }}</text
+                ><text class="muted"
+                  >{{ money(line.price_cents) }} × {{ line.quantity }}</text
+                ></view
+              >
+              <text>{{ money(line.price_cents * line.quantity) }}</text>
+            </view>
+          </view>
+          <view class="spread gap"
+            ><text class="muted"
+              >合计 {{ estimate.quantity }} 件 · {{ estimate.groups.length }} 笔订单</text
+            ><text class="cost">{{ money(estimate.total_cents) }}</text></view
+          >
+          <text v-if="estimate.groups.length > 1" class="notice"
+            >将按商家拆单，提交后请分别付款。</text
+          >
+          <button :disabled="busy" class="btn gap" @tap="place">提交订单</button>
+        </ShopSheet>
+        <ShopSheet v-if="drawer === 'pay'" title="收银台" :busy="busy" @close="close">
+          <view class="center gap"
+            ><text class="muted">应付金额</text
+            ><text class="headline">{{ money(order.total_cents) }}</text></view
+          >
+          <template v-if="qr">
+            <image class="code" :src="qr" mode="aspectFit" />
+            <text class="muted center">请使用微信扫码，付款后查询订单状态。</text>
+            <button class="btn gap" @tap="checkPaid" :disabled="busy">查询付款结果</button>
+          </template>
+          <template v-else>
+            <view v-if="checking" class="gap">
+              <text v-if="methods.length" class="muted center">订单暂未付款，可继续使用原支付方式。若已扣款，请先查询结果。</text>
+              <text v-else class="muted center">已发起{{ checking === 'wechat' ? '微信' : '支付宝' }}支付，请先核对付款结果。</text>
+              <button class="btn gap" @tap="checkPaid" :disabled="busy">查询付款结果</button>
+            </view>
+            <text class="notice" v-else-if="!methods.length">{{ paymentHint }}</text>
+            <button
+              v-for="method in methods"
+              :key="method.id"
+              :disabled="busy"
+              class="btn soft gap"
+              @tap="pay(method)"
+              >{{ checking ? '继续使用' : '' }}{{ method.name }}</button
+            >
+            <text v-if="hasSimulation" class="mini center gap">模拟付款不会扣款</text>
+          </template>
+        </ShopSheet>
+        <ShopSheet v-if="drawer === 'code'" title="电子水票核销码" :busy="busy" @close="close">
+          <WaterQr v-if="preview() && holder.scene && seconds > 0" :value="holder.scene" />
+          <image
+            v-if="holder.image && seconds > 0"
+            :src="holder.image"
+            class="code"
+            mode="aspectFit"
+          />
+          <view class="center gap"
+            ><text class="strong mono" selectable>{{
+              seconds > 0 ? (preview() ? '' : holder.scene) : '核销码已过期'
+            }}</text>
+            <text v-if="seconds > 0" class="muted">{{ seconds }} 秒后失效</text></view
+          >
+          <text class="notice">{{ holder.note }}</text>
+          <button class="btn soft gap" :disabled="busy" @tap="showCode(true)">更换核销码</button>
+        </ShopSheet>
+        <ShopSheet v-if="drawer === 'review'" title="评价订单" :busy="busy" @close="close">
+          <view class="line gap"
+            ><text class="muted">评分</text>
+            <view v-for="n in 5" :key="n" @tap="rating = n"
+              ><uni-icons :type="rating >= n ? 'star-filled' : 'star'" size="27" color="#ebaf35"
+            /></view>
+          </view>
+          <textarea
+            class="area"
+            v-model="comment"
+            maxlength="500"
+            placeholder="说说商品和服务体验"
+          />
+          <button class="btn gap" :disabled="busy" @tap="review">提交评价</button>
+        </ShopSheet>
+      </template>
+    </view>
+  </s-layout>
+</template>
+<script setup>
+  import { ref, computed } from 'vue';
+  import { onLoad, onHide, onUnload } from '@dcloudio/uni-app';
+  import { useWork, request, configured, preview, toast, path, root, openPage, confirm } from './work.js';
+  import { createKey, money, dateText } from './model.js';
+  import { allowedPayments, retryPayments, browserKind, shoppingTabs, checkoutPath, purchaseBody, cover } from './shopping.js';
+  import { payOrder, refreshPayment, resumePayment, clearPayment } from './payments.js';
+  import WorkState from './WorkState.vue';
+  import ShopSheet from './ShopSheet.vue';
+  import BuyerOrders from './BuyerOrders.vue';
+  import DeliveryAddress from './DeliveryAddress.vue';
+  import WaterQr from '../liyun-water/WaterQr.vue';
+
+  const tabKeys = Object.keys(shoppingTabs),
+    tab = ref('water');
+  const titles = { water: '门店可送', ticket: '购买水票', goods: '产地好物', cart: '购物车' };
+  const buyText = { water: '立即订水', ticket: '购买水票', goods: '立即购买' };
+  const messages = ref([]), expanded = ref(false);
+  const list = ref([]),
+    cart = ref({ items: [] }),
+    addresses = ref([]),
+    communities = ref([]),
+    caps = ref({}),
+    tickets = ref({}),
+    progress = ref({});
+  const quantities = ref({}),
+    addressId = ref(''),
+    more = ref(false),
+    query = ref(''),
+    drawer = ref(''),
+    estimate = ref({}),
+    kind = ref('');
+  const order = ref({}),
+    qr = ref(''),
+    holder = ref({}),
+    seconds = ref(0),
+    rating = ref(5),
+    comment = ref('');
+  let client = 'unsupported';
+  // #ifdef H5
+  client = browserKind(navigator.userAgent);
+  // #endif
+  // #ifdef MP-WEIXIN
+  client = 'mp-weixin';
+  // #endif
+  const paymentHint = client === 'wechat-browser'
+    ? '请进入微信小程序完成支付，或在手机浏览器中打开商城。'
+    : '该商家在当前客户端暂无可用的支付方式，订单已保留。';
+  const checking = ref('');
+  const available = ref([]);
+  let pageNumber = 1,
+    filter = '',
+    openAddresses = false,
+    receipt = null,
+    timer = null,
+    account = '',
+    giftKey = '';
+  const methods = computed(() => checking.value
+    ? retryPayments(available.value, checking.value, order.value.provider_state)
+    : available.value);
+  async function cashier(row) {
+    const info = await request('/payments/methods?orderId=' + path(row.id));
+    available.value = allowedPayments({
+      payment_methods: info.methods, payments: true, sandbox: info.simulation && caps.value.sandbox,
+    }, client);
+    order.value = row;
+    qr.value = '';
+    const pending = resumePayment(account);
+    checking.value = pending?.id === row.id ? pending.method : '';
+    drawer.value = 'pay';
+  }
+  const hasSimulation = computed(() => methods.value.some((m) => m.simulated));
+  const selected = computed(
+    () =>
+      addresses.value.find((a) => a.id === addressId.value) ||
+      addresses.value.find((a) => a.is_default) ||
+      addresses.value[0],
+  );
+  onLoad((q) => {
+    if (tabKeys.includes(q?.tab)) tab.value = q.tab;
+    openAddresses = q?.tab === 'addresses';
+  });
+  function clearCode() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    holder.value = {};
+    seconds.value = 0;
+  }
+  function close() {
+    drawer.value = '';
+    clearCode();
+    qr.value = '';
+    checking.value = '';
+    available.value = [];
+    receipt = null;
+    estimate.value = {};
+  }
+  onHide(clearCode);
+  onUnload(clearCode);
+  const { me, error, busy, refresh, run } = useWork('customer', async (person) => {
+    close();
+    if (person.id !== account) {
+      addressId.value = '';
+      messages.value = [];
+      expanded.value = false;
+      account = person.id;
+      giftKey = '';
+      query.value = '';
+      filter = '';
+    }
+    const [a, b, c, d] = await Promise.all([
+      request('/addresses'),
+      request('/bootstrap'),
+      request('/cart'),
+      request('/communities?city_id=' + path(person.city_id || '')),
+    ]);
+    addresses.value = a.items;
+    caps.value = b.capabilities;
+    cart.value = c;
+    communities.value = d.items;
+    await read(person);
+    if (openAddresses) {
+      drawer.value = 'address';
+      openAddresses = false;
+    } else if (tab.value === 'orders' && !preview()) {
+      const pending = resumePayment(person.id);
+      if (pending) {
+        try {
+          const row = await refreshPayment(pending.id, pending.method);
+          if (row.id !== pending.id || row.user_id !== person.id) throw new Error('账户已切换，请刷新订单');
+          if (row.status === 'pending_payment') await cashier(row);
+          else await paid(row, person);
+        } catch (e) {
+          if (e.status === 404) clearPayment(pending.id);
+          toast('付款状态待确认，请从订单中重新查询');
+        }
+      }
+    }
+  });
+
+  let readSequence = 0;
+  async function read(person, number = 1, mode = tab.value) {
+    const generation = ++readSequence;
+    let results,
+      next = false;
+    if (mode === 'goods' || mode === 'orders') {
+      const endpoint =
+        mode === 'goods'
+          ? '/catalog/products?city_id=' +
+            path(selected.value?.city_id || person.city_id || '') +
+            '&q=' +
+            path(filter)
+          : '/orders?kind=';
+      const data = await request(endpoint + '&page=' + number + '&page_size=20');
+      results = data.items;
+      next = number * 20 < data.total;
+    } else if (mode === 'cart') results = cart.value.items;
+    else {
+      const data = await request('/water');
+      if (generation !== readSequence) return;
+      results = data.products;
+      tickets.value = data.tickets;
+      progress.value = data.progress;
+    }
+    if (generation !== readSequence) return;
+    if (mode === 'orders' && number === 1) {
+      expanded.value = false;
+      // Notifications must not block the main order list or leak across account switches.
+      if (preview()) {
+        messages.value = results.slice(0, 5).map((row) => ({
+          event_id: row.id, number: row.number, created_at: row.created_at, message: '订单已提交',
+        }));
+      } else {
+        const user = person.id;
+        request('/work/inbox').then((items) => {
+          if (generation === readSequence && account === user) messages.value = items;
+        }).catch(() => {
+          if (generation === readSequence && account === user) messages.value = [];
+        });
+      }
+    }
+    tab.value = mode;
+    if (number === 1) quantities.value = {};
+    list.value = number === 1 ? results : list.value.concat(results);
+    pageNumber = number;
+    more.value = next;
+  }
+  async function showTab(mode, person) {
+    await read(person, 1, mode);
+  }
+  const switchTab = (mode) => run((person) => showTab(mode, person));
+  const loadMore = () => run((person) => read(person, pageNumber + 1));
+  const search = () =>
+    run((person) => {
+      filter = query.value.trim();
+      return read(person);
+    });
+  const qty = (item) => (tab.value === 'cart' ? item.quantity : quantities.value[item.id] || 1);
+
+  async function chooseAddress(address, person) {
+    addressId.value = address.id;
+    giftKey = '';
+    close();
+    if (tab.value === 'goods') await read(person);
+  }
+  function select(addr) {
+    run((person) => chooseAddress(addr, person));
+  }
+  function addAddress(data) {
+    run(async (person) => {
+      const added = await request('/addresses', data);
+      addresses.value.unshift(added);
+      await chooseAddress(added, person);
+      toast('已选用新地址');
+    });
+  }
+  function changeCart(next) {
+    cart.value = next;
+    if (tab.value === 'cart') list.value = next.items;
+  }
+  function adjust(item, delta) {
+    if (busy.value) return;
+    const quantity = qty(item) + delta;
+    if (quantity < 1 || quantity > Math.min(item.stock, tab.value === 'ticket' ? 1000 : 10000))
+      return;
+    if (tab.value === 'cart')
+      run(async () =>
+        changeCart(await request('/cart/items/' + path(item.id), { quantity }, 'PATCH')),
+      );
+    else quantities.value[item.id] = quantity;
+  }
+  function add(item) {
+    run(async () => {
+      changeCart(await request('/cart/items', { product_id: item.id, quantity: qty(item) }));
+      toast('已加入购物车');
+    });
+  }
+  function remove(item) {
+    run(async () => {
+      if (await confirm('移除商品', '确定移除 ' + item.name + ' 吗？'))
+        changeCart(await request('/cart/items/' + path(item.id), undefined, 'DELETE'));
+    });
+  }
+  function quote(item) {
+    run(async () => {
+      if (!selected.value) {
+        drawer.value = 'address';
+        return;
+      }
+      const buying = tab.value === 'cart' ? 'goods' : tab.value;
+      const lines = item ? [{ ...item, quantity: qty(item) }] : cart.value.items;
+      const body = purchaseBody(buying, lines, selected.value.id, createKey());
+      const totals = await request('/orders/settlement?kind=' + buying, body);
+      estimate.value = totals;
+      kind.value = buying;
+      receipt = { ...body, quote_hash: totals.quote_hash };
+      if (preview()) receipt.from_cart = tab.value === 'cart';
+      drawer.value = 'quote';
+    });
+  }
+  function place() {
+    run(async (person) => {
+      if (!receipt) return;
+      let result;
+      try {
+        result = await request(checkoutPath[kind.value], receipt);
+      } catch (e) {
+        if (['QUOTE_CHANGED', 'OUT_OF_STOCK', 'PRODUCT_UNAVAILABLE'].includes(e.code)) {
+          close();
+          await read(person);
+        }
+        throw e;
+      }
+      close();
+      // The order already exists even if either follow-up read fails.
+      await showTab('orders', person);
+      cart.value = await request('/cart');
+      if (result.orders.length === 1) {
+        order.value = list.value.find((o) => o.id === result.orders[0].id) || result.orders[0];
+        if (order.value.status === 'pending_payment') await cashier(order.value);
+      } else toast('订单已按商家拆分，请分别支付');
+    });
+  }
+  function redeem() {
+    run(async (person) => {
+      if (!selected.value) {
+        drawer.value = 'address';
+        return;
+      }
+      if (!(await confirm('兑换赠水', '确认配送至 ' + selected.value.detail + ' 吗？'))) return;
+      if (!giftKey) giftKey = createKey();
+      await request('/water/redeem', { address_id: selected.value.id, idempotency_key: giftKey });
+      giftKey = '';
+      await showTab('orders', person);
+    });
+  }
+
+  function orderAction(row, action) {
+    if (action === 'ticket') {
+      switchTab('ticket');
+      return;
+    }
+    run(async (person) => {
+      order.value = row;
+      if (action === 'pay') {
+        await cashier(row);
+        return;
+      }
+      if (action === 'review') {
+        rating.value = 5;
+        comment.value = '';
+        drawer.value = 'review';
+        return;
+      }
+      const receive = action === 'receive';
+      if (
+        !(await confirm(
+          receive ? '确认收货' : '取消订单',
+          receive ? '请确认商品已全部收到。' : '确定取消这笔待付款订单吗？',
+        ))
+      )
+        return;
+      await request('/orders/' + path(row.id) + '/' + action, {});
+      await read(person);
+      toast(receive ? '已确认收货' : '已取消订单');
+    });
+  }
+  function review() {
+    run(async (person) => {
+      if (!comment.value.trim()) throw new Error('请填写评价');
+      await request('/orders/' + path(order.value.id) + '/review', {
+        rating: rating.value,
+        content: comment.value.trim(),
+      });
+      close();
+      await read(person);
+      toast('评价已提交');
+    });
+  }
+  async function paid(result, person) {
+    if (!result?.id || result.user_id !== person.id) throw new Error('请重新核对订单');
+    if (result.status === 'pending_payment') {
+      order.value = result;
+      if (qr.value && result.provider_state !== 'NOTPAY') qr.value = '';
+      toast('暂未确认付款，请稍后查询，避免重复付款');
+      return;
+    }
+    if (!preview()) clearPayment(result.id);
+    close();
+    await read(person);
+    if (result.paid_at && ['paid', 'shipped', 'delivered', 'completed'].includes(result.status)) toast('付款已确认');
+    else toast('订单状态已更新，请核对订单详情');
+  }
+  function pay(method) {
+    run(async (person) => {
+      const current = order.value;
+      if (preview()) {
+        if (!method.simulated || !(await confirm('确认模拟支付', method.name + ' · ' + money(current.total_cents) + '，不会产生实际扣款。', '确认支付'))) return;
+        const sample = await request('/orders/' + path(current.id) + '/pay-sample', { name: method.name });
+        return paid(sample, person);
+      }
+      let result;
+      try {
+        result = await payOrder(current, method);
+      } finally {
+        const pending = resumePayment(person.id);
+        if (pending?.id === current.id) {
+          checking.value = pending.method;
+          order.value = { ...current, provider_state: null };
+        }
+      }
+      if (!result) return;
+      if (result.redirected || result.qr) checking.value = method.id;
+      if (result.redirected) return;
+      if (result.qr) {
+        qr.value = result.qr;
+        return;
+      }
+      if (result.id !== current.id) throw new Error('订单信息有变化，请刷新核对');
+      await paid(result, person);
+    });
+  }
+  function checkPaid() {
+    run(async (person) => {
+      const id = order.value.id;
+      const result = await refreshPayment(id, checking.value);
+      if (result?.id !== id) throw new Error('订单信息有变化，请刷新核对');
+      await paid(result, person);
+    });
+  }
+  function showCode(reissue) {
+    run(async () => {
+      const data = await request('/water/tickets/holder-code?refresh=' + reissue);
+      clearCode();
+      holder.value = data;
+      tickets.value = { ...tickets.value, ...data.tickets };
+      const until = Date.now() + data.ttl_seconds * 1000;
+      seconds.value = data.ttl_seconds;
+      drawer.value = 'code';
+      timer = setInterval(() => {
+        seconds.value = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+        if (!seconds.value) clearCode();
+      }, 1000);
+    });
+  }
+</script>
+<style lang="scss">
+  @import './work.scss';
+</style>
+<style scoped>
+  .message-list .notice {
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+    margin-top: 18rpx;
+    padding-top: 16rpx;
+    border-top: 1rpx solid #edf2f2;
+    color: #183f3e;
+    font-size: 26rpx;
+  }
+  .market .account-bar {
+    padding: 0 6rpx 14rpx;
+  }
+  .market .scene {
+    position: relative;
+    height: 245rpx;
+    overflow: hidden;
+    background: #0a544e;
+    padding: 0;
+  }
+  .bg,
+  .tint {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    inset: 0;
+  }
+  .tint {
+    background: linear-gradient(90deg, #073932e6, rgba(10, 71, 58, 0.42) 58%, transparent);
+  }
+  .intro {
+    position: absolute;
+    color: white;
+    left: 32rpx;
+    bottom: 29rpx;
+  }
+  .caption {
+    display: block;
+    font-size: 23rpx;
+    color: #e9fcf1;
+    margin: 8rpx 0;
+  }
+  .picture {
+    width: 176rpx;
+    height: 166rpx;
+    flex-shrink: 0;
+    background: #ecf4f1;
+    border-radius: 20rpx;
+  }
+  .market .list-head {
+    padding: 5rpx 6rpx 20rpx;
+  }
+  .market .destination {
+    padding: 21rpx 25rpx;
+  }
+  .market .search {
+    margin-bottom: 19rpx;
+  }
+  .market .search .input {
+    margin: 0;
+    background: white;
+  }
+  .market .offer .cost {
+    color: #08786d;
+  }
+  .market .step button {
+    background: #e8f5ef;
+    border-radius: 15rpx;
+    font-size: 30rpx;
+    line-height: 56rpx;
+    color: #08786d;
+    width: 56rpx;
+    padding: 0;
+    margin: 0;
+  }
+  .market .step button[disabled] {
+    color: #91aca5;
+    background: #f2f6f4;
+  }
+  .step .num {
+    min-width: 43rpx;
+    text-align: center;
+  }
+  .code {
+    display: block;
+    width: 380rpx;
+    height: 380rpx;
+    margin: 20rpx auto;
+  }
+</style>

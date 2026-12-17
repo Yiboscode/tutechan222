@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.ProfitSharingMapper">
+    <select id="receiver" resultType="cn.jianyun.mall.model.ProfitSharingReceiver">
+        SELECT * FROM profitsharing_receivers WHERE owner_type=#{type} AND owner_id=#{id}
+    </select>
+    <insert id="register">
+        INSERT INTO profitsharing_receivers(owner_type,owner_id,receiver_type,account,name,relation_type,consent_reference,status,updated_at)
+        VALUES(#{ownerType},#{ownerId},#{receiverType},#{account},#{name},#{relationType},#{consentReference},#{status},#{updatedAt})
+        ON DUPLICATE KEY UPDATE receiver_type=#{receiverType},account=#{account},name=#{name},relation_type=#{relationType},
+            consent_reference=#{consentReference},status=#{status},updated_at=#{updatedAt}
+    </insert>
+    <select id="hasLines" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM profitsharing_lines WHERE owner_type=#{type} AND owner_id=#{id})
+    </select>
+    <select id="lines" resultType="cn.jianyun.mall.model.ProfitSharingLine">
+        SELECT * FROM profitsharing_lines WHERE order_id=#{id}
+    </select>
+    <update id="updateLine">
+        UPDATE profitsharing_lines SET status=#{status}
+        <if test="returnStatus != null">,return_status=#{returnStatus},return_reference=#{reference}</if>
+        WHERE order_id=#{id} AND owner_type=#{type} AND owner_id=#{owner}
+    </update>
+    <select id="queued" resultType="string">
+        SELECT order_id FROM profitsharing_orders WHERE status IN ('queued','submitting','processing')
+        AND lease_until&lt;=#{at} ORDER BY updated_at,order_id LIMIT 20
+    </select>
+</mapper>

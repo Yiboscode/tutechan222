@@ -1,0 +1,4 @@
+qrcode[pil]
+Pillow
+playwright>=1.51
+zxing-cpp

@@ -1,0 +1,40 @@
+<view class="user-box" hover-class="{{user ? 'none' : 'tap-dim'}}" bindtap="tapUser">
+  <view class="avatar">{{user ? user.initial : '我'}}</view>
+  <view class="user-text"><view class="user-name">{{user ? (user.name || user.username) : '立即登录'}}</view><view class="user-sub"><text wx:if="{{user}}" class="user-level">{{roleLabel}}</text><text>{{user ? user.username : '登录后管理订单、地址与赠水权益'}}</text></view></view>
+  <text wx:if="{{!user}}" class="chevron">›</text>
+</view>
+<view class="page-pad me-body">
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <button wx:if="{{!user}}" class="btn-buy full guest-login" bindtap="login">登录 / 注册</button>
+  <block wx:else>
+    <view wx:if="{{consumer}}" class="my-con">
+      <view class="my-tit"><text class="strong">我的订单</text><text class="more" bindtap="open" data-page="orders">全部订单 ›</text></view>
+      <view class="my-icons"><view wx:for="{{orderNav}}" wx:key="status" class="my-icon" hover-class="tap-dim" bindtap="orderTab" data-status="{{item.status}}"><image src="/images/i-{{item.icon}}.png"/><text>{{item.label}}</text></view></view>
+    </view>
+    <view wx:if="{{consumer}}" class="water-card" hover-class="tap-dim" bindtap="open" data-page="water">
+      <view class="water-head"><view class="water-badge"><image src="/images/i-water-white.png"/></view><view class="water-text"><view class="water-title">桶装水 · 社区送水上门</view><view class="water-sub">每实付并完成 {{wp.every}} 桶，赠送 1 桶</view></view><view class="water-go">去订水</view></view>
+      <view wx:if="{{wp.dots.length}}" class="water-dots"><view wx:for="{{wp.dots}}" wx:key="index" class="dot {{item ? 'on' : ''}}"></view></view>
+      <view class="water-sub">本轮已完成 {{wp.current}}/{{wp.every}} 桶，再订 {{wp.remain}} 桶得 1 桶赠水<text wx:if="{{availableGifts > 0}}">；现有 {{availableGifts}} 份赠水待兑换</text></view>
+    </view>
+    <view class="my-con">
+      <view class="my-tit"><text class="strong">{{toolsTitle}}</text></view>
+      <view class="my-icons"><view wx:for="{{tools}}" wx:key="page" class="my-icon" hover-class="tap-dim" bindtap="open" data-page="{{item.page}}"><view class="nav-icon small {{item.tone}}"><image src="/images/i-{{item.icon}}.png"/></view><text>{{item.label}}</text></view></view>
+    </view>
+    <view class="card list-card">
+      <view class="list-title">账户与安全</view>
+      <view wx:if="{{!isApp}}" class="link-row" hover-class="row-press" bindtap="link"><image class="row-icon" src="/images/i-link.png"/><text class="row-label">关联当前微信（可选，用于付款）</text><text class="muted">{{wechatLinked ? '本机已关联' : '未关联'}}</text><text class="chevron">›</text></view>
+      <view class="link-row" hover-class="row-press" bindtap="togglePassword"><image class="row-icon" src="/images/i-lock.png"/><text class="row-label">{{user.has_password === false ? '设置登录密码' : '修改登录密码'}}</text><text class="chevron {{passwordForm ? 'open' : ''}}">›</text></view>
+      <view wx:if="{{passwordForm}}" class="inline-panel"><view wx:if="{{user.has_password === false}}" class="muted">你通过微信注册，设置密码后也可以用账号 {{user.username}} 在 App 或网页登录。</view><label wx:if="{{user.has_password !== false}}" class="field"><text class="field-label">原密码</text><input password="{{true}}" value="{{old_password}}" bindinput="field" data-key="old_password"/></label><label class="field"><text class="field-label">新密码（至少10字符）</text><input password="{{true}}" value="{{new_password}}" bindinput="field" data-key="new_password"/></label><button class="full" bindtap="password" disabled="{{busy}}">{{user.has_password === false ? '设置密码' : '修改并撤销旧会话'}}</button></view>
+      <view wx:if="{{showCards}}" class="link-row" hover-class="row-press" bindtap="open" data-page="bankcards"><image class="row-icon" src="/images/i-pay.png"/><text class="row-label">银行卡（模拟）</text><text class="chevron">›</text></view>
+      <view class="link-row" hover-class="row-press" bindtap="deleteAccount"><image class="row-icon" src="/images/i-help.png"/><text class="row-label">申请注销账号</text><text class="chevron">›</text></view>
+    </view>
+  </block>
+  <view class="card list-card">
+    <view class="link-row" hover-class="row-press" bindtap="openLegal" data-tab="privacy"><image class="row-icon" src="/images/i-lock.png"/><text class="row-label">隐私保护指引</text><text class="chevron">›</text></view>
+    <view class="link-row" hover-class="row-press" bindtap="openLegal" data-tab="service"><image class="row-icon" src="/images/i-help.png"/><text class="row-label">用户服务协议</text><text class="chevron">›</text></view>
+    <view class="link-row" hover-class="row-press" bindtap="credits"><image class="row-icon" src="/images/i-help.png"/><text class="row-label">图片来源与许可</text><text class="chevron {{creditsOpen ? 'open' : ''}}">›</text></view>
+    <view wx:if="{{creditsOpen}}" class="inline-panel"><view class="muted">以下图片来源及许可信息。</view><view wx:for="{{imageCredits}}" wx:key="id" class="credit-item"><view class="credit-title">{{item.title}}</view><view class="muted">作者：{{item.author}} · {{item.license}}</view><text selectable="{{true}}" class="muted value">{{item.source}}</text><view class="credit-action"><button class="pill" bindtap="copyCredit" data-id="{{item.id}}">复制来源及许可</button></view></view></view>
+  </view>
+  <button wx:if="{{user}}" class="danger full section-space" bindtap="logout" disabled="{{busy}}">退出登录</button>
+</view>

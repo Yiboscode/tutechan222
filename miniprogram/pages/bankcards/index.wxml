@@ -1,0 +1,27 @@
+<view class="page-pad">
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <view class="card list-card">
+    <view class="row list-title"><text>我的银行卡</text><text class="badge">模拟</text></view>
+    <view wx:for="{{cards}}" wx:key="id" class="link-row">
+      <text class="row-label">{{item.bank_name}} {{item.card_type}}（{{item.last4}}）· {{item.holder}}</text><text class="link-text" data-id="{{item.id}}" bindtap="remove">解绑</text>
+    </view>
+    <view wx:if="{{!loading && !cards.length}}" class="muted">还没有绑定银行卡。</view>
+  </view>
+  <button wx:if="{{!adding && cards.length < maxCards}}" class="full section-space" bindtap="toggle">添加银行卡</button>
+  <view wx:if="{{adding}}" class="card">
+    <view class="card-title">添加银行卡</view>
+    <block wx:if="{{!pending}}">
+      <label class="field"><text class="field-label">卡号</text><input type="number" maxlength="23" value="{{form.card_number}}" data-key="card_number" bindinput="field" placeholder="16 至 19 位储蓄卡号"/></label>
+      <label class="field"><text class="field-label">持卡人姓名</text><input value="{{form.holder_name}}" data-key="holder_name" bindinput="field" maxlength="50"/></label>
+      <label class="field"><text class="field-label">银行预留手机号</text><input type="number" maxlength="20" value="{{form.phone}}" data-key="phone" bindinput="field"/></label>
+      <view class="actions"><button class="ghost" bindtap="toggle">取消</button><button bindtap="bind" disabled="{{busy}}">获取验证码</button></view>
+    </block>
+    <block wx:else>
+      <view class="muted">{{pending.card.bank_name}}（{{pending.card.last4}}）</view>
+      <label class="field"><text class="field-label">短信验证码</text><input type="number" maxlength="6" value="{{code}}" bindinput="codeInput" placeholder="6 位验证码"/></label>
+      <view class="actions"><button class="ghost" bindtap="toggle">取消</button><button bindtap="verify" disabled="{{busy}}">确认绑定</button></view>
+    </block>
+  </view>
+  <view class="auth-note">当前为模拟功能：验证码直接显示在页面上，不发送短信，也不会从银行卡扣款。平台只保存开户行、卡号后 4 位和脱敏的姓名、手机号，不保存完整卡号。</view>
+</view>

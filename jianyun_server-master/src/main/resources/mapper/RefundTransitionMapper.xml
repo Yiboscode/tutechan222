@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.RefundTransitionMapper">
+    <select id="redeemed" resultType="long">
+        SELECT COALESCE(SUM(quantity),0) FROM ticket_redemptions WHERE order_id=#{id}
+    </select>
+    <select id="sharingLineExists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM profitsharing_lines WHERE order_id=#{id} AND status=#{status})
+    </select>
+    <update id="cancelPendingSharingLines">
+        UPDATE profitsharing_lines SET status='cancelled' WHERE order_id=#{id} AND status='pending'
+    </update>
+</mapper>

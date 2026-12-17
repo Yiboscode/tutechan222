@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.WorkbenchMapper">
+    <sql id="productFilter">
+        FROM products WHERE merchant_id=#{id} AND name LIKE #{term} AND (#{status}='' OR status=#{status})
+    </sql>
+    <select id="productCount" resultType="long">SELECT COUNT(*) <include refid="productFilter"/></select>
+    <select id="products" resultType="map">
+        SELECT * <include refid="productFilter"/> ORDER BY created_at DESC,id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="inventory" resultType="map">
+        SELECT i.*,p.name AS product_name FROM inventory i JOIN products p ON p.id=i.product_id
+        WHERE p.merchant_id=#{id} ORDER BY i.created_at DESC,i.id LIMIT 500
+    </select>
+    <select id="merchant" resultType="map">SELECT * FROM merchants WHERE id=#{id}</select>
+    <select id="reviews" resultType="map">
+        SELECT id,review,items FROM orders WHERE merchant_id=#{id} AND review IS NOT NULL ORDER BY created_at DESC
+    </select>
+    <select id="merchantOverview" resultType="map">
+        SELECT COUNT(*) AS order_count,
+            COALESCE(SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END),0) AS pending_orders,
+            COALESCE(SUM(CASE WHEN status='completed' THEN total_cents ELSE 0 END),0) AS revenue_cents,
+            (SELECT COUNT(*) FROM products WHERE merchant_id=#{id}) AS product_count
+        FROM orders WHERE merchant_id=#{id}
+    </select>
+    <sql id="owner">
+        ((owner_type=#{type} AND owner_id=#{owner}) OR (owner_type='referral' AND owner_id=#{referral}))
+    </sql>
+    <select id="earnings" resultType="map">
+        SELECT (SELECT COALESCE(SUM(amount_cents),0) FROM ledgers WHERE <include refid="owner"/>) AS balance_cents,
+               (SELECT COALESCE(SUM(amount_cents),0) FROM withdrawals WHERE <include refid="owner"/>
+                AND status IN ('requested','approved','processing'))
+               +(SELECT COALESCE(SUM(amount_cents),0) FROM profitsharing_lines WHERE <include refid="owner"/>
+                 AND status='pending') AS held_cents,
+               (SELECT COALESCE(SUM(amount_cents),0) FROM withdrawals WHERE <include refid="owner"/> AND status='paid') AS paid_out_cents
+    </select>
+    <select id="ledgers" resultType="map">
+        SELECT ledgers.*,'posted' AS status FROM ledgers WHERE owner_type=#{type} AND owner_id=#{owner}
+        ORDER BY created_at DESC,id LIMIT 500
+    </select>
+    <select id="withdrawals" resultType="map">
+        SELECT * FROM withdrawals WHERE (owner_type=#{type} AND owner_id=#{owner}) OR (owner_type='referral' AND owner_id=#{id})
+        ORDER BY created_at DESC,id LIMIT 200
+    </select>
+    <select id="compensations" resultType="map">
+        SELECT c.*,r.order_id,r.reason,r.type FROM compensations c JOIN refunds r ON r.id=c.refund_id ORDER BY c.created_at DESC
+    </select>
+</mapper>

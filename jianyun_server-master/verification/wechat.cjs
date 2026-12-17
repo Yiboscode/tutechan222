@@ -1,0 +1,291 @@
+/**
+ * Read rendered data and layout from the local WeChat project opened with the CLI auto port.
+ * For the isolated touristappid simulator only. No upload or backend access.
+ */
+const automator = require('miniprogram-automator')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { pathToFileURL } = require('node:url')
+const config = require('../../liyun-miniapp/dist/build/mp-weixin/project.config.json')
+assert.equal(config.appid, 'touristappid', 'Use the local simulator package')
+const t = setTimeout(() => {
+  console.error('WeChat simulator timed out')
+  process.exit(3)
+}, 285000)
+// Run the actual offline shop model with its own in-memory storage. The simulator
+// sees only these values while looking at the populated screens. No test order,
+// address or cart is written to the operator's persistent storage.
+async function makeShopFixture() {
+  const source = path.resolve(__dirname, '../../liyun-miniapp/mock/shop.js')
+  const { createShop } = await import(pathToFileURL(source).href)
+  const values = new Map()
+  const shop = createShop({
+    get: (key) => structuredClone(values.get(key)),
+    set: (key, value) => values.set(key, structuredClone(value)),
+  })
+  const product = {
+    id: 'berry-tea',
+    name: '张家界莓茶 · 联调样品',
+    price: 3680,
+    originalPrice: 4500,
+    stock: 10,
+    type: 'physical',
+    specs: ['清香型 100g'],
+  }
+  const address = { name: '顾客甲', phone: '00000000000', detail: '永定区模拟收货点' }
+  shop.add(product, undefined, 2)
+  const draft = shop.startCheckout()
+  assert.equal(draft.amount, 7360)
+  assert.equal(draft.discount, 1640)
+  const beforePayment = Object.fromEntries(values)
+  const order = shop.submit(draft.id, { address, payment: 'wechat', note: '验货后请签收' })
+  assert.equal(order.status, 'processing')
+  assert.equal(shop.cart().length, 0)
+  return {
+    id: order.id,
+    product: product.name,
+    snapshot: {
+      ...beforePayment,
+      'liyun:shop-orders': shop.orders(),
+      'liyun:shop-login': true,
+      'liyun:selected-address': address,
+      'liyun:weapp-qa-marker': order.id,
+    },
+  }
+}
+
+async function checkFilledShop(mp, navigate, loaded, inspect, reports) {
+  const { id, product, snapshot } = await makeShopFixture()
+  const usesSnapshot = () =>
+    mp.evaluate(function (expected) {
+      return wx.getStorageSync('liyun:weapp-qa-marker') === expected
+    }, id)
+  assert.equal(await usesSnapshot(), false)
+  try {
+    await mp.mockWxMethod(
+      'getStorageSync',
+      function (key, values) {
+        return values && Object.prototype.hasOwnProperty.call(values, key) ? values[key] : ''
+      },
+      snapshot
+    )
+    assert.equal(await usesSnapshot(), true, 'Temporary shop fixture was not bound to the simulator')
+    const pages = [
+      ['cart', '.cart-item', '', ['36.8', '73.6']],
+      [
+        'checkout',
+        '.checkout-line',
+        '?id=' + id,
+        ['永定区模拟收货点', '微信支付', '支付宝支付', '73.6', '16.4'],
+      ],
+      ['orders', '.order-item', '', ['73.6', '待发货／待消费']],
+      ['order-detail', '.detail-line', '?id=' + id, [id, '73.6', '微信支付', '模拟付款成功', '验货后请签收']],
+    ]
+    for (const [page, selector, params, words] of pages) {
+      const route = 'pages/liyun-shop/flow/' + page
+      assert.equal(await navigate('/' + route + params), 'reLaunch:ok')
+      await loaded(route, [product, ...words])
+      let box
+      const end = Date.now() + 4500
+      do {
+        box = await inspect(selector)
+        if (box?.width > 0 && box?.height > 0) break
+        await new Promise((r) => setTimeout(r, 200))
+      } while (Date.now() < end)
+      assert.ok(box?.width > 0 && box?.height > 0, page)
+      console.log('PASS Populated offline shop', page, 'amount and page data', Math.round(box.width))
+      reports.push({ key: 'populated-' + page, path: route, ok: true, rect: box, populated: true })
+    }
+  } finally {
+    await mp.restoreWxMethod('getStorageSync')
+    assert.equal(await usesSnapshot(), false, 'Temporary shop fixture was not removed')
+    console.log('Verified simulator storage reads restored')
+  }
+}
+async function check(mp) {
+  // Serializing inside evaluate avoids an IDE 1.x error on nested Vue page data.
+  const inspect = async (selector) =>
+    mp.evaluate(function (s) {
+      return new Promise((resolve) => {
+        const pages = getCurrentPages(),
+          p = pages[pages.length - 1]
+        const timer = setTimeout(() => resolve(null), 2800)
+        const query = wx.createSelectorQuery().in(p)
+        query
+          .select(s)
+          .boundingClientRect((info) => {
+            clearTimeout(timer)
+            resolve(info ? { width: info.width, height: info.height, top: info.top } : null)
+          })
+          .exec()
+      })
+    }, selector)
+  const data = async () =>
+    JSON.parse(
+      await mp.evaluate(function () {
+        const pages = getCurrentPages(),
+          p = pages[pages.length - 1]
+        return JSON.stringify({ path: p.route, data: p.data })
+      })
+    )
+  async function loaded(expected, words) {
+    const deadline = Date.now() + 10000
+    let d
+    while (Date.now() < deadline) {
+      d = await data()
+      const s = JSON.stringify(d.data)
+      if (d.path === expected && words.every((w) => s.includes(w))) return d
+      await new Promise((r) => setTimeout(r, 200))
+    }
+    console.log('route', d.path, 'matches', words)
+    throw Error('Expected ' + expected + ' with ' + words)
+  }
+  const navigate = async (path) =>
+    mp.evaluate(function (url) {
+      return new Promise((resolve) => wx.reLaunch({ url, complete: (res) => resolve(res.errMsg) }))
+    }, path)
+
+  const first = await navigate('/pages/liyun-work/index')
+  assert.equal(first, 'reLaunch:ok')
+  await loaded('pages/liyun-work/index', ['骑手配送'])
+  const previous = await mp.evaluate(function () {
+    return wx.getStorageSync('liyun.work.actor.v1') || ''
+  })
+  try {
+    const entries = [
+      ['', 'pages/liyun-work/index', '.tile', ['骑手配送']],
+      ['rider', 'pages/liyun-work/delivery', '.task', ['待接单']],
+      ['route', 'pages/liyun-work/route', '.stop-card', ['滨河公寓']],
+      ['board', 'pages/liyun-work/board', '.breakdown', ['请假']],
+      ['counter', 'pages/liyun-work/counter', '.input', ['纸票']],
+      ['station', 'pages/liyun-work/delivery', '.task', ['待派单']],
+      ['approval', 'pages/liyun-work/approval', '.search', ['年假申请']],
+      ['apply', 'pages/liyun-work/apply', '.kind', ['请假']],
+      ['store', 'pages/liyun-water/workbench', '.workbench-hero', []],
+      ['merchant', 'pages/liyun-water/business', '.business-hero', []],
+      ['channel', 'pages/liyun-account/extra/channel', '.workbench-title', []],
+      ['manage', 'pages/liyun-water/workbench', '.workbench-hero', []],
+    ]
+    const reports = []
+    for (const [key, target, selector, words] of entries) {
+      const result = await navigate('/pages/liyun-work/index' + (key ? '?go=' + key : ''))
+      assert.equal(result, 'reLaunch:ok', key + ' ' + result)
+      try {
+        const d = await loaded(target, words)
+        let box
+        const end = Date.now() + 4000
+        do {
+          box = await inspect(selector)
+          if (box && box.width && box.height) break
+          await new Promise((r) => setTimeout(r, 220))
+        } while (Date.now() < end)
+        const ok = !!(box && box.width && box.height)
+        console.log(
+          ok ? 'PASS' : 'NO BOX',
+          key || 'hub',
+          d.path,
+          Object.keys(d.data).length,
+          box ? box.width : ''
+        )
+        reports.push({ key: key || 'index', path: d.path, ok, rect: box })
+        await mp.evaluate(function () {
+          return new Promise((resolve) => wx.nextTick(() => resolve(true)))
+        })
+        if (key && key !== 'manage') {
+          const result = await navigate('/pages/liyun-account/profile')
+          assert.equal(result, 'reLaunch:ok', result)
+          await loaded('pages/liyun-account/profile', ['骑手配送'])
+        }
+      } catch (e) {
+        console.log('ERROR', key, e.message)
+      }
+    }
+    await navigate('/pages/liyun-account/profile')
+    await loaded('pages/liyun-account/profile', ['骑手配送'])
+    assert.equal(reports.filter((r) => r.ok).length, entries.length)
+    // The three other legacy routes (channel, store and merchant) were already opened above.
+    // Order detail and checkout use explicit nonexistent keys for the empty state, never overwriting
+    // a user's local order or cart. No user session, orders or address values leave the simulator.
+    const screens = [
+      ['shop/home', '.reference-search'],
+      ['shop/catalog', '.ly-catalog'],
+      ['shop/source', '.source-page'],
+      ['shop/flow/specialties', '.specialty-home'],
+      ['shop/flow/product', '.product-info', '?id=berry-tea'],
+      ['shop/flow/search', '.search-field'],
+      ['shop/flow/reviews', '.ly-page', '?id=berry-tea'],
+      ['shop/flow/cart', '.ly-cart'],
+      ['shop/flow/checkout', '.ly-with-dock', '?id=qa-missing-draft'],
+      ['shop/flow/orders', '.orders-toolbar'],
+      ['shop/flow/order-detail', '.ly-with-dock', '?id=qa-missing-order'],
+      ['shop/flow/aftersale', '.aftersale-page'],
+      ['account/profile', '.profile-hero'],
+      ['account/membership', '.member-reference'],
+      ['account/extra/addresses', '.addresses-reference'],
+      ['account/extra/assets', '.assets-reference'],
+      ['account/extra/promotion', '.promotion-reference'],
+      ['account/extra/rewards', '.rewards-reference'],
+      ['account/extra/settings', '.settings-reference'],
+      ['water/tickets', '.reference-nav'],
+      ['water/community', '.community-hero'],
+      ['services/support', '.support-intro'],
+    ]
+    for (const [entry, selector, suffix = ''] of screens) {
+      const route = 'pages/liyun-' + entry
+      const result = await navigate('/' + route + suffix)
+      assert.equal(result, 'reLaunch:ok', route + ' ' + result)
+      if (suffix.startsWith('?id=qa-missing-')) {
+        assert.equal(await inspect(entry.endsWith('checkout') ? '.checkout-line' : '.detail-line'), null)
+      }
+      const end = Date.now() + 5500
+      let box
+      do {
+        const current = await mp.evaluate(function () {
+          const stack = getCurrentPages()
+          return stack[stack.length - 1]?.route || ''
+        })
+        if (current === route) box = await inspect(selector)
+        if (box?.width > 0 && box?.height > 0) break
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      } while (Date.now() < end)
+      const ok = !!(box?.width > 0 && box?.height > 0)
+      console.log(ok ? 'PASS' : 'NO BOX', entry, selector, ok ? Math.round(box.width) : 0)
+      reports.push({ key: entry, path: route, ok, rect: box, empty: suffix.startsWith('?id=qa-missing-') })
+    }
+    assert.equal(reports.filter((r) => r.ok).length, entries.length + screens.length)
+    await checkFilledShop(mp, navigate, loaded, inspect, reports)
+    assert.equal(reports.filter((r) => r.populated && r.ok).length, 4)
+    const target = path.resolve(__dirname, '../target')
+    fs.mkdirSync(target, { recursive: true })
+    fs.writeFileSync(path.join(target, 'wechat-walk.json'), JSON.stringify(reports, null, 2))
+  } finally {
+    await mp.evaluate(function (actor) {
+      if (actor) wx.setStorageSync('liyun.work.actor.v1', actor)
+      else wx.removeStorageSync('liyun.work.actor.v1')
+      return 'restored'
+    }, previous)
+  }
+}
+async function main() {
+  const port = Number(process.env.LOCAL_AUTO_PORT || 9420)
+  assert.ok(port > 1024 && port < 65536)
+  const mp = await automator.connect({ wsEndpoint: 'ws://127.0.0.1:' + port })
+  let exceptions = 0
+  mp.on('exception', () => {
+    exceptions++
+  })
+  try {
+    await check(mp)
+    assert.equal(exceptions, 0, 'Unexpected page exceptions')
+  } finally {
+    mp.disconnect()
+    clearTimeout(t)
+  }
+}
+main()
+  .then(() => process.exit(0))
+  .catch((e) => {
+    console.error(e.message)
+    process.exit(1)
+  })

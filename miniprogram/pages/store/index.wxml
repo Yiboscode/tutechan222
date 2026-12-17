@@ -1,0 +1,58 @@
+<view class="page">
+  <scroll-view scroll-x="{{true}}" enable-flex="{{true}}" class="tabs"><text class="tab {{tab === 'overview' ? 'active' : ''}}" data-tab="overview" bindtap="tab">经营概览</text><text class="tab {{tab === 'orders' ? 'active' : ''}}" data-tab="orders" bindtap="tab">订单跟进</text><text class="tab {{tab === 'customers' ? 'active' : ''}}" data-tab="customers" bindtap="tab">平台客户</text><text class="tab {{tab === 'tickets' ? 'active' : ''}}" data-tab="tickets" bindtap="tab">水票核销</text><text class="tab {{tab === 'finance' ? 'active' : ''}}" data-tab="finance" bindtap="tab">收益提现</text><text class="tab {{tab === 'profile' ? 'active' : ''}}" data-tab="profile" bindtap="tab">门店资料</text></scroll-view>
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <view wx:if="{{loading}}" class="loading">正在读取本门店经营记录…</view>
+  <block wx:elif="{{tab === 'overview'}}">
+    <view class="card">
+      <view class="store-name">{{profile.name || '本门店'}}</view>
+      <view class="muted">绑定小区：{{communityName || '未绑定'}} · 经营权 {{profile.buyout_status || '未登记'}}</view>
+      <view class="metrics section-space"><view class="metric"><text class="metric-label">关联订单</text><text class="metric-value">{{overview.order_count || 0}}</text></view><view class="metric"><text class="metric-label">待处理订单</text><text class="metric-value {{overview.pending_orders > 0 ? 'hot' : ''}}">{{overview.pending_orders || 0}}</text></view><view class="metric"><text class="metric-label">可提现余额</text><text class="metric-value">¥{{overview.available_text}}</text></view><view class="metric"><text class="metric-label">渠道累计净收益</text><text class="metric-value">¥{{overview.commission_text}}</text></view></view>
+      <button class="btn-water full" bindtap="water">为本账户订水 / 兑换赠水</button>
+    </view>
+  </block>
+  <block wx:elif="{{tab === 'orders'}}">
+    <view wx:for="{{orders}}" wx:key="id" class="card">
+      <view class="row"><text class="order-number">订单号 {{item.number}}</text><text class="badge">{{item.status_text}}</text></view>
+      <view class="addr-detail section-space">{{item.address_text}}</view>
+      <view class="row section-space"><view class="price"><text class="sym">¥</text><text class="big">{{item.total_text}}</text></view><text class="muted">共 {{item.item_count}} 件</text></view>
+      <view wx:if="{{noteOrder === item.id}}" class="inline-panel"><textarea value="{{note}}" bindinput="note" placeholder="填写真实客户跟进记录"/><view class="pill-row"><button class="pill" bindtap="closeNote" disabled="{{busy}}">取消</button><button class="pill primary solid" bindtap="followup" disabled="{{busy}}">保存跟进记录</button></view></view>
+      <view class="pill-row"><button class="pill" bindtap="navigate" data-id="{{item.id}}">实际位置导航</button><button wx:if="{{noteOrder !== item.id}}" class="pill" bindtap="openNote" data-id="{{item.id}}">跟进记录</button><button wx:if="{{item.status === 'paid' && (item.kind === 'water' || item.kind === 'gift')}}" class="pill primary solid" bindtap="dispatch" data-id="{{item.id}}" disabled="{{busy}}">交付社区配送</button></view>
+    </view>
+    <view wx:if="{{!orders.length}}" class="empty"><image class="empty-icon" src="/images/i-orders.png"/><view class="empty-title">暂无本门店订单</view></view>
+  </block>
+  <block wx:elif="{{tab === 'customers'}}">
+    <view class="notice">客户资料归平台管理，仅展示本门店服务所需字段。</view>
+    <view wx:if="{{customers.length}}" class="card list-card"><view wx:for="{{customers}}" wx:key="user_id" class="link-row"><view class="row-label"><view>{{item.name}}</view><view class="muted">{{item.phone_masked}}</view></view><text class="badge">{{item.order_count}} 笔订单</text></view></view>
+    <view wx:else class="empty"><image class="empty-icon" src="/images/i-team.png"/><view class="empty-title">暂无关联客户</view></view>
+  </block>
+  <block wx:elif="{{tab === 'tickets'}}">
+    <view class="card">
+      <view class="card-title">扫码核销水票</view>
+      <view class="auth-note">请顾客在「社区订水 → 我的水票」点「出示核销码」，扫码后确认交付桶数；门店只能核销本门店的水票。纸质水票也用这个按钮扫码，每张票只能核销一次，复印件会被拒绝。</view>
+      <view class="actions"><button class="ghost" bindtap="typeTicket">手动输入核销码</button><button class="btn-water" bindtap="scanTicket">扫码核销水票</button></view>
+    </view>
+    <view class="metrics three"><view class="metric"><text class="metric-label">今日核销</text><text class="metric-value">{{ticketStats.today_quantity || 0}}</text></view><view class="metric"><text class="metric-label">累计核销</text><text class="metric-value">{{ticketStats.total_quantity || 0}}</text></view><view class="metric"><text class="metric-label">待核销水票</text><text class="metric-value">{{ticketStats.outstanding || 0}}</text></view></view>
+    <view class="card list-card"><view class="list-title">核销记录</view><view wx:for="{{redemptions}}" wx:key="batch_id" class="link-row"><view class="row-label"><view>{{item.customer_name}} <text class="muted">{{item.phone_masked}}</text></view><view class="muted">{{item.created_text}} · {{item.staff_role}}{{item.staff_name ? '「' + item.staff_name + '」' : ''}}核销</view></view><text class="badge blue">{{item.quantity}} 桶</text></view><view wx:if="{{!redemptions.length}}" class="muted list-empty">暂无核销记录</view></view>
+  </block>
+  <block wx:elif="{{tab === 'finance'}}">
+    <view class="card">
+      <view class="metric-label">可提现</view><view class="price large"><text class="sym">¥</text><text class="big">{{finance.available_text}}</text></view>
+      <view class="muted section-space">提现冻结 ¥{{finance.held_text}}</view>
+      <label class="field"><text class="field-label">提现金额（元）</text><input type="digit" value="{{amount}}" bindinput="amount" placeholder="最多两位小数"/></label>
+      <button class="full" bindtap="withdraw" disabled="{{busy}}">提交提现申请</button>
+      <view class="auth-note">提交或批准均不代表到账，以真实支付处理记录为准。</view>
+    </view>
+    <view class="card list-card"><view class="list-title">提现进度</view><view wx:for="{{withdrawals}}" wx:key="id" class="link-row"><view class="row-label"><view class="num">¥{{item.amount_text}}</view><view class="muted">{{item.created_text}}<text wx:if="{{item.status === 'rejected' && item.note}}"> · 驳回原因：{{item.note}}</text></view></view><text class="badge">{{item.status_text}}</text></view><view wx:if="{{!withdrawals.length}}" class="muted list-empty">暂无提现申请</view></view>
+    <view class="card list-card"><view class="list-title">资金流水</view><view wx:for="{{ledgers}}" wx:key="id" class="link-row"><view class="row-label"><view>{{item.note || item.kind}}</view><view class="muted">{{item.created_text}}</view></view><text class="num">¥{{item.amount_text}}</text></view><view wx:if="{{!ledgers.length}}" class="muted list-empty">暂无资金流水</view></view>
+  </block>
+  <block wx:elif="{{tab === 'profile'}}">
+    <view class="card">
+      <label class="field"><text class="field-label">门店名称</text><input value="{{profile.name}}" bindinput="field" data-key="name"/></label>
+      <label class="field"><text class="field-label">服务说明</text><textarea value="{{profile.service}}" bindinput="field" data-key="service"/></label>
+      <label class="field"><text class="field-label">门店备注</text><textarea value="{{profile.note}}" bindinput="field" data-key="note"/></label>
+      <view class="loc-row" hover-class="row-press" bindtap="location"><view class="addr-icon"><image src="/images/i-address.png"/></view><view class="loc-text"><view>{{profile.latitude != null && profile.latitude !== '' ? '已设置门店位置' : '选择实际门店位置'}}</view><view class="muted">{{profile.latitude != null && profile.latitude !== '' ? profile.latitude + ', ' + profile.longitude : '配送导航和客户查找时使用'}}</view></view><text class="chevron">›</text></view>
+      <button class="full section-space" bindtap="save" disabled="{{busy}}">{{busy ? '正在保存…' : '保存资料'}}</button>
+    </view>
+  </block>
+</view>

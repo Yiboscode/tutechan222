@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.PaperTicketReadMapper">
+    <sql id="tickets">
+        SELECT t.*, b.store_name, b.product_name, s.city_id, s.active AS store_active,
+               u.name AS redeemed_by_name, u.role AS redeemed_by_role
+        FROM paper_tickets t JOIN paper_ticket_batches b ON b.id=t.batch_id
+        JOIN stores s ON s.id=t.store_id LEFT JOIN users u ON u.id=t.redeemed_by
+    </sql>
+    <sql id="filterTickets">
+        <where>
+            <if test="batchId != null and batchId != ''">t.batch_id=#{batchId}</if>
+            <if test="status != null and status != ''">AND t.status=#{status}</if>
+            <if test="sequence != null">AND t.seq=#{sequence}</if>
+        </where>
+    </sql>
+    <select id="find" resultType="cn.jianyun.mall.model.PaperTicketDetail">
+        <include refid="tickets"/>
+        <choose><when test="id != null">WHERE t.id=#{id}</when><otherwise>WHERE t.code=#{code}</otherwise></choose>
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="tickets" resultType="cn.jianyun.mall.model.PaperTicketDetail">
+        <include refid="tickets"/><include refid="filterTickets"/>
+        ORDER BY t.seq <if test="limit != null">LIMIT #{limit} OFFSET #{offset}</if>
+    </select>
+    <select id="countTickets" resultType="long">
+        SELECT COUNT(*) FROM paper_tickets t <include refid="filterTickets"/>
+    </select>
+    <sql id="batchRows">
+        SELECT b.*,u.name AS created_by_name,
+               (SELECT COUNT(*) FROM paper_tickets t WHERE t.batch_id=b.id AND t.status='redeemed') AS redeemed_count,
+               (SELECT COUNT(*) FROM paper_tickets t WHERE t.batch_id=b.id AND t.status='void') AS void_count
+        FROM paper_ticket_batches b LEFT JOIN users u ON u.id=b.created_by
+    </sql>
+    <select id="batch" resultType="cn.jianyun.mall.model.PaperTicketBatchDetail">
+        <include refid="batchRows"/> WHERE b.id=#{id}
+    </select>
+    <select id="batches" resultType="cn.jianyun.mall.model.PaperTicketBatchDetail">
+        <include refid="batchRows"/>
+        <if test="storeId != ''">WHERE b.store_id=#{storeId}</if>
+        ORDER BY b.created_at DESC,b.first_seq DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countBatches" resultType="long">
+        SELECT COUNT(*) FROM paper_ticket_batches
+        <if test="storeId != ''">WHERE store_id=#{storeId}</if>
+    </select>
+    <select id="nextSequence" resultType="long">SELECT COALESCE(MAX(seq),0)+1 FROM paper_tickets</select>
+    <sql id="stores">
+        SELECT s.id,s.name,s.city_id,c.name AS city_name,m.name AS community_name FROM stores s
+        JOIN cities c ON c.id=s.city_id LEFT JOIN communities m ON m.id=s.community_id WHERE s.active=1
+    </sql>
+    <select id="stores" resultType="cn.jianyun.mall.vo.PaperTicketResponses$StoreOption">
+        <include refid="stores"/> ORDER BY c.name,s.name
+    </select>
+    <select id="activeStore" resultType="cn.jianyun.mall.vo.PaperTicketResponses$StoreOption">
+        <include refid="stores"/> AND s.id=#{id}
+    </select>
+    <sql id="products">
+        SELECT p.id,p.name,p.city_id,p.price_cents,m.name AS merchant_name FROM products p
+        JOIN merchants m ON m.id=p.merchant_id WHERE p.kind='water' AND p.status='approved' AND m.status='approved'
+    </sql>
+    <select id="products" resultType="cn.jianyun.mall.vo.PaperTicketResponses$ProductOption">
+        <include refid="products"/> ORDER BY p.name
+    </select>
+    <select id="approvedWater" resultType="cn.jianyun.mall.vo.PaperTicketResponses$ProductOption">
+        <include refid="products"/> AND p.id=#{id}
+    </select>
+</mapper>

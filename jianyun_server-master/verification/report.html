@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>澧沄臻品 · 移动岗位与后端验收</title>
+<style>
+*{box-sizing:border-box}
+:root{--slate:#122f2e;--green:#087562;--soft:#e1f4ed;--sub:#55706e;--border:#dbe6e2;--bg:#f4f7f5;scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;font:15px/1.68 "PingFang SC","Microsoft YaHei UI","Microsoft Yahei",system-ui,sans-serif;color:var(--slate);background:var(--bg);font-variant-numeric:tabular-nums}
+body:has(dialog[open]){overflow:hidden}
+button,a{font:inherit;cursor:pointer;touch-action:manipulation;color:inherit}
+a{text-decoration:none}
+button{background:none;border:0;padding:0}
+button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #e0983a;outline-offset:3px}
+button,a,summary{transition:background .15s,color .15s,box-shadow .15s}
+h1,h2,h3,p,ul,figure{margin:0}
+header{background:#fff;border-bottom:1px solid var(--border)}
+.wrap{width:min(1152px,92%);margin-inline:auto}
+header .wrap,.brand,nav,.actions,.row,.filters,.meta,.topline,.lightbar{display:flex;align-items:center}
+header .wrap,.row,.meta,.topline,.lightbar{justify-content:space-between;gap:15px}
+header .wrap{min-height:74px}
+.brand{font-size:20px;font-weight:750;gap:10px;letter-spacing:1px}
+.brand svg{width:32px}
+.brand small{font-size:14px;letter-spacing:.02em;color:var(--sub);font-weight:500;border-left:1px solid var(--border);padding-left:14px;margin-left:4px}
+nav{gap:25px;color:var(--sub);font-size:14px}
+nav a:hover,footer a:hover{color:var(--green);text-decoration:underline}
+main{padding-top:29px}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;background:linear-gradient(108deg,#073d39 12%,#07534b 74%,#155e54);color:#fff;padding:39px 46px 0}
+.hero>svg{position:absolute;z-index:-1;bottom:60px;right:-2%;height:103%;width:59%;opacity:.65}
+.stamp{display:inline-flex;align-items:center;font-size:13px;letter-spacing:.03em;color:#cef1e5;gap:10px;flex-wrap:wrap}
+.dot{width:8px;height:8px;background:#7be9ad;border-radius:50%;box-shadow:0 0 0 4px #82dba424;margin-left:4px}
+h1{font-size:clamp(30px,4.2vw,49px);line-height:1.3;letter-spacing:.015em;margin:17px 0 10px}
+.lead{color:#d0e5dd;max-width:620px;font-size:16px}
+.actions{gap:10px;margin:23px 0 32px;flex-wrap:wrap}
+.actions a{border-radius:9px;background:#fff;color:#0a4c42;font-size:14px;font-weight:700;padding:10px 18px}
+.actions .outline{background:#0a4d45cc;color:#fff;border:1px solid #fff6;padding:9px 17px}
+.actions a:hover{background:#baf7dd;color:#143e3a}
+.numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:22px 0 26px;border-top:1px solid #e6fff433;gap:20px}
+.numbers div+div{border-left:1px solid #e6fff430;padding-left:clamp(16px,4vw,50px)}
+.numbers b{font:650 clamp(25px,3vw,34px)/1.25 system-ui,sans-serif;letter-spacing:-.04em;display:block;color:#e2fff1}
+.numbers small{font-size:13px;display:block;color:#c4e1da;margin-top:6px}
+section+section{margin-top:46px}
+section{scroll-margin-top:8px}
+h2{font-size:26px;line-height:1.45;letter-spacing:.01em}
+h2 span{font:600 13px/1.3 system-ui,sans-serif;color:var(--green);display:block;margin-bottom:4px;letter-spacing:.11em}
+.sub{font-size:14px;color:var(--sub);line-height:1.75}
+h2+.sub,.topline+.sub{margin-top:6px}
+.filters{flex-wrap:wrap;gap:9px;margin:21px 0 19px}
+.filters button{padding:8px 16px;border:1px solid var(--border);font-weight:600;border-radius:40px;font-size:14px;background:#fff;white-space:nowrap}
+.filters button span{font:500 12px system-ui;margin-left:7px;opacity:.8}
+.filters button[aria-pressed=true]{background:var(--slate);border-color:var(--slate);color:white}
+.filters button:hover{box-shadow:0 0 0 2px #0f806a50}
+.gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.gallery button{border-radius:14px;border:1px solid var(--border);background:#fff;text-align:left;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.gallery button:hover{box-shadow:0 6px 24px #10292214;border-color:#92b9ac}
+.thumb{width:100%;aspect-ratio:1 / 1.48;position:relative;display:flex;justify-content:center;align-items:flex-start;border-bottom:1px solid var(--border);background:#e2ece9;padding:13px 13px 0;overflow:hidden}
+.thumb img{display:block;width:100%;height:auto;border-radius:8px 8px 0 0;box-shadow:0 3px 9px #27494318}
+.landscape .thumb{align-items:center;padding:9px;background:#e7eeed}
+.landscape .thumb img{border-radius:4px;width:100%}
+.zoom{position:absolute;bottom:9px;right:9px;border-radius:7px;background:#123d35e8;color:white;display:grid;place-items:center;width:27px;height:27px;font-size:18px;line-height:1}
+.caption{padding:12px 13px 14px;display:block;width:100%}
+.meta{gap:4px;font-size:12px;color:var(--sub);line-height:1.5}
+.meta i{font:500 12px system-ui;color:#718784}
+.caption strong{display:block;margin-top:4px;line-height:1.5}
+.office{grid-column:1/-1}
+.office .chart{display:flex;border-radius:6px;overflow:hidden;margin:17px 0 10px;height:11px}
+.office .key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}
+.office .key b{font-variant-numeric:tabular-nums}
+.office .key span{display:inline-flex;gap:6px;align-items:center}
+.office .key i{width:9px;height:9px;display:inline-block;border-radius:2px}
+.office .key span:nth-child(1) i,.office .chart span:nth-child(1){background:#117963}
+.office .key span:nth-child(2) i,.office .chart span:nth-child(2){background:#57bba6}
+.office .key span:nth-child(3) i,.office .chart span:nth-child(3){background:#5983b3}
+.office .key span:nth-child(4) i,.office .chart span:nth-child(4){background:#d99246}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:19px}
+.panel{border:1px solid var(--border);border-radius:16px;padding:25px;background:#fff}
+h3{font-size:18px;line-height:1.6}
+.tag{display:inline-block;color:#096651;background:var(--soft);font-size:12px;padding:4px 10px;white-space:nowrap;border-radius:16px;font-weight:600}
+.panel .row{margin-bottom:13px}
+.loadrow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0 19px;padding:17px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.loadrow b{display:block;font:650 clamp(20px,2.3vw,28px)/1.5 system-ui;letter-spacing:-.035em}
+.loadrow small{color:var(--sub);font-size:12px}
+.panel p{font-size:14px;line-height:1.86}
+.note{background:#e3eeea;padding:15px 20px;border-radius:12px;margin-top:16px;color:#305850;font-size:14px}
+details.panel{margin-top:20px;padding:0}
+#film-heading{line-height:1.65;color:var(--green)}
+.film-meta{display:inline-block;margin-left:14px;font-size:14px;font-weight:500;color:#42625b;white-space:nowrap}
+@media(max-width:540px){.film-meta{display:block;font-size:13px;margin:4px 0 0 17px}}
+#film-length{margin-left:10px;font:600 13px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+.film-body{display:grid;grid-template-columns:minmax(0,310px) minmax(0,1fr);align-items:center;gap:clamp(20px,4vw,55px);max-width:890px;padding:0 22px 24px;margin:auto}
+#video{aspect-ratio:9/16;width:min(100%,39svh);max-width:310px;justify-self:center;background:var(--slate);border-radius:16px}
+.film-body h3{margin-bottom:6px}
+#chapters{display:grid;gap:5px;margin-top:18px;max-height:min(56svh,480px);overflow:auto;scrollbar-width:thin;padding:3px 8px 3px 3px;overscroll-behavior:contain}
+#chapters button{display:flex;align-items:center;gap:14px;text-align:left;background:var(--bg);padding:11px 14px;border-radius:9px;font-size:14px;line-height:1.6}
+#chapters button span{font:600 13px system-ui;font-variant-numeric:tabular-nums;color:var(--green)}
+#chapters button:hover{background:var(--soft)}
+#chapters button[aria-current=true],#chapters button[aria-current=true] span{background:var(--green);color:white}
+@media(max-width:680px){
+ .film-body{grid-template-columns:100%;padding:0 14px 16px;gap:16px}
+ #video{width:min(100%,34svh)}
+ #chapters{margin-top:9px;max-height:33svh;padding-right:3px}
+ #chapters button{gap:12px;padding:10px}
+ #film-heading{padding:15px}
+}
+@media print{#recording{display:none}}
+#burst-data td:nth-child(3){white-space:normal}
+#burst-data span{display:block;font-size:12px;color:var(--sub)}
+#burst-data td:nth-child(2),#burst-data td:nth-child(3){font-variant-numeric:tabular-nums}
+#burst-box .desc{padding-bottom:17px}
+#burst-box summary{line-height:1.5}
+summary{cursor:pointer;font-weight:700;padding:17px 23px}
+summary:hover{color:var(--green)}
+#phone-preview{display:block;border-radius:0 0 15px 15px;width:100%;height:auto;border-top:1px solid var(--border)}
+table{border-collapse:collapse;font-size:14px;width:100%}
+td,th{border-top:1px solid var(--border);padding:11px 22px;text-align:left}
+th{background:var(--bg);color:var(--sub);font-size:13px;font-weight:500}
+td:last-child,th:last-child{text-align:right}
+td:nth-child(2){color:var(--green);font-weight:600}
+td:nth-child(3),td:nth-child(4){white-space:nowrap}
+.desc{padding:13px 22px 21px}
+#routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(222px,100%),1fr));list-style:none;padding:0 22px 16px;gap:0 22px;margin:0}
+#routes li{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:12px 0;border-bottom:1px solid var(--border);font-size:14px}
+#routes small{font-size:12px;color:#317760}
+#routes .empty{color:#84632a}
+.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.info p{margin-top:10px}
+.roles-panel{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.7fr);align-items:center;gap:22px}
+.role-copy,.role-view{min-width:0}
+.role-view{display:flex;align-items:center;flex-direction:column;gap:8px;margin:0}
+#role-desk{display:block;width:min(100%,276px);border-radius:16px;box-shadow:0 4px 22px #234c3a18,0 0 0 1px #d7e7df;height:auto}
+.role-view figcaption{font-size:12px;color:#54766d}
+.role-step{display:flex;align-items:center;gap:8px;margin-top:14px}
+#watch-role{display:block;background:#076858;border-radius:10px;color:white;font-weight:600;padding:11px 14px;margin:16px 0 0;font-size:14px;max-width:100%;text-align:center}
+#watch-role[hidden]{display:none}
+#watch-role:hover{background:#055349}
+.role-step span{font-size:13px;color:var(--sub);min-width:44px;text-align:center}
+.role-step button{font-size:13px;font-weight:650;color:#046956;background:white;min-height:36px;border:1px solid #c5ddd3;border-radius:9px;padding:6px 12px}
+.role-choice{margin-top:20px;background:#f3f8f6;border-radius:12px;padding:18px}
+.role-choice .select-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.role-choice label{font-size:14px;font-weight:650}
+.role-copy .quick-label{font-size:13px;color:#42625b;margin-top:18px}
+.role-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px;margin-top:8px}
+.role-shortcuts button{background:white;color:#046956;border:1px solid #a6ccbf;border-radius:10px;min-height:40px;padding:8px 5px;font-size:14px;font-weight:600}
+.role-shortcuts button:hover{background:#e9f7f1}
+.role-shortcuts button[aria-pressed=true]{color:white;border-color:#076858;background:#076858}
+.role-shortcuts button:focus-visible,.role-step button:focus-visible,#watch-role:focus-visible{outline:3px solid #d78a08;outline-offset:3px}
+
+.role-choice select{background:#fff;border:1px solid #b6cec4;color:#12483b;font:inherit;border-radius:8px;padding:6px 10px;cursor:pointer}
+#route{display:block;font-size:16px;margin-top:13px;color:#075348}
+#what{font-size:14px;color:#42625b}
+@media(max-width:850px){.roles-panel{grid-template-columns:1fr;gap:14px}.role-choice{padding:15px}}
+.info a,.note a{color:#046956;text-decoration:underline;text-underline-offset:3px}
+.info code{font:13px/1.7 Consolas,monospace;color:#066b56;background:#e4f6ee;padding:2px 4px;border-radius:4px;overflow-wrap:anywhere}
+footer{margin-top:42px;border-top:1px solid var(--border);font-size:13px;color:var(--sub);padding:23px 0 35px}
+dialog{padding:0;border:none;background:#102825;color:white;max-width:none;max-height:none;width:100%;height:100dvh;margin:0;overscroll-behavior:contain}
+dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+dialog::backdrop{background:#102825}
+.lightbar{padding:12px 4%;background:#0d201f;gap:10px}
+.lightbar button{border-radius:8px;color:white;padding:7px 13px;background:#ffffff14;font-size:14px;white-space:nowrap}
+.lightbar button:hover{background:#ffffff32}
+.lightbar .sub{color:#aed1c4}
+.lightbar p{font-size:14px;max-width:780px;text-align:center;line-height:1.6}
+#viewer{display:flex;align-items:center;justify-content:center;overflow:auto;overscroll-behavior:contain;position:relative;padding:14px}
+#viewer img{max-width:100%;max-height:100%;cursor:zoom-in;object-fit:contain}
+#viewer.full{align-items:flex-start;justify-content:flex-start}
+#viewer.full img{max-width:none;max-height:none;width:max(100%,var(--image-w));max-inline-size:max(100%,var(--image-w));flex-shrink:0;cursor:zoom-out;margin:auto}
+#viewer.full.portrait img{width:max(var(--image-w),min(650px,100%))}
+#modalTitle{font-size:18px;line-height:1.35;flex:1}
+#position{font:13px system-ui;color:#bde8dc;white-space:nowrap}
+#return{white-space:nowrap}
+@media(max-width:950px){.gallery{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.panel{padding:18px}.hero{padding:32px 32px 0}.brand small{display:none}.info{grid-template-columns:1fr}nav{gap:15px}}
+@media(max-width:740px){.wrap{width:92%}.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.stats{grid-template-columns:1fr}.hero{padding:25px 24px 0}.hero>svg{opacity:.32}.numbers{grid-template-columns:1fr 1fr;gap:15px 12px;padding:18px 0 25px}.numbers div:nth-child(3){border:0;padding-left:0}.numbers b{font-size:26px}.loadrow b{font-size:23px}header .wrap{min-height:62px}.brand{font-size:18px;gap:6px}.brand svg{width:26px}nav{font-size:13px;gap:12px}.lead{font-size:14px}main{padding-top:16px}section+section{margin-top:34px}h2{font-size:23px}.actions{margin:18px 0 24px}.actions a{padding:9px 13px}.actions .outline{padding:8px 12px}td,th{padding:9px 11px;font-size:13px}td:last-child,th:last-child{display:none}footer .row{flex-wrap:wrap}}
+@media(max-width:550px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.thumb{padding:8px 8px 0}.caption{padding:10px}.filters{gap:7px;margin-top:14px}.filters button{font-size:13px;padding:6px 11px}.filters button span{margin-left:5px}.hero{border-radius:18px;padding:23px 18px 0}.hero>svg{width:100%;bottom:10%}h1{font-size:clamp(24px,7.1vw,34px);margin-top:13px}.numbers small{font-size:12px}.tag{font-size:11px;padding:4px 7px}.topline .sub,nav a:last-child{display:none}.meta{font-size:11px}.caption strong{font-size:14px}h3{font-size:16px}.stamp{font-size:12px}.lightbar{padding:10px;gap:7px}.lightbar p{font-size:12px}.lightbar button{font-size:13px;padding:8px 10px}#modalTitle{font-size:15px}#viewer{padding:8px}.row{gap:9px}.note{padding:13px 15px}.loadrow{gap:7px}summary{padding:15px}.desc{padding:13px}.numbers div+div{padding-left:12px}}
+@media(max-width:370px){.wrap{width:94%}.panel{padding:14px}.numbers small{font-size:11px}.meta i{display:none}.brand{font-size:16px}.loadrow b{font-size:20px}nav{gap:8px}.lightbar button{padding:7px}.caption{padding:8px}.lightbar p{font-size:11px}td,th{padding:9px 8px;font-size:12px}.actions a{font-size:13px}.numbers{gap:12px 6px}}
+@media(max-width:550px){
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 22px}
+.hero .actions a{padding:10px 2px;text-align:center}
+.actions a span{display:none}
+.hero>svg{opacity:.17}
+.lead{font-size:14px;text-wrap:pretty}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+@media print{.hero,.hero *{color:#102825!important;background:#fff!important}nav,.actions,.filters,dialog,.zoom,.hero>svg{display:none!important}.panel,figure,button,tr{break-inside:avoid}.gallery{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body id="top">
+<header><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M18 1C15 7 1 18 2 26c1 18 31 18 32-1C34 17 22 8 18 1Z" fill="#087562"/><path d="M4 24Q10 17 18 24T33 24C33 40 5 42 4 24Z" fill="#51c9a7"/><path d="M5 27q6-5 13 0t13 0" stroke="#ebfffa" fill="none" stroke-width="2.4" stroke-linecap="round"/></svg>澧沄臻品<small>本机验收记录</small></div>
+  <nav aria-label="查看章节"><a href="#gallery">实测截图</a><a href="#load">并发</a><a href="#tests">测试</a><a href="#limits">联调说明</a></nav>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<svg viewBox="0 0 680 360" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+  <defs><linearGradient id="ink" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#a8e9d6" stop-opacity="0"/><stop offset="1" stop-color="#8ae4ca" stop-opacity=".58"/></linearGradient>
+  <path id="wave" d="M0 226 Q145 360 325 191 T711 168" fill="none" stroke="url(#ink)" stroke-width="1.15"/></defs>
+  <g id="waves"></g><circle cx="537" cy="96" r="45" fill="none" stroke="#9de5cd" stroke-opacity=".35"/>
+  <path d="M223 280 Q380 260 431 155 T695 70" fill="none" stroke="#ceffe8" stroke-width="1.5" stroke-dasharray="3 8" stroke-opacity=".55"/>
+  <g fill="#bbf8e5"><circle cx="431" cy="155" r="5"/><circle cx="537" cy="96" r="7"/></g>
+</svg>
+<div class="stamp"><i class="dot"></i><span id="status-label">本机测试通过</span> <span aria-hidden="true"> / </span><time id="date"></time></div>
+<h1>骑手配送与移动审批</h1>
+<p class="lead">从「我的 → 岗位工作台」接单、签收、核销水票或处理审批。<br>电脑端打开「移动协同」接续办理。</p>
+<div class="actions"><a href="#gallery"><span>查看</span>操作截图<span>　↓</span></a><a class="outline" href="#load"><span>查看</span>并发结果</a><a class="outline" href="#limits"><span>查找</span>岗位账号</a></div>
+<div class="numbers" id="numbers"></div>
+</section>
+<section id="gallery">
+<div class="topline"><h2><span>01 / 现场记录</span>按业务查看实测截图</h2><div class="sub" id="count" aria-live="polite"></div></div>
+<p class="sub">点击图片可放大。手机截图来自 UniApp 的 H5 页面，网页截图来自管理后台。「联调」使用本机 Java 和临时 MySQL，「模拟」使用离线数据。</p>
+<details class="panel" id="recording" hidden>
+<summary id="film-heading">播放手机实录<span class="film-meta">19 个账号 · 21 段操作<span id="film-length"></span></span></summary>
+<div class="film-body">
+ <video id="video" aria-label="骑手配送与移动审批操作录像" playsinline controls muted preload="metadata"></video>
+ <div>
+  <h3>选择操作片段</h3>
+  <p class="sub">可上下滚动选择片段。手机 H5 连接本机 Java 服务和临时数据库。录像使用模拟数据，全程静音。</p>
+  <div id="chapters" role="group" aria-label="跳到指定操作"></div>
+  <p class="sub" id="film-feedback" role="status" hidden>请点击视频的播放按钮。浏览器无法播放时，可以直接打开同名 MP4 文件。</p>
+ </div>
+</div>
+</details>
+<div class="filters" id="filters" role="group" aria-label="按业务筛选截图"></div>
+<div class="gallery" id="shots"></div>
+</section>
+<section id="load">
+<h2><span>02 / 并发验证</span>订单、库存和账本是否一致</h2>
+<p class="sub">k6 在本机请求实际 Java 服务。三组均先用单用户试跑，下列数字仅统计正式加压阶段。</p>
+<div class="stats" id="loads"></div>
+<details class="panel" id="burst-box" open>
+<summary>同一笔业务，100 个账号同时操作</summary>
+<p class="sub desc">每组用 100 个不同账号同步发起请求。六组共 600 次，单独统计，不计入上面的 k6 数据。逐项核对成功者、拒绝原因和数据库最终记录。</p>
+<table aria-label="并发冲突结果"><thead><tr><th>业务</th><th>成功</th><th>按规则拒绝</th><th>客户端并发峰值</th></tr></thead><tbody id="burst-data"></tbody></table>
+<p class="sub desc">同一张配送单只产生一次接单记录，只有接单人能装车。单张纸票只核销一次。主管和财务各推进一次，最终只有一张付款草稿。20 件库存卖出 20 件，撤单后全部恢复。承载能力还需在正式规格的测试环境中评估。</p>
+</details>
+<div class="note"><b>另外验证了同一笔业务被多人同时操作的情况。</b>16 人抢 5 件商品，实际成交 5 件。16 次并发审批只推进一个版本。门店和骑手同时核销同一张纸票，只计一次。16 份申请引用同一张上传凭证，仅 1 份提交成功。订单支付和取消竞争时，最终状态、可售库存及流水互相吻合。</div>
+<p class="sub" style="margin-top:10px">P95 表示 95% 的单次 HTTP 请求用时不超过该值。数据来自回环网络与临时库，不包含公网延迟、真实支付、外部物流或短信，不能据此推算全国生产容量。</p>
+</section>
+<section id="tests">
+<h2><span>03 / 测试清单</span>构建与回归结果</h2>
+<p id="package" class="sub"></p>
+<details class="panel" open>
+<summary id="list-title"></summary>
+<table aria-label="各阶段结果"><thead><tr><th>检查内容</th><th>通过结果</th><th>用时</th><th>开始时间（北京时间）</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="sub desc">各阶段列出最近一次通过的批次。Java 测试从编译后的 Spring 控制器中核对原有 156 条路由和扩展的 16 条路由，比较 HTTP 方法与路径。业务流程另做接口、页面及数据库验证。城市负责人与主管对同一版本并发提交 16 次同意、驳回或退回操作，仅一条成功，其余 15 条提示版本已更新。核对了生效的审批人、意见和申请记录。原服务的 MySQL 接口复测与全套回归有重复用例。<span id="ide-evidence">微信开发者工具使用游客项目，自动触发签收和审批操作。客户账号能读回带笔迹的签名，员工能查看主管和人事的两条意见。</span>本机生产模式测试使用独立的连接配置，模拟付款被拒绝后订单仍为待付款。未上传小程序代码。</p>
+</details>
+<details class="panel">
+<summary id="routes-heading">微信开发者工具逐页记录</summary>
+<ol id="routes"></ol>
+<p class="sub desc" id="ide-note">逐页比对构建清单、当前路由和可见区域尺寸。重复访问同一页面只统计一次。离线商城另用一笔内存中的模拟订单验证购物车、确认订单、订单列表和订单详情，检查商品、金额、支付方式和订单状态。确认订单和订单详情还验证了空状态。联调商城在浏览器走完下单、履约、收货和评价。模拟器不代表微信真机验收。</p>
+</details>
+<details class="panel">
+<summary id="outputs-heading">构建文件与日志提示</summary>
+<div class="sub desc">
+<p>已复核测试 JAR 的配置隔离与开源许可。手机 H5、小程序和管理端构建未检出本次验收使用的模拟器事件代码或临时 HTTPS 地址。</p>
+<p style="margin-top:12px">本机测试 JAR 的 SHA-256</p><code id="jar-checksum" style="overflow-wrap:anywhere;color:var(--slate)"></code>
+<p id="notes" style="margin-top:12px"></p>
+</div>
+</details>
+</section>
+<section id="limits">
+<h2><span>04 / 联调说明</span>从哪里开始</h2>
+<div class="info">
+<div class="panel roles-panel">
+<div class="role-copy"><h3>切换查看 19 个账号的工作台</h3><p>双击项目根目录的 <code>启动本机联调.cmd</code>。手机预览页 <code>/phone</code> 支持 320、390、430 三种宽度。手机端选择「登录同站业务后台」，网页端进入「移动协同」。两个页面可以分别登录不同的岗位，密码使用启动窗口本次生成的临时密码。</p>
+<p>下方按账号展示实际登录后的手机页面。8 个审批账号可以从「最新待办」直接打开申请，填写常用意见。部门主管和城市负责人共享一个审批环节。实际权限以服务端核验结果为准。使用完毕后，回到启动窗口按回车结束并清理本次数据。</p><p><a href="jianyun_server-master/verification/README.md">查看联调手册 ↗</a>　<a href="澧沄臻品-骑手与移动审批设计稿.html">对照十屏设计稿 ↗</a>　<a href="澧沄臻品-骑手模拟地图.html">试用模拟导航 ↗</a></p>
+<p class="quick-label">从原 Web 后台的四个内置角色进入，查看对应账号的手机权限。</p>
+<div class="role-shortcuts" role="group" aria-label="按原后台角色查找">
+<button type="button" data-job="demo_admin">总部管理员</button>
+<button type="button" data-job="city_lead">城市负责人</button>
+<button type="button" data-job="finance">财务复核员</button>
+<button type="button" data-job="observer">业务查阅员</button>
+</div>
+<div class="role-choice">
+<div class="select-line"><label for="accounts">选择岗位</label><select id="accounts"></select></div>
+<div aria-live="polite"><p>本机账号　<code id="account"></code></p><strong id="route"></strong><p id="what"></p></div>
+<div class="role-step"><button type="button" id="prev-role">上一岗</button><span id="role-page"></span><button type="button" id="next-role">下一岗</button></div>
+<button type="button" id="watch-role" hidden></button>
+</div></div>
+<figure class="role-view"><img id="role-desk" width="390" height="844" alt=""><figcaption>手机 H5 实测 · 本机模拟数据</figcaption></figure>
+</div>
+<div class="panel"><h3>服务端与数据</h3><p>保留原有 Java 接口和 MySQL 数据模型。对照芋道源码核验了 16 个完整类和另 2 个工具类中的 16 个方法，涉及商品、计价、分成计算及流程状态。本机以原表结构建库，启动后新增七张业务表，预置的配置值保持不变。</p><p><a id="source" target="_blank" rel="noopener noreferrer">芋道经典商城源码 ↗</a>　<a href="jianyun_server-master/verification/upstream.json">复用清单 ↗</a></p></div>
+<div class="panel"><h3>权限和业务边界</h3><p>城市负责人和部门主管按城市和部门处理同一审批环节，专业岗按城市和职责处理。单独授予查阅岗时只允许查看当月分类件数。请假、报销、用章、采购、合同、出差和外出由后台计算审批路线。报销、采购通过后只生成付款草稿。配送回单可附现场照片和手写签名，凭证按关联单据授权查看。另取 32 张模拟纸票，对照整张水票和单独标签的 64 张屏幕截图，逐一核对票号和二维码。实际印刷效果待实物试扫。</p></div>
+<div class="panel" style="grid-column:1/-1"><h3>上线前还要验证</h3><p>本次未部署到生产环境。原后台的 128 个模拟列表仍分开保留。默认小程序包使用模拟数据，正式接入需配置 AppID 和 HTTPS 接口。真机定位、扫码、消息推送、微信与支付宝真实交易和退款仍需联调。</p></div>
+</div>
+<details class="panel"><summary id="preview-heading">查看双击启动后的手机预览窗口</summary>
+<img id="phone-preview" alt="本机手机预览页，左侧为工作台，右侧可查询骑手等岗位的账号与操作说明" width="1440" height="900"></details>
+</section>
+</main>
+<footer><div class="wrap row"><span>澧沄臻品　/　移动岗位与后端验收　·　<span id="checked"></span></span><a href="#top" id="return">回到顶部 ↑</a></div></footer>
+<dialog id="light" aria-labelledby="modalTitle">
+<div class="lightbar"><span id="position"></span><h3 id="modalTitle"></h3><button id="zoom" type="button">放大</button><button id="close" type="button" aria-label="关闭大图">关闭 ×</button></div>
+<div id="viewer"><img id="large" alt=""></div>
+<div class="lightbar"><button id="back" type="button" aria-label="上一张">←</button><p id="caption"></p><button id="next" type="button" aria-label="下一张">→</button></div>
+</dialog>
+<script id="qa" type="application/json">__QA_DATA__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const data=JSON.parse($('qa').textContent)
+$('qa').remove()
+const num=n=>n.toLocaleString('zh-CN')
+const two=n=>String(n).padStart(2,'0')
+if(data.recording){
+ const {starts,duration}=data.recording
+ const wrap=$('recording'),video=$('video'),feedback=$('film-feedback')
+ const format=t=>two(Math.floor(t/60))+':'+two(Math.floor(t%60))
+ const titles=data.recording.chapters.map(row=>row[1])
+ wrap.hidden=false
+ $('film-length').textContent=format(Math.round(duration))
+ // One seekable local object. Keep the chapter list and gallery free of large media attributes.
+ let queuedTime=null
+ const load=()=>{
+   if(video.getAttribute('src'))return
+   const encoded=data.recording.mp4
+   let bytes
+   if(typeof Uint8Array.fromBase64==='function'){
+     bytes=Uint8Array.fromBase64(encoded)
+   }else{
+     const raw=atob(encoded)
+     bytes=new Uint8Array(raw.length)
+     for(let j=0;j<raw.length;j++)bytes[j]=raw.charCodeAt(j)
+   }
+   video.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}))
+   data.recording.mp4=null
+ }
+ video.addEventListener('loadedmetadata',()=>{
+   if(queuedTime!==null){
+     video.currentTime=queuedTime
+     queuedTime=null
+   }
+ })
+ wrap.addEventListener('toggle',()=>{if(wrap.open)load();else video.pause()})
+ video.addEventListener('error',()=>{feedback.hidden=false})
+ video.addEventListener('playing',()=>{feedback.hidden=true})
+ const buttons=starts.map((at,i)=>{
+  const btn=document.createElement('button'),time=document.createElement('span')
+  time.textContent=format(at)
+  btn.type='button'
+  btn.setAttribute('aria-controls','video')
+  btn.append(time,titles[i])
+  btn.addEventListener('click',()=>{
+   load()
+   if(video.readyState<1)queuedTime=at+.04
+   else video.currentTime=at+.04
+   video.play().catch(err=>{if(err.name!=='AbortError')feedback.hidden=false})
+   if(window.innerWidth<=680)video.scrollIntoView({block:'center'})
+  })
+  $('chapters').append(btn)
+  return btn
+ })
+ function showChapter(){
+  const t=video.currentTime
+  buttons.forEach((btn,i)=>btn.setAttribute('aria-current',String(t>=starts[i]&&t<(starts[i+1]??Infinity))))
+ }
+ video.addEventListener('timeupdate',showChapter)
+ video.addEventListener('seeked',showChapter)
+ showChapter()
+}
+$('waves').innerHTML=Array.from({length:23},(_,n)=>'<use href="#wave" transform="translate('+(-3*n)+' '+(8*n-50)+')"/>').join('')
+$('date').textContent=data.date
+$('phone-preview').src=data.portal
+$('jar-checksum').textContent=data.jarChecksum
+$('notes').textContent=data.notes.length?'以下提示未导致测试失败。'+data.notes.join(''):''
+
+for (const [label,account] of data.accounts) $('accounts').add(new Option(label,account))
+const jobShortcuts=document.querySelectorAll('.role-shortcuts button')
+for(const button of jobShortcuts) button.onclick=()=>{
+ $('accounts').value=button.dataset.job
+ pick()
+}
+function pick(){
+ const i=$('accounts').selectedIndex
+ const [label,account,route,note]=data.accounts[i]
+ for(const button of jobShortcuts) button.setAttribute('aria-pressed',String(button.dataset.job===account))
+ if(data.recording){
+   const chapter=data.recording.chapters.findIndex(c=>c[0]===account)
+   const button=$('watch-role')
+   button.hidden=chapter<0
+   button.textContent='播放'+label+'片段　▶'
+   button.onclick=()=>{
+     $('recording').open=true
+     const mark=$('chapters').children[chapter]
+     mark.click()
+     $('chapters').scrollTop=mark.offsetTop-$('chapters').firstElementChild.offsetTop
+     $('video').scrollIntoView({block:'center'})
+   }
+ }
+ $('role-desk').src=data.desks[account]
+ $('role-desk').alt=label+'工作台实际截图'
+ $('role-page').textContent=(i+1)+' / '+data.accounts.length
+ $('account').textContent=account
+ $('route').textContent=route
+ $('what').textContent=note
+}
+for(const [id,delta] of [['prev-role',-1],['next-role',1]])$(id).onclick=()=>{
+ const list=$('accounts')
+ list.selectedIndex=(list.selectedIndex+delta+data.accounts.length)%data.accounts.length
+ pick()
+}
+$('accounts').onchange=pick
+pick()
+if(!data.ideVerified){
+ $('status-label').textContent='本机验证 · 微信模拟器待测'
+ $('ide-evidence').textContent='微信开发者工具的联调和离线检查两项待测，未计为通过。'
+ $('ide-note').textContent='本表按微信构建产物列出已注册页面。微信开发者工具的本机服务端口未开启，当前版本尚未完成模拟器逐页验证，也未作真机验收。手机实录来自 H5。'
+}
+$('routes-heading').textContent=(data.ideVerified?'微信开发者工具逐页记录':'微信编译清单（模拟器待测）')+' · '+data.coverage.length+' 个页面' 
+for(const page of data.coverage){
+ const row=document.createElement('li')
+ const state=document.createElement('small')
+ row.textContent=page.title
+ state.textContent=!data.ideVerified?'仅构建':page.populated?(page.empty?'含商品与空状态':'离线含商品'):page.connected?(page.offline?'联调与离线':'联调'):'离线'
+ if(page.empty)state.className='empty'
+ row.appendChild(state)
+ $('routes').appendChild(row)
+}
+$('checked').textContent=data.checked+' 北京时间'
+$('source').href='https://github.com/YunaiV/ruoyi-vue-pro/tree/'+data.revision+'/yudao-module-mall'
+$('numbers').innerHTML=[
+[data.cases,'接口与数据库验证组数'],
+[data.webChecks,'手机与网页流程组数'],
+data.ideVerified?[data.wxLive+' + '+data.wxLocal,'微信联调与离线检查']:[data.pages,'微信页面已构建 · 模拟器待测'],
+[num(data.loads.reduce((n,d)=>n+d.requests,0)),'k6 请求 · 失败 0 次']
+].map(([value,label])=>'<div><b>'+value+'</b><small>'+label+'</small></div>').join('')
+let shown=[],current=0
+const modal=$('light')
+function setZoom(zoom){
+ $('viewer').classList.toggle('full',zoom)
+ $('zoom').textContent=zoom?'适应':'放大'
+ $('viewer').scrollTo(0,0)
+}
+function change(n){
+ current=(n+shown.length)%shown.length
+ const item=shown[current]
+ $('position').textContent=two(current+1)+' / '+two(shown.length)
+ $('modalTitle').textContent=item.title
+ $('caption').textContent=item.source+'　'+item.note
+ $('large').src=item.png
+ $('large').alt=item.title
+ $('viewer').classList.toggle('portrait',item.height>item.width)
+ $('viewer').style.setProperty('--image-w',item.width+'px')
+ setZoom(false)
+}
+function viewer(n){change(n);modal.showModal();$('close').focus()}
+function show(group){
+ shown=data.images.filter(x=>group==='全部'||x.group===group)
+ document.querySelectorAll('#filters button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.group===group)))
+ $('count').textContent='当前 '+shown.length+' 张　/　共 '+data.images.length+' 张'
+ $('shots').replaceChildren()
+ shown.forEach((x,i)=>{
+  const button=document.createElement('button')
+  button.type='button'
+  button.setAttribute('aria-label','放大查看'+x.title)
+  if(x.width>x.height)button.className='landscape'
+  button.innerHTML='<span class="thumb"><img loading="lazy" alt=""><span class="zoom" aria-hidden="true">↗</span></span><span class="caption"><span class="meta">'+x.source+'<i>'+two(x.id)+'</i></span><strong>'+x.title+'</strong></span>'
+  button.querySelector('img').src=x.png
+  button.addEventListener('click',()=>viewer(i))
+  $('shots').append(button)
+ })
+}
+for(const group of [...data.groups,'全部']){
+ const b=document.createElement('button')
+ b.type='button'; b.dataset.group=group
+ b.innerHTML=group+'<span>'+data.images.filter(x=>x.group===group||group==='全部').length+'</span>'
+ b.onclick=()=>show(group)
+ $('filters').append(b)
+}
+show(data.groups[0])
+$('close').onclick=()=>modal.close()
+$('next').onclick=()=>change(current+1)
+$('back').onclick=()=>change(current-1)
+$('zoom').onclick=$('large').onclick=()=>setZoom(!$('viewer').classList.contains('full'))
+modal.addEventListener('keydown',e=>{
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();change(current+(e.key==='ArrowRight'?1:-1))}
+})
+$('loads').innerHTML=data.loads.map((x,i)=>{
+ const title=['商城下单与取消','报销与配送联动','持续审批与共享预算'][i]
+ let desc='', extra='', audit=''
+ if(x.mode==='mixed'){
+    desc='24 个独立账号逐级加压，完成 '+num(x.cycles)+' 轮商品查询、查看岗位与申请、试算、下单、重复提交和取消。复查订单编号、可售库存和变动流水。'
+ }else if(x.mode==='teams'){
+    desc='16 组员工、主管、财务、仓管和骑手，共 80 个独立账号，共用一家门店。完成 '+x.cycles+' 张报销单及 '+x.cycles+' 笔订水配送。逐单复查预算、审批、回桶、库存和结算。'
+ }else{
+    const a=x.outcomes
+    desc='48 名员工按 6 个部门共用预算，6 名主管和 3 名财务人员处理 '+num(x.cycles)+' 张报销单。重复提交后按标题搜索，分别办理通过、退回补件、撤回与驳回。逐张核对审批历史，确认 '+num(a.approved+a.returned)+' 笔付款草稿与各部门实际耗用相符，没有残留占用。'
+    const counts=[['直接通过',a.approved],['补件后通过',a.returned],['员工撤回',a.withdrawn],['主管驳回',a.rejected]]
+    extra='<div class="chart" aria-hidden="true">'+counts.map(c=>'<span style="flex:'+c[1]+'"></span>').join('')+'</div><div class="key">'+counts.map(c=>'<span><i></i>'+c[0]+' <b>'+num(c[1])+'</b></span>').join('')+'</div>'
+    audit='<p class="sub">稳定加压前段与后段各取 60 秒，P95 分别为 '+x.early_ms.toFixed(2)+' 和 '+x.late_ms.toFixed(2)+' 毫秒。全程 P99 为 '+x.p99_ms.toFixed(2)+' 毫秒。</p>'
+ }
+ return '<article class="panel'+(i===2?' office':'')+'"><div class="row"><h3>'+title+'</h3><span class="tag">失败 0 次</span></div><p>'+desc+'</p>'+extra+'<div class="loadrow"><div><b>'+num(x.requests)+'</b><small>HTTP 请求</small></div><div><b>'+x.rps.toFixed(1)+'</b><small>平均请求 / 秒</small></div><div><b>'+x.p95_ms.toFixed(2)+'</b><small>P95 毫秒</small></div></div><p class="sub">'+x.peak_vus+' 个并发用户　·　持续 '+x.seconds.toFixed(1)+' 秒　·　业务检查 100% 通过</p>'+audit+'</article>'
+}).join('')
+const burstLabels={
+  accept:['骑手接单','任务已被接取'],load:['装车确认','非接单人'],
+  paper:['纸票核销','票已核销'],manager:['主管审批','申请版本已更新'],
+  finance:['财务复核','申请版本已更新'],stock:['商品下单','库存不足']
+}
+$('burst-data').innerHTML=data.bursts.map(r=>{
+ const [label,reason]=burstLabels[r.case]
+ return '<tr><td>'+label+'</td><td>'+r.accepted+'</td><td>'+r.refused+' 次<span>'+reason+' · '+r.http+'</span></td><td>'+r.peak+' / '+r.actors+'</td></tr>'
+}).join('')
+$('package').textContent='微信构建检查了 '+data.pages+' 个页面、'+data.components+' 个组件和 '+data.subpackages+' 个分包。主包文件合计 '+num(data.bytes)+' 字节，最终大小以开发者工具为准。'
+$('list-title').textContent=data.ideVerified?'共 '+data.stages.length+' 个验证阶段，全部通过':'本次通过 '+data.stages.length+' 项，另有微信模拟器两项待测'
+$('rows').innerHTML=data.stages.map(r=>'<tr><td>'+r.label+'</td><td>✓ '+r.result+'</td><td>'+r.seconds.toFixed(1)+' 秒</td><td>'+r.at+'</td></tr>').join('')
+</script>
+</body>
+</html>

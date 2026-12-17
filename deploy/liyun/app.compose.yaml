@@ -1,0 +1,112 @@
+services:
+  prepare:
+    image: busybox:1.37.0
+    network_mode: none
+    mem_limit: 32m
+    restart: "no"
+    volumes:
+      - media:/var/lib/liyun
+      - /www/liyun-1215:/payload:ro
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        cd /payload
+        sha256sum -c -s SHA256SUMS
+        echo "Deployment files verified"
+        mkdir -p /var/lib/liyun/media
+        chown 10001:10001 /var/lib/liyun/media
+        chmod 0700 /var/lib/liyun/media
+        echo "Preview media directory ready"
+  api:
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    image: eclipse-temurin:17-jre-jammy
+    container_name: liyun-api-1215
+    user: "10001:10001"
+    restart: unless-stopped
+    working_dir: /tmp
+    mem_limit: 1408m
+    cpus: 2
+    pids_limit: 310
+    read_only: true
+    tmpfs: ["/tmp:size=144m,mode=1777"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    entrypoint: ["java","-Duser.home=/tmp","-Djava.awt.headless=true","-Dfile.encoding=UTF-8","-Duser.timezone=Asia/Shanghai","-XX:ActiveProcessorCount=2","-Xms192m","-Xmx704m","-XX:MaxMetaspaceSize=320m","-XX:+ExitOnOutOfMemoryError","-jar","/opt/liyun/service.jar"]
+    environment:
+      SPRING_PROFILES_ACTIVE: test
+      SPRING_CONFIG_IMPORT: "configtree:/run/keys/"
+      SPRING_TASK_SCHEDULING_POOL_SIZE: "4"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "16"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "3"
+      MALL_ENV: development
+      MALL_PORT: "8802"
+      MALL_ALLOWED_ORIGINS: "http://192.0.2.10"
+      MALL_PUBLIC_BASE_URL: "http://192.0.2.10"
+      MALL_QRCODE_MODE: link
+      MALL_TEST_JDBC_URL: "jdbc:mysql://liyun-db-1215:3306/liyun_preview_1215?connectionTimeZone=UTC&tinyInt1isBit=false&sslMode=DISABLED&allowPublicKeyRetrieval=true"
+      MALL_TEST_MYSQL_USER: liyun_app
+      MALL_MYSQL_PASSWORD_FILE: /run/keys/spring.datasource.password
+      MALL_REDIS_SETTINGS_CACHE: "false"
+      MALL_LOGISTICS_PROVIDER: mock
+      MALL_PROFITSHARING_PROVIDER: mock
+      MALL_MEDIA_ROOT: /var/lib/liyun/media
+      LIYUN_PREVIEW_ENABLED: "true"
+      LIYUN_PREVIEW_PICTURES: /opt/liyun/pictures
+      LIYUN_MQ_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: liyun-rabbit-1215
+      SPRING_RABBITMQ_USERNAME: liyun_dispatch
+      LIYUN_SEARCH_ENABLED: "true"
+      LIYUN_ES_URL: "http://liyun-es-1215:9200"
+      LIYUN_FLOW_ENABLED: "true"
+      LIYUN_SENTINEL_ENABLED: "true"
+      LIYUN_DISCOVERY_ENABLED: "false"
+      LIYUN_MAINTENANCE_ENABLED: "true"
+      LIYUN_METRICS_PORT: "9091"
+      SERVER_TOMCAT_THREADS_MAX: "80"
+      SERVER_SHUTDOWN: graceful
+    volumes:
+      - /www/liyun-1215/service.jar:/opt/liyun/service.jar:ro
+      - /www/liyun-1215/pictures:/opt/liyun/pictures:ro
+      - app_keys:/run/keys:ro
+      - media:/var/lib/liyun
+    networks: [private]
+    logging: &bounded
+      driver: json-file
+      options: {max-size: 15m, max-file: "3"}
+  web:
+    image: nginx:1.30-alpine
+    container_name: liyun-web-1215
+    user: "101:101"
+    restart: unless-stopped
+    depends_on: [api]
+    mem_limit: 96m
+    cpus: 0.5
+    read_only: true
+    tmpfs: ["/tmp:size=24m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["nginx","-g","daemon off;"]
+    ports:
+      - "127.0.0.1:18820:8080"
+    volumes:
+      - /www/liyun-1215/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /www/liyun-1215/public:/srv:ro
+    networks: [private,edge]
+    healthcheck:
+      test: ["CMD-SHELL","wget -q -O /dev/null http://127.0.0.1:8080/ && wget -q -O /dev/null http://127.0.0.1:8080/mall/ && wget -q -O - http://127.0.0.1:8080/mall-api/health | grep -q 'ok'"]
+      interval: 20s
+      timeout: 8s
+      retries: 6
+      start_period: 150s
+    logging: *bounded
+networks:
+  private:
+    external: true
+    name: liyun-internal-1215
+  edge:
+    name: liyun-edge-1215
+volumes:
+  app_keys: {external: true, name: liyun-app-private-1215}
+  media: {name: liyun-media-1215}

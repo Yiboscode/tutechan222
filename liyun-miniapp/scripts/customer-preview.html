@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data: blob:; media-src data: blob:; frame-src 'self' file:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src blob: data:; form-action 'none'; base-uri 'none'"
+    />
+    <title>澧沄臻品 · 小程序交互预览</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+      .review {
+        --ink: #123d35;
+        background: radial-gradient(circle at 77% 30%, #d3ebdf 0%, transparent 45%),
+          linear-gradient(135deg, #f8f8ed, #e4f2ed);
+        font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        color: var(--ink);
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        gap: clamp(44px, 7vw, 140px);
+      }
+      .review * {
+        box-sizing: border-box;
+      }
+      .review aside {
+        width: min(35vw, 390px);
+        max-height: 95vh;
+        overflow: auto;
+        padding: 0 5px;
+        scrollbar-width: thin;
+      }
+      .review .mark {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #156653;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 3px;
+      }
+      .review .tag {
+        font-size: 12px;
+        letter-spacing: 1px;
+        border: 1px solid #bbd8ce;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-weight: normal;
+      }
+      .review h1 {
+        font-size: clamp(33px, 3.35vw, 48px);
+        letter-spacing: 2px;
+        line-height: 1.2;
+        margin: 14px 0;
+        font-weight: 800;
+      }
+      .review p {
+        font-size: 14px;
+        line-height: 1.9;
+        color: #49685f;
+        margin: 0 0 23px;
+      }
+      .review .picks {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .review button {
+        font-family: inherit;
+        cursor: pointer;
+        display: flex;
+        font-size: 15px;
+        align-items: center;
+        line-height: 1.3;
+        justify-content: space-between;
+        gap: 5px;
+        background: #ffffffba;
+        color: #24544a;
+        text-align: left;
+        min-height: 48px;
+        padding: 10px 15px;
+        border-radius: 14px;
+        border: 1px solid #dae8de;
+        transition: background 0.18s, color 0.18s;
+      }
+      .review button::after {
+        content: '›';
+        font-size: 20px;
+        color: #72988b;
+      }
+      .review button:hover {
+        background: white;
+        border-color: #64a792;
+      }
+      .review button[aria-pressed='true'] {
+        background: #0c725e;
+        border-color: #0c725e;
+        color: #fff;
+      }
+      .review button[aria-pressed='true']::after {
+        color: #fff;
+      }
+      .review :focus-visible {
+        outline: 3px solid #f2b051;
+        outline-offset: 1px;
+      }
+      .review .tip {
+        font-size: 13px;
+        line-height: 1.8;
+        margin: 21px 0 0;
+        min-height: 48px;
+      }
+      .review .device {
+        position: relative;
+        width: 390px;
+        height: min(844px, calc(100vh - 65px));
+        border-radius: 35px;
+        box-shadow: 0 0 0 7px #133d36, 0 0 0 9px #b8d0c6, 0 36px 83px #294e4738;
+        background: #fff;
+        overflow: hidden;
+      }
+      .review iframe {
+        border: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: white;
+        border-radius: inherit;
+      }
+      .review .mini-menu {
+        display: none;
+      }
+      @media (max-height: 690px) and (min-width: 851px) {
+        .review .picks {
+          gap: 6px;
+        }
+        .review button {
+          min-height: 38px;
+          padding: 5px 12px;
+          font-size: 14px;
+        }
+        .review h1 {
+          font-size: 32px;
+          margin: 9px 0;
+        }
+        .review p,
+        .review .tip {
+          margin: 9px 0;
+          line-height: 1.6;
+        }
+      }
+      @media (max-width: 850px) {
+        .review {
+          flex-direction: column;
+          gap: 0;
+        }
+        .review aside {
+          display: none;
+        }
+        .review .mini-menu {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          width: min(100%, 460px);
+          padding: 7px 12px;
+          gap: 6px;
+        }
+        .review .mark {
+          font-size: 12px;
+          letter-spacing: 1px;
+          gap: 7px;
+        }
+        .review .tag {
+          font-size: 10px;
+          padding: 3px 6px;
+        }
+        .review select {
+          font-family: inherit;
+          padding: 7px;
+          border: 1px solid #b4d3c8;
+          border-radius: 9px;
+          background: #ffffffdc;
+          color: #154f43;
+          font-size: 13px;
+          max-width: 47%;
+        }
+        .review .device {
+          flex: 1;
+          min-height: 0;
+          width: min(100%, 460px);
+          border-radius: 0;
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="viewer" class="review">
+      <aside>
+        <div class="mark">澧沄臻品 <span class="tag">模拟数据</span></div>
+        <h1>小程序交互预览</h1>
+        <p>选择入口，在右侧直接操作。扫码、下单和审批仅在本次预览中生效。</p>
+        <nav class="picks" aria-label="快捷入口"></nav>
+        <p class="tip" aria-live="polite"></p>
+      </aside>
+      <div class="mini-menu">
+        <div class="mark">澧沄臻品 <span class="tag">模拟数据</span></div>
+        <select aria-label="选择预览入口"></select>
+      </div>
+      <div class="device"><iframe title="澧沄臻品小程序"></iframe></div>
+    </main>
+    <script>
+      const entries = [
+        [
+          '我要推广',
+          'account/extra/promotion',
+          '选择客户码、推荐码或公司码，点「模拟扫码」查看对应流程。点击二维码可以放大。',
+        ],
+        [
+          '推广明细',
+          'account/extra/promo-report',
+          '按月份查看成交记录，或按姓名、手机尾号查找客户和团队成员。',
+        ],
+        ['商城首页', 'shop/home', '从首页选购山泉水和地方特产，或进入会员中心。'],
+        ['土特产商城', 'shop/flow/specialties', '浏览商品、选择规格、加入购物车，再查看模拟结算。'],
+        ['社区订水', 'water/community', '选择社区、服务门店和用水规格，填写模拟配送信息。'],
+        ['水票水卡', 'water/tickets', '查看水票、水卡和使用记录，体验双联水票。'],
+        ['商家经营', 'water/business', '查看商家合作、经营与入驻流程。'],
+        ['城市与渠道', 'account/extra/channel', '查看城市授权、成员报备、分成试算和晋升考核。'],
+        ['骑手配送', 'work/index?go=rider', '从配送任务进入骑手端，查看订单、路线和模拟导航。'],
+        ['移动审批', 'work/index?go=approval', '在待办中打开申请，查看审批意见和审批记录。'],
+        ['岗位工作台', 'work/index', '从工作台切换模拟身份，查看不同岗位日常办理的业务。'],
+        ['个人中心', 'account/profile', '查看会员资产、推荐中心、账户设置和更多服务。'],
+      ];
+      const query = new URLSearchParams(location.search);
+      const embedded = self !== top && query.get('phone') === '1';
+      if (!embedded) {
+        const frame = document.querySelector('iframe');
+        const group = document.querySelector('.picks');
+        const select = document.querySelector('select');
+        const tips = document.querySelector('.tip');
+        const run = Date.now().toString(36);
+        function choose(i) {
+          const [title, path, tip] = entries[i];
+          for (const [j, button] of [...group.children].entries())
+            button.setAttribute('aria-pressed', i === j);
+          select.value = String(i);
+          tips.textContent = tip;
+          frame.title = '澧沄臻品 · ' + title;
+          const next = new URL(location.href);
+          next.search = '?phone=1&run=' + run + '&entry=' + i + '&at=' + Date.now();
+          next.hash = '/pages/liyun-' + path;
+          frame.src = next.href;
+        }
+        entries.forEach(([title], i) => {
+          const button = document.createElement('button');
+          button.textContent = title;
+          button.onclick = () => choose(i);
+          group.appendChild(button);
+          select.add(new Option(title, String(i)));
+        });
+        select.onchange = () => choose(Number(select.value));
+        choose(0);
+      } else {
+        const app = document.createElement('div');
+        app.id = 'app';
+        document.getElementById('viewer').replaceWith(app);
+        // Use a private store for this review, shared by the shortcut pages in the same tab.
+        const key = 'ly.customer-preview.v1';
+        const runId = query.get('run');
+        let store = {};
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(key) || '{}');
+          if (saved.runId === runId) store = saved.data || {};
+        } catch {}
+        const flush = () => {
+          try {
+            sessionStorage.setItem(key, JSON.stringify({ runId, data: store }));
+          } catch {}
+        };
+        Object.defineProperty(window, 'localStorage', {
+          value: {
+            get length() {
+              return Object.keys(store).length;
+            },
+            key(n) {
+              return Object.keys(store)[n] ?? null;
+            },
+            getItem(k) {
+              return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null;
+            },
+            setItem(k, v) {
+              store[k] = String(v);
+              flush();
+            },
+            removeItem(k) {
+              delete store[k];
+              flush();
+            },
+            clear() {
+              store = {};
+              flush();
+            },
+          },
+        });
+        window.__LIYUN_OFFLINE_PREVIEW__ = true;
+        /* MINIAPP */
+      }
+    </script>
+  </body>
+</html>

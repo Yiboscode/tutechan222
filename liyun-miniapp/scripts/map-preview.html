@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>澧沄臻品 · 骑手模拟地图</title>
+<style>
+/*APP_STYLE*/
+:root{color-scheme:light;--ink:#143f38;--brand:#007b65;--unit:min(0.133333vw,0.56px)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 'PingFang SC','Microsoft YaHei',sans-serif;background:#eef5f2;color:var(--ink)}
+header{display:flex;align-items:center;gap:11px;background:#0e403a;color:white;height:70px;padding:0 max(24px,calc((100% - 1040px)/2));font-weight:650;font-size:18px}
+header small{margin-left:auto;color:#c3f6e4;font-weight:500;font-size:14px}
+header svg{display:block;width:33px}
+#app{min-height:calc(100vh - 70px);display:grid;grid-template-columns:minmax(280px,350px) minmax(0,420px);align-items:center;justify-content:center;gap:clamp(30px,8vw,124px);padding:32px}
+button{cursor:pointer;appearance:none;color:inherit;font:inherit;touch-action:manipulation}
+button:focus-visible{outline:3px solid #e99a2c;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,4vw,43px);font-weight:730;letter-spacing:0.02em}
+p{color:#4d6c65;margin-top:9px}
+.stops{display:grid;gap:12px;margin-top:28px}
+.stops button{display:flex;align-items:center;background:white;border:1px solid #cfe2db;border-radius:16px;font-size:16px;font-weight:600;text-align:left;padding:16px 18px;gap:15px}
+.stops b{color:var(--brand);background:#e1f6ed;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;font-size:13px}
+.stops i{font-size:23px;line-height:1;font-style:normal;margin-left:auto}
+.stops button[aria-pressed=true]{background:#047866;border-color:#047866;color:#fff;box-shadow:0 14px 32px -20px #0560508c}
+.stops button[aria-pressed=true] b{background:#ffe397;color:#154739}
+.phone{border-radius:26px;overflow:hidden;box-shadow:0 20px 54px -20px #094c402d,0 0 0 1px #cfdfd8;background:white}
+.phone .ride-overlay,.phone .ride-dialog{position:relative;inset:auto;max-height:none}
+.phone .ride-dim{display:none}
+.phone .ride-dialog{padding:17px 18px 20px}
+.phone .ride-controls button,.phone .ride-close{min-height:40px}
+.phone .ride-close{min-width:40px}
+.task{padding:20px}
+.task h2{margin-bottom:16px}
+.task h3{margin-top:18px}
+.task button{margin-top:20px;border:none;border-radius:12px;background:#047866;padding:13px;width:100%;color:#fff;font-weight:600}
+@media(max-width:750px){
+  :root{--unit:min(calc((100vw - 24px)/750),0.56px)}
+  header{height:52px;padding:0 18px;font-size:16px}
+  header small{font-size:12px}
+  header svg{width:25px}
+  #app{display:block;min-height:0;max-width:444px;margin:0 auto;padding:18px 12px calc(20px + env(safe-area-inset-bottom))}
+  h1{font-size:22px}
+  .choose p{display:none}
+  .stops{grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 14px}
+  .stops button{justify-content:center;gap:7px;padding:8px 4px;font-size:13px;border-radius:12px}
+  .stops b{font-size:11px;width:25px;height:25px}
+  .stops i{display:none}
+  .phone{border-radius:22px}
+  .phone .ride-dialog{padding:12px}
+  .phone .ride-note{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#ccf9e7"/><path d="M18 4C14 10 8 14 8 21a10 10 0 1 0 20 0C28 14 22 10 18 4Z" fill="#047866"/><path d="M11 20Q14 17 18 20T25 20M12 24Q15 21 18 24T24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round"/></svg>
+澧沄臻品<small>骑手配送 · 离线模拟</small></header>
+<main id="app"></main>
+<script>/*APP_SCRIPT*/</script>
+</body>
+</html>

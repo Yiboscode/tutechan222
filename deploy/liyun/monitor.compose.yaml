@@ -1,0 +1,85 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    container_name: liyun-prom-1215
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 0.4
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1500MB
+    volumes:
+      - /www/liyun-1215/monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - /www/liyun-1215/monitor/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics:/prometheus
+    networks: [private]
+    security_opt: ["no-new-privileges:true"]
+    logging: &bounded
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+  grafana:
+    image: grafana/grafana:12.3.5
+    container_name: liyun-grafana-1215
+    restart: unless-stopped
+    depends_on: [prometheus]
+    mem_limit: 448m
+    cpus: 0.5
+    ports:
+      - "127.0.0.1:13000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /keys/admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/liyun/overview.json
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: Asia/Shanghai
+    volumes:
+      - /www/liyun-1215/monitor/data-source.yaml:/etc/grafana/provisioning/datasources/liyun.yaml:ro
+      - /www/liyun-1215/monitor/dashboards.yaml:/etc/grafana/provisioning/dashboards/liyun.yaml:ro
+      - /www/liyun-1215/monitor/overview.json:/etc/liyun/overview.json:ro
+      - grafana_data:/var/lib/grafana
+      - credentials:/keys:ro
+    networks: [private,monitorentry]
+    security_opt: ["no-new-privileges:true"]
+    logging: *bounded
+  check:
+    image: busybox:1.37.0
+    restart: "no"
+    mem_limit: 32m
+    depends_on: [grafana, prometheus]
+    networks: [private]
+    read_only: true
+    cap_drop: [ALL]
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        prom=http://liyun-prom-1215:9090
+        for i in $$(seq 1 40); do
+          if wget -T 5 -qO- http://liyun-grafana-1215:3000/api/health | grep -q 'ok' &&
+             wget -T 5 -qO- "$$prom/api/v1/rules" | grep -q 'LiyunApiOffline' &&
+             wget -T 5 -qO- "$$prom/api/v1/query?query=liyun_preview_ready%3D%3D1" | grep -q 'liyun_preview_ready' &&
+             wget -T 5 -qO- http://liyun-web-1215:8080/mall-api/health | grep -q 'ok' &&
+             wget -T 5 -qO- http://liyun-web-1215:8080/mall/ | grep -q 'id="app"' &&
+             wget -T 5 -qO- http://liyun-web-1215:8080/ | grep -q 'id="app"'; then
+            echo "PASS Grafana healthy; alert rules loaded; Prometheus has a live successful search, approval, queue and simulated sharing check; both sites and the API are served"
+            exit 0
+          fi
+          sleep 10
+        done
+        echo "Readiness checks incomplete. Inspect the server logs in the panel."
+        exit 1
+networks:
+  private:
+    external: true
+    name: liyun-internal-1215
+  monitorentry:
+    name: liyun-monitor-1215
+volumes:
+  credentials: {external: true, name: liyun-grafana-private-1215}
+  metrics: {name: liyun-metrics-1215}
+  grafana_data: {name: liyun-grafana-1215}

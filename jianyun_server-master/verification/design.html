@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>澧沄臻品 · 骑手与移动审批</title>
+<style>
+:root{color-scheme:light;--ink:#123e3a;--green:#047765;--faint:#edf4f1;--muted:#4e7068;--line:#dbe8e2;--mint:#d9f3e8}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;background:#eef5f2}
+button,a{font:inherit;text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{border:none;background:transparent;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #e4a522;outline-offset:3px}
+button:hover,a:hover{filter:brightness(.93)}
+button:disabled{opacity:.35;cursor:default}
+button,a,summary{touch-action:manipulation}
+[hidden]{display:none!important}
+.brand{display:flex;gap:12px;align-items:center;margin-right:auto}
+.brand svg{width:38px;height:38px;flex-shrink:0}
+h1,h2,p{margin:0}
+h1{font-size:19px;letter-spacing:.4px;line-height:1.45}
+h2{font-size:22px;font-weight:700}
+.brand small{display:block;font-size:12px;color:#bde1d6;letter-spacing:1px}
+header{min-height:76px;background:#103e39;color:white;display:flex;align-items:center;gap:14px;padding:13px clamp(20px,3.5vw,72px)}
+#open,.tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;min-height:39px;padding:8px 15px;font-size:13px;white-space:nowrap;font-weight:600}
+#open{background:#ffe394;color:#173d37}
+.tool{color:#126455;background:#fff;border:1px solid #cce2da}
+#copy{color:#fff;background:var(--green);border-color:var(--green)}
+.shell{display:grid;grid-template-columns:216px minmax(0,1fr);max-width:1720px;margin:auto;padding:20px 3.5vw 28px;gap:clamp(20px,3.5vw,78px)}
+aside{min-width:0;display:flex;flex-direction:column;gap:12px}
+aside>p{font-size:12px;letter-spacing:.6px;color:var(--muted);padding:12px 14px 0}
+nav{display:flex;flex-direction:column;gap:3px}
+nav button{display:flex;align-items:center;gap:14px;text-align:left;padding:10px 14px;border-radius:12px;min-height:43px;white-space:nowrap;font-size:14px;flex-shrink:0;color:#325d54}
+nav button:before{content:attr(data-index);font:500 12px/1.3 Consolas,monospace;color:#5e7d73;min-width:17px;letter-spacing:.5px}
+nav button:hover{background:#e2efea}
+nav button[aria-pressed="true"]{background:var(--green);color:white;font-weight:600;box-shadow:0 4px 10px #00554116}
+nav button[aria-pressed="true"]:before{color:#cbffeb}
+nav button:nth-child(7){margin-top:10px}
+nav button i{width:6px;height:6px;border-radius:8px;margin-left:auto;background:#fce39a;opacity:0}
+nav button[aria-pressed="true"] i{opacity:1}
+aside footer{border-top:1px solid #d6e6df;margin:6px 12px 0;padding-top:17px;color:var(--muted);font-size:12px;line-height:1.9}
+.colors{display:flex;gap:5px;margin-bottom:10px}
+.colors i{flex:1;height:9px;border-radius:4px;background:var(--c)}
+article{min-width:0}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.headline,.export,.arrows,.switch{display:flex;align-items:center;gap:8px}
+.headline{gap:14px}
+#num{font:normal 14px Consolas,monospace;letter-spacing:.3px;color:var(--green)}
+.arrows button{border-radius:9px;display:grid;place-items:center;width:35px;height:35px;background:white;border:1px solid #d6e6df}
+.arrows svg{width:17px;height:17px}
+#tip{line-height:1.7;color:var(--muted);min-height:22px;font-size:13px;margin-top:7px}
+#pair{display:flex;justify-content:center;align-items:flex-start;gap:clamp(32px,7.5vw,166px);margin:12px auto}
+figure{margin:0;width:min(390px,43%,max(250px,calc((100dvh - 261px)*.4621)))}
+figcaption{font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 10px}
+.tag{font-size:11px;padding:3px 9px;white-space:nowrap;border-radius:30px;background:#d2eee4;color:#09624f;font-weight:500}
+.tag.art{background:#e0e9fa;color:#395990}
+.screen{position:relative;overflow:hidden;border-radius:20px;box-shadow:0 8px 25px #034c3914,0 0 0 1px #d3e2dc;background:white;aspect-ratio:390/844}
+#hints{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#086955;border:1px solid #b4d8cd;background:#f7fffc;border-radius:20px;min-height:26px;padding:2px 10px;font-weight:550}
+#hints:before{content:"";width:8px;height:8px;border:1px dashed currentColor;border-radius:2px}
+#hints[aria-pressed="true"]{color:white;background:#047765;border-color:#047765}
+#art .spot{position:absolute;border:1.5px solid transparent;border-radius:8px;padding:0}
+#art .spot:hover,#art .spot:focus-visible{background:#64ace62b;border-color:#226ac0;box-shadow:inset 0 0 0 1px #fff9;outline-offset:-3px}
+#art.hints .spot{background:#2682ed13;border:1.5px dashed #2a74c8;box-shadow:inset 0 0 0 1px #fff9}
+#art.hints .spot:hover,#art.hints .spot:focus-visible{background:#94c9ff4a;border-style:solid}
+#art:focus{outline:none}
+#actual figcaption{min-height:26px}
+.screen>svg,.screen>img,#board>svg{display:block;width:100%;height:auto}
+.switch{display:none;border-radius:12px;background:#deebe6;padding:4px;margin:14px auto 0}
+.switch button{flex:1;min-height:36px;border-radius:9px;font-size:14px;color:var(--muted)}
+.switch [aria-pressed=true]{background:white;color:var(--green);font-weight:600;box-shadow:0 1px 4px #002c2415}
+#board{margin-top:16px;position:relative;border-radius:14px;overflow:hidden}
+#board button{position:absolute;border-radius:6px;border:2px solid transparent}
+#board button:hover,#board button:focus-visible{background:#e6fff749;border-color:#00997d}
+.single figure{width:min(390px,100%,max(280px,calc((100dvh - 245px)*.4621)))}
+textarea{position:fixed;left:-100vw;width:1px;height:1px;top:0}
+@media(min-width:1750px){.shell{padding-left:36px;padding-right:36px}}
+@media(max-width:1080px){
+ .shell{grid-template-columns:170px minmax(0,1fr);gap:20px;padding:18px 2.5vw}
+ nav button{gap:9px;padding:10px 11px}#pair{gap:30px}figure{width:min(46%,max(258px,calc((100dvh - 269px)*.4621)))}
+ header{padding-left:2.5vw;padding-right:2.5vw}
+}
+@media(max-width:900px){
+ .shell{display:block;padding:0 20px 20px}
+ aside footer,aside>p,nav button i{display:none}
+ nav{flex-direction:row;gap:6px;overflow-x:auto;padding:13px 1px 14px;scrollbar-width:thin}
+ nav button{min-height:36px;font-size:13px;padding:6px 12px;background:#fff;gap:7px;border-radius:30px}
+ nav button:nth-child(7){margin-top:0}
+ figure,.single figure{width:min(390px,46%)}
+}
+@media(max-width:650px){
+ header{min-height:58px;padding:12px;gap:5px}
+ .brand{gap:6px}.brand svg{width:29px;height:29px}
+ .brand small{font-size:10px;letter-spacing:0}h1{font-size:15px}
+ h2{font-size:18px}
+ #open{font-size:12px;min-height:35px;padding:6px 10px}
+ .shell{padding:0 12px 16px}
+ .actions{gap:8px}
+ .headline{width:100%;gap:10px}.arrows{margin-left:auto}
+ .export{width:100%;gap:6px}
+ .tool{flex:1;padding:6px 9px;min-height:34px;font-size:12px}
+ #tip{font-size:12px;line-height:1.6}
+ #pair{margin:12px auto}
+ figure,.single figure{width:min(390px,100%)}
+ #pair:not(.single).live #design,#pair:not(.single):not(.live) #actual{display:none}
+ .switch{display:flex}
+ figcaption{font-size:12px;margin-bottom:7px}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">
+<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" rx="13" width="38" height="38" fill="#cdffed"/><path d="M20 6Q34 21 30 28C26 37 10 35 9 24Q9 18 20 6" fill="#067b65"/><path d="M13 22Q17 18 21 21T30 19M13 27Q17 23 21 26T29 25" fill="none" stroke="#cbffea" stroke-width="2.4" stroke-linecap="round"/></svg>
+<div><small>澧沄臻品 · 小程序</small><h1>骑手配送与移动审批</h1></div></div>
+<a href="https://www.figma.com/design/UW4ZgsrO7PvAXpTAy5TvwJ/?node-id=1-2" target="_blank" rel="noopener noreferrer" id="open">打开 Figma ↗</a>
+</header>
+<div class="shell">
+<aside>
+<p>页面目录 · 10 屏</p><nav aria-label="选择页面"></nav>
+<footer>
+<div aria-hidden="true" class="colors"><i style="--c:#047765"></i><i style="--c:#b7e7d5"></i><i style="--c:#ffe394"></i><i style="--c:#2867ac"></i><i style="--c:#ffe2dc"></i></div>
+按 ← 和 → 翻页。点「显示可点区域」可查看跳转入口。预览仅切换画面。<br>导出的 SVG 可编辑，运行截图来自本机模拟业务流程。</footer>
+</aside>
+<article>
+<div class="actions">
+<div class="headline"><span id="num"></span><h2 id="title" aria-live="polite"></h2>
+<div class="arrows">
+<button id="prev" aria-label="上一屏"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9L11 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
+<button id="next" aria-label="下一屏"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3L13 9L7 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
+</div>
+</div>
+<div class="export"><a class="tool" id="all-roles" href="澧沄臻品-新版骑手与移动办公验收.html#limits" hidden>查看各岗位</a><a class="tool" id="save">保存 SVG</a><button class="tool" id="copy">复制到 Figma</button></div>
+</div>
+<p role="status" id="tip"></p>
+<div id="switch" class="switch" role="group" aria-label="对照视图">
+<button id="show-design" aria-pressed="true">设计稿</button>
+<button id="show-screen" aria-pressed="false">运行截图</button>
+</div>
+<main>
+<div id="board" hidden></div>
+<div id="pair">
+<figure id="design"><figcaption>交互设计稿<button id="hints" type="button" aria-controls="art" aria-pressed="false">显示可点区域</button></figcaption><div id="art" role="group" tabindex="-1" class="screen" aria-label="页面跳转预览，不提交业务"></div></figure>
+<figure id="actual"><figcaption>H5 运行截图<span id="source" class="tag"></span></figcaption><div class="screen"><img id="capture" alt="" width="390" height="844" /></div></figure>
+</div>
+</main>
+</article>
+</div>
+<script>
+'use strict'
+const {labels,images,shots,bounds}=__DESIGN_DATA__
+const $=id=>document.getElementById(id)
+const nav=document.querySelector('nav')
+const notes=[
+  '点选画板可查看单屏。总览及单屏均支持复制和下载。',
+  '待接单与在途订单可以直接打开。底部保留五个骑手入口，核销居中。',
+  '接单前展示站点、社区和商品数量，完整收货地址在接单后显示。',
+  '按装车、出发、签到和签收依次办理，遇到问题可上报异常。',
+  '点首站地图或「模拟导航」打开离线骑行。实际应用会按当前账号在本机记住站点顺序。',
+  '选择纸票或电子票，查询并核对数量后确认核销。微信端可扫码，H5 可输入票码。',
+  '离线模式可切换模拟身份，连接业务后台后按已登录账号的权限显示。',
+  '点待办数字进入列表，也可直接从最新待办查看一张申请。',
+  '按申请类型、标题、申请人或部门筛选。列表内容随岗位授权变化。',
+  '点选常用意见后仍可编辑。退回和驳回需填写理由，提交决定前再确认。',
+  '仅汇总所属城市和部门的本月件数。查阅员看不到申请人、附件及金额。'
+]
+const file=$('save'),tip=$('tip'),board=$('board'),pair=$('pair')
+let active=1,url
+$('all-roles').hidden=!shots
+const format=n=>String(n).padStart(2,'0')
+function showLive(live) {
+  pair.classList.toggle('live',live)
+  $('show-screen').setAttribute('aria-pressed',String(live))
+  $('show-design').setAttribute('aria-pressed',String(!live))
+}
+function setBoard(){
+  board.innerHTML=images[0]
+  board.querySelector('svg').setAttribute('aria-label','十屏设计总览')
+  bounds.forEach(([x,y,w,h],k)=>{
+    const el=document.createElement('button')
+    el.setAttribute('aria-label','查看'+labels[k+1])
+    el.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%'
+    el.onclick=()=>{pick(k+1);$('next').focus({preventScroll:true});window.scrollTo(0,0)}
+    board.appendChild(el)
+  })
+}
+// Click targets are separate DOM buttons. Exported SVG files contain no overlay or script.
+let returnPanel=7
+const hotspotMap={
+  1:[[26,193,116,43,3,'继续配送'],[12,315,179,49,3,'查看配送中'],[199,315,179,49,2,'查看待接单'],
+     [12,409,116,86,2,'骑手配送'],[137,409,116,86,5,'水票核销'],[262,409,116,86,4,'配送路线'],
+     [261,651,118,42,6,'按身份查看']],
+  2:[[25,172,119,43,5,'核销水票'],[133,317,123,44,3,'配送中'],[24,578,342,47,3,'预览接单后的在途任务']],
+  3:[[25,172,119,43,5,'核销水票'],[13,317,120,44,2,'待接单'],[278,367,100,34,4,'打开配送路线']],
+  4:[[150,714,216,42,3,'查看永定社区的在途任务']],
+  6:[[14,304,178,37,1,'配送与站点，预览骑手工作台'],[198,304,178,37,7,'员工与审批，预览主管工作台'],
+     [14,346,178,37,10,'专业复核，预览查阅员概览'],[14,472,362,66,7,'部门主管']],
+  7:[[26,193,116,43,8,'前往审批'],[12,315,179,49,8,'待我审批'],[12,409,116,72,8,'移动审批'],
+     [267,493,110,43,8,'全部待办'],[18,538,355,58,9,'打开年假申请'],[263,681,113,45,6,'按身份查看']],
+  8:[[12,359,366,193,9,'去审批年假申请']],
+  9:[[8,85,121,40,8,'返回列表']]
+}
+function placeLinks(panel){
+  // The separate offline preview uses the same Vue components as the rider client.
+  const rides={
+    3:[[27,603,164,38,'yongding']],
+    4:[[14,92,362,183,'wulingyuan'],[267,286,99,40,'wulingyuan'],[58,469,151,39,'wulingyuan'],[58,666,151,39,'yongding']]
+  }
+  for(const [x,y,w,h,area] of rides[panel]||[]){
+    const spot=document.createElement('a')
+    spot.href='澧沄臻品-骑手模拟地图.html#'+area
+    spot.target='_blank'
+    spot.rel='noopener noreferrer'
+    spot.className='spot'
+    spot.title='打开'+(area==='yongding'?'永定':'武陵源')+'社区的模拟导航'
+    spot.setAttribute('aria-label',spot.title)
+    spot.style.cssText='left:'+x/3.9+'%;top:'+y/8.44+'%;width:'+w/3.9+'%;height:'+h/8.44+'%'
+    $('art').appendChild(spot)
+  }
+  const targets=[...(hotspotMap[panel]||[])]
+  if(panel===6)targets.push([333,229,50,45,returnPanel,'关闭身份预览'])
+  else{
+    targets.push([268,48,113,panel===1||panel===7?57:36,6,'打开身份切换'])
+    const back=[0,0,1,1,3,1,7,0,7,8,6][panel]
+    if(back)targets.push([4,4,44,37,back,'返回上一层'])
+  }
+  if(panel<=5||panel===7||panel===8){
+    const dock=panel<=5?[1,2,5,4]:[7,8]
+    dock.forEach((dest,i)=>{
+      if(panel!==dest)targets.push([i*78,785,78,59,dest,'底栏，'+labels[dest]])
+    })
+  }
+  for(const [x,y,w,h,dest,action] of targets){
+    const b=document.createElement('button')
+    b.type='button'
+    b.className='spot'
+    b.dataset.target=dest
+    b.title=action+' · 仅预览'
+    b.setAttribute('aria-label',action+'，跳到'+labels[dest])
+    b.style.cssText='left:'+x/3.9+'%;top:'+y/8.44+'%;width:'+w/3.9+'%;height:'+h/8.44+'%'
+    b.onclick=()=>{
+      if(dest===6)returnPanel=panel
+      pick(dest)
+      $('art').focus({preventScroll:true})
+      if($('art').getBoundingClientRect().top < -8)$('art').scrollIntoView({block:'start'})
+    }
+    $('art').appendChild(b)
+  }
+}
+$('hints').onclick=()=>{
+  const visible=$('art').classList.toggle('hints')
+  $('hints').setAttribute('aria-pressed',String(visible))
+  $('hints').textContent=visible?'隐藏可点区域':'显示可点区域'
+  tip.textContent=visible?'点击蓝色虚线区域预览页面跳转。这里不会提交业务或打开外部地图。':notes[active]
+}
+function pick(i) {
+  active=(i+images.length)%images.length
+  const all=active===0
+  board.hidden=!all
+  pair.hidden=all
+  $('switch').hidden=all||!shots
+  $('actual').hidden=!shots
+  pair.classList.toggle('single',!shots)
+  $('num').textContent=all?'10 屏':format(active)+' / 10'
+  $('title').textContent=labels[active]
+  tip.textContent=notes[active]
+  if(all){
+    $('art').replaceChildren()
+    setBoard()
+  }else{
+    board.replaceChildren()
+    $('art').innerHTML=images[active]
+    $('art').querySelector('svg').setAttribute('aria-label',labels[active]+'设计稿')
+    placeLinks(active)
+    if(shots){
+      $('source').textContent=active>=9?'本机联调':'离线模拟'
+      $('capture').alt=labels[active]+'实际运行截图'
+      $('capture').src=shots[active-1]
+    }
+  }
+  if(url) URL.revokeObjectURL(url)
+  url=URL.createObjectURL(new Blob([images[active]],{type:'image/svg+xml'}))
+  file.href=url
+  file.download='澧沄臻品-'+labels[active]+'.svg'
+  Array.from(nav.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(active===i)))
+  const selected=nav.children[active]
+  if(nav.scrollWidth>nav.clientWidth){
+    nav.scrollLeft=selected.offsetLeft-nav.offsetLeft-(nav.clientWidth-selected.offsetWidth)/2
+  }
+}
+labels.forEach((name,i)=>{
+  const b=document.createElement('button')
+  b.textContent=name
+  b.dataset.index=i?format(i):'▦'
+  b.appendChild(document.createElement('i'))
+  b.onclick=()=>pick(i)
+  nav.appendChild(b)
+})
+$('show-design').onclick=()=>showLive(false)
+$('show-screen').onclick=()=>showLive(true)
+$('prev').onclick=()=>pick(active-1)
+$('next').onclick=()=>pick(active+1)
+$('copy').onclick=async()=>{
+  const value=images[active],who=labels[active]
+  const field=document.createElement('textarea')
+  try{
+    field.value=value;document.body.appendChild(field);field.select()
+    const copied=document.execCommand('copy')
+    if(!copied)await navigator.clipboard.writeText(value)
+    tip.textContent='已复制「'+who+'」设计稿。切到 Figma Design 画布后按 Ctrl + V 粘贴。'
+  }catch{tip.textContent='浏览器无法复制，请用「保存 SVG」将文件拖入 Figma 画布。'}
+  finally{field.remove();$('copy').focus({preventScroll:true})}
+}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+  e.preventDefault()
+  pick(active+(e.key==='ArrowLeft'?-1:1))
+  if(nav.contains(document.activeElement))nav.children[active].focus({preventScroll:true})
+})
+pick(1)
+</script>
+</body>
+</html>

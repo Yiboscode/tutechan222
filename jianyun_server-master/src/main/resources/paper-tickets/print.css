@@ -1,0 +1,40 @@
+@page{size:A4;margin:8mm}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:#e9eef4;color:#123a5c;font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+.bar{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #d5dde7;padding:12px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.bar h1{font-size:16px;margin:0}
+.bar p{margin:0;font-size:13px;color:#4c6077}
+.bar a,.bar button{font:inherit;font-size:13px;padding:6px 14px;border-radius:4px;border:1px solid #1f6fc5;background:#fff;color:#1f6fc5;text-decoration:none;cursor:pointer}
+.bar button{background:#1f6fc5;color:#fff}
+.bar a[aria-current]{background:#e7f0fb}
+.warn{flex-basis:100%;margin:0;padding:8px 12px;border-radius:4px;background:#fdecea;color:#9c2f1c;font-size:13px}
+.hint{flex-basis:100%;margin:0;padding:8px 12px;border-radius:4px;background:#eef5fd;color:#28527a;font-size:13px}
+.sheet{width:194mm;margin:16px auto;display:flex;flex-direction:column;gap:4mm}
+.ticket{display:grid;grid-template-columns:minmax(0,1fr) 53mm;min-height:65mm;border:.3mm solid #388bc2;border-radius:2mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid;background:white}
+.customer{color:white;padding:4mm 5.5mm 7.5mm 47mm;display:flex;flex-direction:column;gap:2mm;overflow-wrap:anywhere;
+  background:url(/mall-api/admin/paper-tickets/art/mascot) 2mm calc(100% - 4mm)/42mm auto no-repeat,
+  url(/mall-api/admin/paper-tickets/art/waves) center bottom/100% 6mm no-repeat,linear-gradient(178deg,#4e9fd9,#247bb7 80%,#1174ab)}
+.head,.foot{display:flex;align-items:center;gap:2mm;justify-content:space-between;font-size:8.5pt}
+.head span{flex-shrink:0;letter-spacing:1.4pt;border:1px solid #cbeeff;padding:.4mm 2mm;border-radius:1mm}
+.head b{font-size:10pt;letter-spacing:.3pt}
+.main{margin:auto 0}
+.face{font-size:22pt;font-weight:800;line-height:1.25;letter-spacing:2.7pt}
+.product{font-size:15pt;line-height:1.3;font-weight:800;color:#ffdc54}
+.terms{margin:1.5mm 0 0;font-size:7.1pt;line-height:1.45;white-space:pre-line}
+.qr img{display:block;width:31mm;height:31mm;background:white}
+.serial{font:700 10pt/1.1 Bahnschrift,"Arial Narrow",sans-serif;letter-spacing:1pt}
+.foot .serial{flex-shrink:0}
+.foot span{font-size:8pt}
+.verify{border-left:.45mm dashed #4394cb;padding:2.8mm 3.5mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75mm;font-size:7.5pt;color:#125788}
+.verify h2{margin:0;font-size:11pt;letter-spacing:2pt}
+.verify .line{width:100%;display:flex;gap:1.2mm;align-items:flex-end}
+.verify .line i{flex:1;border-bottom:.22mm solid #8aaaba;height:4.2mm}
+.verify small{font-size:7pt;line-height:1.55;color:#4b6a85}
+.labels{width:194mm;margin:16px auto;display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
+.label{background:#fff;border:.25mm dashed #9fb2c6;height:44mm;display:flex;flex-direction:column;align-items:center;justify-content:center;break-inside:avoid;page-break-inside:avoid}
+.label img{width:30mm;height:30mm}
+.label b{margin-top:1mm;font-family:"DIN Alternate",Bahnschrift,"Arial Narrow",sans-serif;font-size:10.5pt;letter-spacing:1pt;color:#123a5c}
+.label span{font-size:7pt;color:#4c6077;max-width:40mm;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.empty{width:194mm;margin:40px auto;padding:24px;background:#fff;text-align:center;color:#4c6077}
+@media print{body{background:#fff}.bar{display:none}.sheet,.labels{margin:0}}

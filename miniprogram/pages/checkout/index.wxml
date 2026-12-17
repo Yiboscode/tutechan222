@@ -1,0 +1,32 @@
+<view class="page {{created.length ? '' : 'has-settle safe-settle'}}">
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <view wx:if="{{loading}}" class="loading">正在核对商品与地址…</view>
+  <block wx:if="{{!created.length && !loading}}">
+    <view class="card">
+      <view class="row card-title"><text>收货地址</text><text class="link-text" bindtap="addresses">管理地址</text></view>
+      <picker wx:if="{{addresses.length}}" range="{{addresses}}" range-key="detail" value="{{addressIndex}}" bindchange="changeAddress">
+        <view class="addr-pick">
+          <view class="addr-icon"><image src="/images/i-address.png"/></view>
+          <view class="addr-main"><view class="addr-person">{{addresses[addressIndex].name}}<text class="addr-phone">{{addresses[addressIndex].phone}}</text><text wx:if="{{addresses[addressIndex].is_default}}" class="badge red">默认</text></view><view class="addr-detail">{{addresses[addressIndex].detail}}</view></view>
+          <text class="chevron">›</text>
+        </view>
+      </picker>
+      <view wx:else class="addr-pick" bindtap="addresses"><view class="addr-icon"><image src="/images/i-address.png"/></view><view class="addr-main"><view class="addr-person">添加收货地址</view><view class="addr-detail">下单前需要一个真实收货地址</view></view><text class="chevron">›</text></view>
+    </view>
+    <view class="card">
+      <view class="card-title">商品清单</view>
+      <view wx:for="{{items}}" wx:key="product_id" class="order-item row"><view class="item-name">{{item.name}}<text class="item-qty"> × {{item.quantity}}</text></view><view class="item-price">¥{{item.line_text}}</view></view>
+      <view class="checkout-note">商品价格已包含商家承担的邮费，确认收货后才分账结算。</view>
+    </view>
+    <view class="settle-bar safe"><view class="settle-total"><view class="settle-sum">合计 <text class="price"><text class="sym">¥</text><text class="big">{{total_text}}</text></text></view></view><button class="btn-buy settle-btn" bindtap="submit" disabled="{{busy || loading || !items.length}}">{{busy ? '正在建立订单…' : '提交订单'}}</button></view>
+  </block>
+  <block wx:if="{{created.length}}">
+    <view class="result-head"><view class="result-mark">✓</view><view class="result-title">订单已建立</view><view class="muted">请逐单完成付款</view></view>
+    <view wx:for="{{created}}" wx:key="id" class="card">
+      <view class="row"><text class="order-number">订单号 {{item.number}}</text><text class="status-text">{{item.status_text}}</text></view>
+      <view class="row section-space"><view class="price"><text class="sym">¥</text><text class="big">{{item.total_text}}</text></view><view class="pill-row tight"><button wx:if="{{sandbox}}" class="pill" data-id="{{item.id}}" bindtap="testPay" disabled="{{busy}}">模拟付款（测试）</button><button wx:if="{{payments}}" class="pill primary solid" data-id="{{item.id}}" bindtap="pay" disabled="{{busy}}">去付款</button></view></view>
+    </view>
+    <button class="ghost full section-space" bindtap="orders">查看全部订单</button>
+  </block>
+</view>

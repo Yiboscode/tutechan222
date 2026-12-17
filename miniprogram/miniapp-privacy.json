@@ -1,0 +1,17 @@
+{
+  "title": "服务协议与隐私政策",
+  "confirm": "同意",
+  "cancel": "不同意",
+  "message": "欢迎使用澧沄臻品商城。为向你提供商品购买、社区订水、配送与售后服务，我们会按照__a__和__b__处理你的账号、收货地址、订单等信息；地图选点、拍照选图、扫码等功能会在你使用时单独申请系统权限，你可以拒绝。请阅读完整内容后选择是否同意。",
+  "messageLinks": {
+    "__a__": { "text": "《用户服务协议》", "url": "https://example.com/mall-static/legal.html#service", "showExternal": false },
+    "__b__": { "text": "《隐私政策》", "url": "https://example.com/mall-static/legal.html#privacy", "showExternal": false }
+  },
+  "styles": {
+    "title": { "color": "#1d2129" },
+    "message": { "color": "#4e5969" },
+    "messageLinks": { "color": "#fc1b35" },
+    "confirmButton": { "color": "#fc1b35" },
+    "cancelButton": { "color": "#86909c" }
+  }
+}

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.TicketMapper">
+    <select id="staffRecords" resultType="map">
+        SELECT r.batch_id,r.created_at,SUM(t.quantity) AS quantity,u.name,u.phone
+        FROM ticket_redemption_staff r JOIN ticket_redemptions t ON t.batch_id=r.batch_id
+        JOIN users u ON u.id=t.user_id WHERE r.actor_id=#{actor}
+        GROUP BY r.batch_id,r.created_at,u.name,u.phone ORDER BY r.created_at DESC,r.batch_id LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findHolder" resultType="map">
+        SELECT h.user_id,h.expires_at,u.name,u.phone,u.active
+        FROM ticket_holder_codes h JOIN users u ON u.id=h.user_id WHERE h.code=#{code}
+    </select>
+
+    <select id="redeemable" resultType="map">
+        SELECT o.* FROM orders o JOIN stores s ON s.id=o.store_id
+        WHERE o.user_id=#{customer} AND o.kind='ticket' AND o.status='paid' AND s.active=1
+        <choose>
+            <when test="store">AND o.store_id=#{scopeId}</when>
+            <otherwise>AND o.city_id=#{scopeId}</otherwise>
+        </choose>
+        ORDER BY o.paid_at,o.id
+        <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <delete id="deleteExpiredCodes">
+        DELETE FROM ticket_holder_codes WHERE expires_at&lt;=#{cutoff}
+    </delete>
+
+    <select id="findReusableCode" resultType="map">
+        SELECT code,expires_at FROM ticket_holder_codes WHERE user_id=#{userId} AND expires_at&gt;#{minimumExpiry}
+        ORDER BY expires_at DESC LIMIT 1
+    </select>
+
+    <delete id="deleteUserCodes">
+        DELETE FROM ticket_holder_codes WHERE user_id=#{userId}
+    </delete>
+
+    <insert id="insertHolderCode">
+        INSERT INTO ticket_holder_codes VALUES(#{code},#{userId},#{expiresAt},#{createdAt})
+    </insert>
+
+    <select id="storeName" resultType="string">
+        SELECT name FROM stores WHERE id=#{storeId}
+    </select>
+
+    <insert id="insertRedemption">
+        INSERT INTO ticket_redemptions VALUES(#{id},#{batchId},#{orderId},#{userId},#{storeId},#{quantity},#{createdAt})
+    </insert>
+
+    <insert id="insertStaffRedemption">
+        INSERT INTO ticket_redemption_staff VALUES(#{batchId},#{actorId},#{role},#{createdAt})
+    </insert>
+
+    <select id="staffRecordCount" resultType="long">
+        SELECT COUNT(*) FROM ticket_redemption_staff WHERE actor_id=#{actorId}
+    </select>
+</mapper>

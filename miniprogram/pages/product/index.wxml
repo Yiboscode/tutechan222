@@ -1,0 +1,31 @@
+<view wx:if="{{loading}}" class="loading">正在读取商品…</view>
+<view wx:if="{{error}}" class="page-pad"><view class="error"><text class="error-text">{{error}}</text><button wx:if="{{!product}}" class="ghost compact" bindtap="load">重新加载</button></view></view>
+<block wx:if="{{product}}">
+  <view class="detail">
+    <view class="media">
+      <swiper wx:if="{{product.images.length}}" class="media-swiper" circular="{{product.images.length > 1}}" bindchange="mediaChange"><swiper-item wx:for="{{product.images}}" wx:key="id"><image src="{{item.url}}" mode="aspectFill" bindtap="preview" data-url="{{item.url}}"/></swiper-item></swiper>
+      <view wx:else class="media-swiper media-empty"><image class="empty-mark" src="/images/i-shop.png"/><text>商家暂未上传实拍图</text></view>
+      <view wx:if="{{product.images.length > 1}}" class="media-count">{{mediaIndex + 1}} / {{product.images.length}}</view>
+    </view>
+    <view class="detail-head">
+      <view class="row"><view class="price large"><text class="sym">¥</text><text class="big">{{product.price_int}}</text><text class="dec">.{{product.price_dec}}</text></view><text class="muted">库存 {{product.stock}} · 已售 {{product.sales_count || 0}}</text></view>
+      <view class="detail-name">{{product.name}}</view>
+      <view class="tags"><text class="tag">{{product.category}}</text><text class="tag red">商家承担邮费</text><text wx:if="{{product.kind === 'water'}}" class="tag water">桶装水 · 计入满赠</text></view>
+    </view>
+    <view class="page-pad">
+      <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+      <view class="det-con">
+        <view class="det-row"><text class="det-label">数量</text><view class="det-value"><view class="stepper"><view class="step {{quantity <= 1 ? 'off' : ''}}" bindtap="minus">−</view><text class="step-num">{{quantity}}</text><view class="step {{quantity >= product.stock ? 'off' : ''}}" bindtap="plus">＋</view></view></view></view>
+        <view class="det-row"><text class="det-label">配送</text><text class="det-value">按收货小区匹配门店与配送范围</text></view>
+      </view>
+      <video wx:if="{{product.video}}" class="product-video" src="{{product.video.url}}" controls="{{true}}" autoplay="{{true}}" muted="{{true}}"/>
+      <view class="card"><view class="card-title">商品详情</view><text class="copy">{{product.description || '商家暂未填写详情'}}</text></view>
+      <view class="card"><view class="row card-title"><text>真实购买评价</text><text class="more">{{reviews.length}} 条</text></view><view wx:for="{{reviews}}" wx:key="index" class="review"><view class="review-head"><view class="review-avatar">{{item.initial}}</view><text class="review-name">{{item.user_name || '已购用户'}}</text><text class="stars">{{item.stars}}</text></view><view class="copy">{{item.content}}</view><view class="review-date">{{item.created_text}}</view></view><view wx:if="{{!reviews.length}}" class="muted">暂无真实订单评价</view></view>
+    </view>
+  </view>
+  <view class="det-foot">
+    <view class="det-icon" hover-class="tap-dim" bindtap="home"><image src="/images/tab-home.png"/><text>首页</text></view>
+    <view class="det-icon" hover-class="tap-dim" bindtap="cart"><image src="/images/tab-cart.png"/><text>购物车</text></view>
+    <view class="det-btns"><button class="btn-cart" bindtap="add" disabled="{{busy || product.stock < 1}}">{{product.stock < 1 ? '暂时售罄' : '加入购物车'}}</button><button class="btn-buy" bindtap="buy" disabled="{{busy || product.stock < 1}}">立即购买</button></view>
+  </view>
+</block>

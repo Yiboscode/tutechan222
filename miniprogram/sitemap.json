@@ -1,0 +1,1 @@
+{"desc":"订单、账户及经营数据不开放微信索引","rules":[{"action":"allow","page":"pages/home/index"},{"action":"disallow","page":"*"}]}

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.DashboardMapper">
+    <sql id="cityFilter">
+        <if test="city != ''"> AND o.city_id=#{city}</if>
+    </sql>
+    <sql id="userTimeFilter">
+        created_at&gt;=#{lower} AND created_at&lt;#{upper}
+        <if test="city != ''"> AND city_id=#{city}</if>
+    </sql>
+    <sql id="orderTimeFilter">
+        o.created_at&gt;=#{lower} AND o.created_at&lt;#{upper}
+        <include refid="cityFilter"/>
+    </sql>
+    <sql id="ticketTimeFilter">
+        t.created_at&gt;=#{lower} AND t.created_at&lt;#{upper}
+        <include refid="cityFilter"/>
+    </sql>
+    <sql id="activePaid">
+        o.paid_at IS NOT NULL AND o.status IN ('paid','shipped','delivering','delivered','completed')
+    </sql>
+    <sql id="paidAggregates">
+        COUNT(*) AS order_count,
+        COALESCE(SUM(CASE WHEN o.paid_at IS NOT NULL THEN 1 ELSE 0 END),0) AS paid_orders,
+        COALESCE(SUM(CASE WHEN o.paid_at IS NOT NULL THEN o.paid_cents ELSE 0 END),0) AS paid_cents,
+        COALESCE(SUM(CASE WHEN o.status='completed' THEN o.paid_cents ELSE 0 END),0) AS completed_cents,
+        COALESCE(SUM(CASE WHEN o.status='refunded' THEN o.paid_cents ELSE 0 END),0) AS refunded_cents
+    </sql>
+    <sql id="orderDay">CAST(DATE(TIMESTAMPADD(SECOND,o.created_at+28800,'1970-01-01')) AS CHAR)</sql>
+    <sql id="items">
+        JSON_TABLE(o.items, '$[*]' COLUMNS(
+            product_id VARCHAR(128) PATH '$.product_id', name VARCHAR(255) PATH '$.name',
+            quantity BIGINT PATH '$.quantity', price BIGINT PATH '$.price_cents'
+        )) j
+    </sql>
+
+    <select id="cityExists" resultType="int">SELECT 1 FROM cities WHERE id=#{city}</select>
+    <select id="summary" resultType="map">
+        SELECT <include refid="paidAggregates"/>,
+               COUNT(DISTINCT CASE WHEN o.paid_at IS NOT NULL THEN o.user_id END) AS buyer_count,
+               (SELECT COUNT(*) FROM users WHERE <include refid="userTimeFilter"/>) AS new_users,
+               (SELECT COALESCE(SUM(t.quantity),0) FROM ticket_redemptions t JOIN orders o ON o.id=t.order_id
+                WHERE <include refid="ticketTimeFilter"/>) AS ticket_redeemed
+        FROM orders o WHERE <include refid="orderTimeFilter"/>
+    </select>
+    <select id="todo" resultType="map">
+        SELECT (SELECT COUNT(*) FROM products WHERE status='pending') AS pending_products,
+               (SELECT COUNT(*) FROM refunds WHERE status='requested') AS pending_refunds,
+               (SELECT COUNT(*) FROM withdrawals WHERE status='requested') AS pending_withdrawals,
+               (SELECT COUNT(*) FROM licenses WHERE status='pending') AS pending_licenses
+    </select>
+    <select id="dailyOrders" resultType="map">
+        SELECT <include refid="orderDay"/> AS day,<include refid="paidAggregates"/>
+        FROM orders o WHERE <include refid="orderTimeFilter"/> GROUP BY day
+    </select>
+    <select id="dailyUsers" resultType="map">
+        SELECT CAST(DATE(TIMESTAMPADD(SECOND,created_at+28800,'1970-01-01')) AS CHAR) AS day,COUNT(*) AS new_users
+        FROM users WHERE <include refid="userTimeFilter"/> GROUP BY day
+    </select>
+    <select id="dailyWater" resultType="map">
+        SELECT <include refid="orderDay"/> AS day,COALESCE(SUM(j.quantity),0) AS water_buckets
+        FROM orders o, <include refid="items"/>
+        WHERE o.kind IN ('water','gift') AND <include refid="activePaid"/>
+        AND <include refid="orderTimeFilter"/> GROUP BY day
+    </select>
+    <select id="dailyTickets" resultType="map">
+        SELECT CAST(DATE(TIMESTAMPADD(SECOND,t.created_at+28800,'1970-01-01')) AS CHAR) AS day,
+               COALESCE(SUM(t.quantity),0) AS ticket_redeemed
+        FROM ticket_redemptions t JOIN orders o ON o.id=t.order_id
+        WHERE <include refid="ticketTimeFilter"/> GROUP BY day
+    </select>
+    <select id="statuses" resultType="map">
+        SELECT o.status,COUNT(*) AS count FROM orders o WHERE <include refid="orderTimeFilter"/>
+        GROUP BY o.status ORDER BY count DESC
+    </select>
+    <select id="kinds" resultType="map">
+        SELECT o.kind,COUNT(*) AS count,COALESCE(SUM(CASE WHEN o.paid_at IS NOT NULL THEN o.paid_cents ELSE 0 END),0) AS paid_cents
+        FROM orders o WHERE <include refid="orderTimeFilter"/> GROUP BY o.kind ORDER BY count DESC
+    </select>
+    <select id="products" resultType="map">
+        SELECT j.product_id,MAX(j.name) AS name,SUM(j.quantity) AS quantity,SUM(j.quantity*j.price) AS revenue_cents
+        FROM orders o, <include refid="items"/>
+        WHERE o.kind IN ('goods','water','ticket') AND <include refid="activePaid"/>
+        AND <include refid="orderTimeFilter"/> GROUP BY j.product_id ORDER BY quantity DESC,revenue_cents DESC LIMIT 10
+    </select>
+    <select id="cities" resultType="map">
+        SELECT o.city_id,COALESCE(c.name,o.city_id) AS name,COUNT(*) AS order_count,COALESCE(SUM(o.paid_cents),0) AS paid_cents
+        FROM orders o LEFT JOIN cities c ON c.id=o.city_id WHERE <include refid="activePaid"/>
+        AND <include refid="orderTimeFilter"/> GROUP BY o.city_id,c.name ORDER BY paid_cents DESC LIMIT 20
+    </select>
+    <select id="allocation" resultType="map">
+        SELECT j.owner_type AS type,COALESCE(SUM(j.amount),0) AS cents
+        FROM settlements s JOIN orders o ON o.id=s.order_id,
+             JSON_TABLE(s.allocations, '$[*]' COLUMNS(owner_type VARCHAR(64) PATH '$[0]', amount BIGINT PATH '$[2]')) j
+        WHERE s.reversed=0 AND s.created_at&gt;=#{lower} AND s.created_at&lt;#{upper}
+        <include refid="cityFilter"/> GROUP BY j.owner_type ORDER BY cents DESC
+    </select>
+    <select id="sellers" resultType="map">
+        SELECT o.referral_user_id AS user_id,u.name,u.tier,COUNT(*) AS order_count,
+               COALESCE(SUM(o.paid_cents),0) AS sales_cents,COUNT(DISTINCT o.user_id) AS buyer_count
+        FROM orders o JOIN users u ON u.id=o.referral_user_id WHERE <include refid="activePaid"/>
+        AND <include refid="orderTimeFilter"/> GROUP BY o.referral_user_id,u.name,u.tier ORDER BY sales_cents DESC LIMIT 10
+    </select>
+    <select id="hours" resultType="map">
+        SELECT HOUR(TIMESTAMPADD(SECOND,o.created_at+28800,'1970-01-01')) AS hour,
+               COUNT(*) AS order_count,SUM(CASE WHEN o.paid_at IS NOT NULL THEN 1 ELSE 0 END) AS paid_orders
+        FROM orders o WHERE <include refid="orderTimeFilter"/> GROUP BY hour
+    </select>
+</mapper>

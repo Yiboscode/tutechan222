@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.RegistrationMapper">
+    <select id="lockCustomer" resultType="map">
+        SELECT id,role,sales_user_id FROM users WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <select id="findActiveReferrer" resultType="map">
+        SELECT id,referrer_id FROM users WHERE referral_code=#{code} AND active=1 AND tier IS NOT NULL
+    </select>
+
+    <select id="findReferrerLink" resultType="map">
+        SELECT id,referrer_id FROM users WHERE id=#{id}
+    </select>
+
+    <select id="findSalesperson" resultType="map">
+        SELECT id,name FROM users WHERE referral_code=#{code} AND active=1 AND tier IS NOT NULL
+    </select>
+
+    <select id="findSalespersonById" resultType="map">
+        SELECT id,name FROM users WHERE id=#{id}
+    </select>
+
+    <update id="bindSalesperson">
+        UPDATE users SET sales_user_id=#{salesUserId},sales_bound_at=#{boundAt} WHERE id=#{userId}
+    </update>
+</mapper>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.FulfillmentMapper">
+
+    <update id="markCarrierShipped">
+        UPDATE orders SET status='shipped',tracking_no=#{trackingNo},carrier_code=#{carrierCode} WHERE id=#{orderId}
+    </update>
+
+    <update id="markCommunityShipped">
+        UPDATE orders SET status='shipped',carrier_code='community',tracking_no=NULL WHERE id=#{orderId}
+    </update>
+
+    <insert id="insertShippedEvent">
+        INSERT INTO delivery_events VALUES(#{id},#{orderId},#{actorId},'shipped',#{note},#{createdAt})
+    </insert>
+</mapper>

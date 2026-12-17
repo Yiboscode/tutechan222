@@ -1,0 +1,26 @@
+<view class="page {{editing ? '' : 'has-settle safe-settle'}}">
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{loading}}" class="loading">正在读取收货地址…</view>
+  <view wx:if="{{editing}}" class="card">
+    <view class="card-title">{{form.id ? '编辑' : '新增'}}真实收货信息</view>
+    <label class="field"><text class="field-label">收货人</text><input value="{{form.name}}" bindinput="field" data-key="name" maxlength="80" placeholder="收货人姓名"/></label>
+    <label class="field"><text class="field-label">手机号码</text><input value="{{form.phone}}" bindinput="field" data-key="phone" type="text" maxlength="30" placeholder="配送时联系您"/></label>
+    <view class="field-pair">
+      <view class="field"><text class="field-label">城市</text><picker range="{{cities}}" range-key="name" value="{{cityIndex}}" bindchange="changeCity"><view class="picker"><text>{{cities[cityIndex].name || '暂无城市'}}</text><text class="chevron">›</text></view></picker></view>
+      <view class="field"><text class="field-label">小区 / 经营区域</text><picker range="{{communities}}" range-key="name" value="{{communityIndex}}" bindchange="changeCommunity"><view class="picker"><text class="picker-text">{{communities[communityIndex].name || '暂无已开通小区'}}</text><text class="chevron">›</text></view></picker></view>
+    </view>
+    <label class="field"><text class="field-label">详细地址</text><textarea value="{{form.detail}}" bindinput="field" data-key="detail" maxlength="1000" placeholder="楼栋、单元、门牌号"/></label>
+    <view class="loc-row" hover-class="row-press" bindtap="chooseLocation"><view class="addr-icon"><image src="/images/i-address.png"/></view><view class="loc-text"><view>{{form.latitude != null && form.latitude !== '' ? '已选择地图位置' : '在地图上选择实际位置'}}</view><view class="muted">{{form.latitude != null && form.latitude !== '' ? form.latitude + ', ' + form.longitude : '方便配送员导航到门口'}}</view></view><text class="chevron">›</text></view>
+    <view class="switch-row"><text>设为默认地址</text><switch checked="{{form.is_default}}" color="#fc1b35" bindchange="default"/></view>
+    <view class="actions"><button class="ghost" bindtap="close" disabled="{{busy}}">取消</button><button bindtap="save" disabled="{{busy}}">{{busy ? '正在保存…' : '保存地址'}}</button></view>
+  </view>
+  <block wx:if="{{!editing}}">
+    <view wx:for="{{addresses}}" wx:key="id" class="card">
+      <view class="addr-person">{{item.name}}<text class="addr-phone">{{item.phone}}</text><text wx:if="{{item.is_default}}" class="badge red">默认</text></view>
+      <view class="addr-detail">{{item.detail}}</view>
+      <view class="card-foot"><text class="muted">{{item.latitude != null ? '已标注地图位置' : '未标注地图位置'}}</text><view class="pill-row tight"><button class="pill" data-id="{{item.id}}" bindtap="edit">编辑</button><button class="pill danger" data-id="{{item.id}}" bindtap="remove">删除</button></view></view>
+    </view>
+    <view wx:if="{{!addresses.length && !loading}}" class="empty"><image class="empty-icon" src="/images/i-address.png"/><view class="empty-title">还没有收货地址</view><view class="empty-sub">添加一个真实地址后即可下单</view></view>
+    <view class="settle-bar safe"><button class="btn-buy full" bindtap="edit">新增收货地址</button></view>
+  </block>
+</view>

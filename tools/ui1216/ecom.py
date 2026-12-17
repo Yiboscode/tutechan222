@@ -1,0 +1,23 @@
+from steps import Flow
+with Flow('ecom') as s:
+ prefix='work/customer?tab='
+ p=s.go(prefix+'goods','顾客服务 · 特产选购','特产与收货地址')
+ a=s.f('uni-input input')
+ s.put(a,'龙眼');s.click('搜索','无匹配商品','结果')
+ s.put(a,'莓茶');s.snap('填写商品关键词','表单')
+ s.click('搜索','查询莓茶商品','结果')
+ s.click('＋','追加购买数量','结果');s.click('−','减少购买数量','结果')
+ s.click('加购','加入购物车提示','反馈')
+ s.wait(2000);s.click('立即购买','立即购买订单核对','弹窗')
+ s.c('提交订单');s.snap('特产付款方式','弹窗',delay=650)
+ s.c('支付宝（模拟）');s.confirm('支付宝模拟付款')
+ s.snap('模拟支付成功','反馈')
+ s.wait(2050);s.snap('付款后特产订单状态','结果')
+ s.go(prefix+'cart','顾客服务 · 多商家购物车','跨商家购物车')
+ s.click('＋','购物车重新计价','结果');s.c('−');s.c('移除');s.confirm('移除前核对商品',False)
+ s.click('去结算','按商家拆分订单','弹窗')
+ s.click('提交订单','生成多笔待支付订单','反馈')
+ s.wait(2100);s.snap('分开支付的订单','结果')
+ s.go(prefix+'cart',None,'已结算购物车')
+ s.new();s.go(prefix+'cart');s.c('移除');s.confirm('确认移除第一件商品');s.snap('移除一件后的购物车','结果')
+ s.c('移除');s.confirm('移除最后一件商品');s.snap('已清空购物车','结果')

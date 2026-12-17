@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.StoreManagementMapper">
+    <select id="orders" resultType="cn.jianyun.mall.vo.StoreManagementResponses$OrderTotals">
+        SELECT COUNT(*) AS order_count,
+               COALESCE(SUM(CASE WHEN status='completed' THEN total_cents END),0) AS revenue_cents,
+               COUNT(CASE WHEN status IN ('paid','shipped','delivering') THEN 1 END) AS pending_orders
+        FROM orders WHERE store_id=#{id}
+    </select>
+    <select id="customers" resultType="cn.jianyun.mall.vo.StoreManagementResponses$CustomerRow">
+        SELECT u.id AS user_id,u.name,u.phone,COUNT(o.id) AS order_count
+        FROM orders o JOIN users u ON u.id=o.user_id WHERE o.store_id=#{id} GROUP BY u.id,u.name,u.phone
+    </select>
+</mapper>

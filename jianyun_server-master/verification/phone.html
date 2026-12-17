@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>小程序联调 · 澧沄臻品</title>
+<style>
+*{box-sizing:border-box}
+:root{--width:390px;--accent:#057762;--ink:#0b3835;--sub:#516f6a;--edge:#d7e5df}
+body{margin:0;color:var(--ink);font:15px/1.63 "PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 24% 48%,#d3eee4,transparent 52%),#f5f8f6}
+a,button,select,input{color:inherit;font:inherit}
+a,button,select{cursor:pointer}
+a{color:#055e52;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+button{border:0;background:none}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline-offset:3px;outline:3px solid #c28116}
+h1,h2,p,ol{margin:0}
+header{background:#fff;border-bottom:1px solid var(--edge)}
+nav,.brand,.right,.row,.switch,.bar,.bar a{display:flex;align-items:center}
+nav,.row,.bar{justify-content:space-between}
+nav{max-width:1220px;padding:0 30px;height:66px;margin:auto;gap:12px}
+.brand{font-size:19px;font-weight:700;gap:10px;letter-spacing:1px;white-space:nowrap}
+.brand svg{width:29px}
+.brand small{border-left:1px solid var(--edge);padding-left:14px;font-size:14px;color:var(--sub);font-weight:500}
+.right{gap:26px;font-size:14px}
+.right span{color:var(--sub)}
+.right span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#159776;margin-right:7px}
+main{max-width:1100px;margin:auto;min-height:calc(100svh - 67px);display:grid;grid-template-columns:450px minmax(0,1fr);align-items:center;gap:clamp(38px,6vw,90px);padding:24px 32px}
+.preview{width:100%;display:grid;justify-items:center}
+.device{width:calc(var(--width) + 16px);max-width:100%;background:#fafdfb;border:8px solid #113532;border-radius:35px;box-shadow:0 18px 55px -22px #043e3659;overflow:hidden}
+iframe{display:block;width:100%;height:clamp(570px,calc(100dvh - 190px),867px);background:white;border:none}
+.bar{margin-top:16px;width:var(--width);max-width:100%;gap:8px;font-size:13px}
+.switch{background:#e0ebe7;padding:3px;gap:2px;border-radius:10px}
+.switch button{padding:4px 13px;border-radius:7px;font-weight:600;line-height:24px;color:var(--sub);font-variant-numeric:tabular-nums}
+.switch button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 1px 4px #0a3b3319}
+.bar a{gap:5px}
+aside{max-width:475px}
+.kicker{display:flex;align-items:center;gap:10px;color:var(--accent);font-weight:600;font-size:14px}
+.kicker:before{content:"";height:2px;width:28px;background:var(--accent)}
+h1{font-size:clamp(30px,3.1vw,41px);letter-spacing:1px;line-height:1.3;margin:12px 0}
+.lead{color:var(--sub);font-size:15px}
+.panel{background:white;border:1px solid var(--edge);padding:22px 24px;border-radius:18px;margin:22px auto 20px;box-shadow:0 8px 36px -18px #1d554019}
+.row{gap:12px}
+label,h2{font-size:16px;font-weight:700}
+select{padding:6px 12px;border-radius:9px;border:1px solid #c2d5ce;min-width:146px;background:white}
+.credential{margin:15px 0;background:#e8f5ef;border-radius:12px;padding:11px 14px;gap:6px;flex-wrap:wrap}
+.credential span{display:block;color:var(--sub);font-size:12px}
+input{display:block;border:none;background:none;font:600 18px/1.6 Consolas,monospace;max-width:170px;color:#08564a;padding:0}
+#copy{background:var(--accent);color:white;padding:7px 15px;font-size:14px;font-weight:600;border-radius:8px}
+#copy:hover{background:#046253}
+#path{display:block;overflow-wrap:anywhere}
+#hint{margin-top:5px;color:var(--sub);font-size:14px;min-height:46px}
+ol{counter-reset:item;list-style:none;padding:1px 0 0}
+li{position:relative;padding-left:34px;margin-top:10px;color:#385752;font-size:14px}
+li:before{counter-increment:item;content:counter(item);position:absolute;left:0;top:0;background:#d8ece4;border-radius:50%;width:23px;height:23px;display:grid;place-items:center;font-size:12px;color:#0f6656;font-weight:650}
+.note{border-top:1px solid var(--edge);padding-top:14px;color:var(--sub);font-size:13px;margin-top:18px}
+#guide-link{display:none}
+@media(max-width:945px){
+ main{grid-template-columns:minmax(0,1fr);gap:32px;padding:18px;justify-items:center}
+ #guide-link{display:inline} .right span{display:none}
+ .bar{margin-top:10px}
+ iframe{height:clamp(560px,calc(100dvh - 170px),865px)}
+}
+@media(max-width:510px){
+ nav{height:51px;padding:0 13px}.brand{font-size:16px;gap:6px}.brand svg{width:23px}.brand small,.bar{display:none}.right{font-size:13px;gap:12px}
+ main{padding:0;display:block}.device{width:100%;border:none;border-radius:0;box-shadow:none}
+ iframe{height:calc(100dvh - 52px)}
+ aside{padding:28px 16px 40px;margin:auto}.panel{padding:16px}.credential{padding:10px}.credential input{width:145px;font-size:16px}#copy{padding:7px 9px}
+}
+</style>
+</head>
+<body>
+<header><nav>
+<div class="brand"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M18 1C15 7 1 18 2 26c1 18 31 18 32-1C34 17 22 8 18 1Z" fill="#087562"/><path d="M4 24Q10 17 18 24T33 24C33 40 5 42 4 24Z" fill="#51c9a7"/><path d="M5 27q6-5 13 0t13 0" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>澧沄臻品<small>小程序联调</small></div>
+<div class="right"><span>本机临时环境</span><a id="guide-link" href="#guide">查岗位</a><a href="/operations/#/work" target="_blank" rel="noopener">打开管理后台 ↗</a></div>
+</nav></header>
+<main>
+<section class="preview" id="mobile" aria-label="手机预览">
+<div class="device"><iframe title="手机端岗位工作台" src="/pages/liyun-work/index"></iframe></div>
+<div class="bar">
+  <div class="switch" role="group" aria-label="手机窗口宽度">
+    <button data-width="320" aria-pressed="false">320</button>
+    <button data-width="390" aria-pressed="true">390</button>
+    <button data-width="430" aria-pressed="false">430</button>
+  </div>
+  <a href="/pages/liyun-work/index" target="_blank" rel="noopener">单独打开手机端 ↗</a>
+</div>
+</section>
+<aside id="guide">
+<div class="kicker">手机端与管理后台</div>
+<h1>岗位工作台</h1>
+<p class="lead">用不同账号接续处理同一笔业务。切换下方岗位只会更新操作说明，实际权限以登录账号为准。</p>
+<section class="panel">
+<div class="row"><label for="role">选择岗位</label><select id="role"></select></div>
+<div aria-live="polite">
+<div class="row credential"><div><span>本机登录账号</span><input id="account" aria-label="本机登录账号" readonly></div><button id="copy">复制账号</button></div>
+<strong id="path"></strong>
+<p id="hint"></p>
+</div>
+</section>
+<h2>开始联调</h2>
+<ol>
+<li>在手机工作台顶部选择「登录同站业务后台」。</li>
+<li>输入所选岗位的账号，密码见启动窗口。管理后台可同时登录另一个账号。</li>
+<li>办完后，在另一个岗位的待办或订单里刷新，核对处理结果。</li>
+</ol>
+<p class="note">这里只使用本机模拟数据，不会真实扣款。返回启动窗口按回车，结束本次联调并清除临时数据。</p>
+</aside>
+</main>
+<script type="application/json" id="guide-data">__ROLES_JSON__</script>
+<script>
+const el=(k)=>document.getElementById(k)
+const roles=JSON.parse(el('guide-data').textContent)
+for (const [label,id] of roles) el('role').add(new Option(label,id))
+function updateGuide(){
+ const [,id,path,hint]=roles[el('role').selectedIndex]
+ el('account').value=id
+ el('path').textContent=path
+ el('hint').textContent=hint
+ el('copy').textContent='复制账号'
+}
+el('role').onchange=updateGuide
+updateGuide()
+let reset=0
+el('copy').onclick=async()=>{
+ clearTimeout(reset)
+ try{
+  await navigator.clipboard.writeText(el('account').value)
+  el('copy').textContent='已复制'
+ }catch(_){
+  el('account').select()
+  el('copy').textContent='请手动复制'
+ }
+ reset=setTimeout(()=>el('copy').textContent='复制账号',2400)
+}
+const sizes=document.querySelectorAll('.switch button')
+for(const target of sizes) target.onclick=()=>{
+ document.documentElement.style.setProperty('--width',target.dataset.width+'px')
+ for(const b of sizes)b.setAttribute('aria-pressed',String(b===target))
+}
+</script>
+</body></html>

@@ -1,0 +1,63 @@
+<template id="preview-desktop">
+  <div class="ly-desk">
+    <header>
+      <div class="identity">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="#0b7160"/><path d="M5 23 14 9l5 8 4-5 8 11c-6-4-11-4-16-1-3 2-6 3-10 1Z" fill="#e9fff6"/><path d="M9 26c7 0 11-7 19-2-8-1-11 7-19 2Z" fill="#8ee1c7"/></svg>
+        <b>澧沄臻品</b>
+        <span>模拟数据</span>
+      </div>
+      <nav aria-label="切换手机页面">
+        <button data-page="/pages/liyun-shop/home">订水首页</button>
+        <button data-page="/pages/liyun-shop/flow/specialties">土特产商城</button>
+        <button data-page="/pages/liyun-work/index">岗位工作台</button>
+      </nav>
+      <a href="/mall/" target="_blank" rel="noopener">管理后台
+        <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg>
+      </a>
+    </header>
+    <main>
+      <section class="mobile">
+        <iframe title="商城与岗位工作台" allow="fullscreen"></iframe>
+      </section>
+      <section class="catalog" aria-label="服务器模拟商品">
+        <div class="landscape">
+          <p>张家界 · 武陵山</p>
+          <h1>山间好物</h1>
+        </div>
+        <form role="search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" maxlength="100" aria-label="搜索服务器商品" placeholder="搜索莓茶、蜂蜜、毛尖" autocomplete="off">
+          <button type="submit">搜索</button>
+        </form>
+        <div class="tools">
+          <div class="queries" aria-label="推荐搜索">
+            <button data-term="">全部</button>
+            <button data-term="莓茶">莓茶</button>
+            <button data-term="蜂蜜">蜂蜜</button>
+            <button data-term="毛尖">毛尖</button>
+          </div>
+          <span class="result-count" aria-live="polite"></span>
+        </div>
+        <div class="results" aria-live="polite"></div>
+        <footer>
+          <span class="source">服务器模拟商品 · 仅供查看</span>
+          <div class="turn">
+            <button aria-label="上一页" disabled>‹</button>
+            <span>1 / 1</span>
+            <button aria-label="下一页" disabled>›</button>
+          </div>
+        </footer>
+      </section>
+    </main>
+    <dialog aria-labelledby="detail-name">
+      <button aria-label="关闭商品详情">×</button>
+      <img alt="">
+      <div>
+        <small></small>
+        <h2 id="detail-name"></h2>
+        <p></p>
+        <strong></strong>
+      </div>
+    </dialog>
+  </div>
+</template>

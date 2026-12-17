@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.IntegrationStatusMapper">
+    <select id="recentJobs" resultType="cn.jianyun.mall.vo.IntegrationStatusVo$Job">
+        SELECT o.id,o.operation,o.entity_id,o.status,o.created_at,j.attempts,j.last_error
+        FROM outbox o LEFT JOIN integration_jobs j ON j.outbox_id=o.id
+        ORDER BY o.created_at DESC LIMIT 100
+    </select>
+</mapper>

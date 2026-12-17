@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.SessionMapper">
+    <select id="findActiveSession" resultType="map">
+        SELECT u.*,s.csrf_token,s.expires_at,s.created_at AS session_created_at,s.user_id
+        FROM sessions s JOIN users u ON u.id=s.user_id
+        WHERE s.token_hash=#{tokenHash} AND s.expires_at&gt;#{now} AND u.active=1
+    </select>
+
+    <update id="renewSession">
+        UPDATE sessions SET expires_at=#{newExpiry} WHERE token_hash=#{tokenHash} AND expires_at&gt;#{now}
+    </update>
+
+    <select id="merchantStatus" resultType="string">
+        SELECT status FROM merchants WHERE id=#{merchantId}
+    </select>
+
+    <select id="storeActive" resultType="int">
+        SELECT active FROM stores WHERE id=#{storeId}
+    </select>
+
+    <delete id="deleteExpiredSessions">
+        DELETE FROM sessions WHERE expires_at&lt;=#{cutoff}
+    </delete>
+
+    <insert id="insertSession">
+        INSERT INTO sessions VALUES(#{tokenHash},#{userId},#{csrfToken},#{expiresAt},#{createdAt})
+    </insert>
+</mapper>

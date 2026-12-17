@@ -1,0 +1,29 @@
+<script>
+  export default { name: 'LiyunApp' };
+</script>
+
+<style lang="scss">
+  @import '@/sheep/scss/index.scss';
+  @import '@/pages/liyun-shop/shop.scss';
+
+  page {
+    background: #f1f8f5;
+  }
+  // #ifdef H5
+  uni-app:has(.account-mask) uni-tabbar { visibility: hidden !important; pointer-events: none !important; }
+  .ly-catalog .ly-float {
+    bottom: calc(70px + env(safe-area-inset-bottom)) !important;
+  }
+  uni-tabbar .uni-tabbar-border {
+    position: absolute;
+  }
+  uni-tabbar .uni-tabbar__icon:has(img[src*='discover-mascot']) {
+    width: 54px !important;
+    height: 54px !important;
+    margin-top: -22px;
+  }
+  body::after {
+    animation-name: none !important;
+  }
+  // #endif
+</style>

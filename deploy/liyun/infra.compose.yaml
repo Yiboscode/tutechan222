@@ -1,0 +1,145 @@
+services:
+  prepare:
+    image: busybox:1.37.0
+    network_mode: none
+    mem_limit: 32m
+    restart: "no"
+    volumes:
+      - db_root:/db
+      - mq_keys:/mq
+      - es_root:/es
+      - app_keys:/app
+      - grafana_keys:/grafana
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        umask 077
+        key() {
+          test -s "$$1" && return 0
+          head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$1.tmp"
+          test "$$(wc -c < "$$1.tmp")" -eq 64
+          chmod 0444 "$$1.tmp"
+          mv "$$1.tmp" "$$1"
+        }
+        key /db/root
+        key /db/user
+        key /app/spring.rabbitmq.password
+        key /app/liyun.search.password
+        key /app/seed
+        key /es/admin
+        chown 1000:0 /es/admin
+        chmod 0400 /es/admin
+        key /grafana/admin
+        cp /db/user /app/spring.datasource.password
+        chmod 0444 /app/spring.datasource.password
+        printf 'default_user = liyun_dispatch\ndefault_pass = %s\nvm_memory_high_watermark.absolute = 200MiB\n' "$$(cat /app/spring.rabbitmq.password)" > /mq/broker.conf
+        chmod 0444 /mq/broker.conf
+  db:
+    image: mysql:8.4.8
+    container_name: liyun-db-1215
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    mem_limit: 800m
+    cpus: 1.25
+    environment:
+      MYSQL_DATABASE: liyun_preview_1215
+      MYSQL_USER: liyun_app
+      MYSQL_PASSWORD_FILE: /keys/user
+      MYSQL_ROOT_PASSWORD_FILE: /keys/root
+      MYSQL_ROOT_HOST: localhost
+      TZ: Asia/Shanghai
+    command: ["--innodb-buffer-pool-size=192M","--max-connections=50","--performance-schema=OFF","--binlog-expire-logs-seconds=259200","--character-set-server=utf8mb4","--collation-server=utf8mb4_0900_bin"]
+    volumes:
+      - db_data:/var/lib/mysql
+      - db_root:/keys:ro
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL","mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 12s
+      timeout: 6s
+      retries: 12
+      start_period: 60s
+  rabbit:
+    image: rabbitmq:4.2.5-alpine
+    container_name: liyun-rabbit-1215
+    hostname: liyun-rabbit-1215
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    mem_limit: 480m
+    cpus: 0.75
+    environment:
+      RABBITMQ_CONFIG_FILE: /keys/broker.conf
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2 +A 8"
+    volumes:
+      - mq_data:/var/lib/rabbitmq
+      - mq_keys:/keys:ro
+    networks: [private]
+    healthcheck:
+      test: ["CMD","rabbitmq-diagnostics","-q","check_running"]
+      interval: 35s
+      timeout: 12s
+      retries: 8
+      start_period: 55s
+  search:
+    image: elasticsearch:8.19.14
+    container_name: liyun-es-1215
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    mem_limit: 1280m
+    cpus: 1.2
+    environment:
+      discovery.type: single-node
+      node.store.allow_mmap: "false"
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      xpack.ml.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=2"
+      ELASTIC_PASSWORD_FILE: /keys/admin
+    networks: [private]
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+      - es_root:/keys:ro
+    healthcheck:
+      test: ["CMD-SHELL","curl -fsS -u elastic:$$(cat /keys/admin) http://127.0.0.1:9200/_cluster/health | grep -Eq 'yellow|green'"]
+      interval: 20s
+      timeout: 8s
+      retries: 10
+      start_period: 90s
+  search-user:
+    image: elasticsearch:8.19.14
+    mem_limit: 112m
+    restart: "no"
+    depends_on:
+      search:
+        condition: service_healthy
+    networks: [private]
+    volumes:
+      - es_root:/keys:ro
+      - app_keys:/app:ro
+    entrypoint: ["/bin/bash","-ec"]
+    command:
+      - |
+        api='http://liyun-es-1215:9200/_security'
+        curl -fsS -u "elastic:$$(cat /keys/admin)" -H 'Content-Type: application/json' -X PUT "$$api/role/liyun_catalog" --data '{"indices":[{"names":["liyun-goods-v1"],"privileges":["create_index","read","write","view_index_metadata","maintenance"]}]}' >/dev/null
+        printf '{"password":"%s","roles":["liyun_catalog"]}' "$$(cat /app/liyun.search.password)" | curl -fsS -u "elastic:$$(cat /keys/admin)" -H 'Content-Type: application/json' -X PUT "$$api/user/liyun_indexer" --data-binary @- >/dev/null
+networks:
+  private:
+    name: liyun-internal-1215
+    internal: true
+volumes:
+  db_data: {name: liyun-db-1215}
+  db_root: {name: liyun-db-private-1215}
+  mq_data: {name: liyun-mq-1215}
+  mq_keys: {name: liyun-mq-private-1215}
+  es_data: {name: liyun-index-1215}
+  es_root: {name: liyun-index-private-1215}
+  app_keys: {name: liyun-app-private-1215}
+  grafana_keys: {name: liyun-grafana-private-1215}

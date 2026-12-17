@@ -1,0 +1,13 @@
+<view class="page">
+  <view class="tabs segmented"><text class="{{tab==='service'?'active':''}}" bindtap="switch" data-tab="service">用户服务协议</text><text class="{{tab==='privacy'?'active':''}}" bindtap="switch" data-tab="privacy">隐私保护指引</text></view>
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view class="card">
+    <view class="card-title">{{tab==='service' ? '用户服务协议' : '隐私保护指引'}}</view>
+    <view wx:for="{{tab==='service' ? service : privacy}}" wx:key="title" class="clause">
+      <view class="strong">{{item.title}}</view>
+      <view wx:if="{{item.text}}">{{item.text}}</view>
+      <view wx:for="{{item.items}}" wx:for-item="line" wx:key="*this">· {{line}}</view>
+    </view>
+    <button wx:if="{{tab==='privacy' && !isApp}}" class="ghost full section-space" bindtap="openContract">查看微信官方《小程序用户隐私保护指引》</button>
+  </view>
+</view>

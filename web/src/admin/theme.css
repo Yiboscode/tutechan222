@@ -1,0 +1,90 @@
+/* Brand theme for the platform and merchant consoles (天源森泉 / 澧沄臻品商城).
+ * Colours are taken from the paper water ticket artwork: the deep pool navy for the module rail,
+ * the ticket's spring blue for actions, and its "15L" yellow used once, as the waterline that marks
+ * where you are. Layout and every class hook used by tests stay unchanged; this file only re-skins.
+ * Loaded after AdminMerchant.css (imported by admin/Shell.tsx). */
+.am-workbench{
+  --am-primary:#2470c2;--am-primary-hover:#3a84d4;--am-primary-soft:#eaf2fb;--am-primary-line:#c3d9f1;
+  --am-nav:#0f3550;--am-canvas:#f2f5f8;--am-panel:#ffffff;--am-line:#e2e8ee;--am-input-line:#d3dbe4;
+  --am-text:#1c2b39;--am-text-2:#4c5d6e;--am-text-3:#8494a5;--am-accent:#f2c230;
+  --am-water:#1688c9;--am-water-soft:#e6f4fb;--am-water-line:#b6ddf1;
+  font-family:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+}
+
+/* navbar */
+.am-logo-mark{background:var(--am-nav);color:var(--am-accent);border-radius:8px}
+.am-logo-text{letter-spacing:.5px}
+.am-logo-tag{border-radius:10px;padding:1px 10px}
+.am-user-avatar{background:var(--am-nav)}
+
+/* module rail: navy, the current module carries the yellow waterline */
+.am-nav-primary{background:var(--am-nav);padding:8px 0}
+.am-nav-primary button{color:rgba(255,255,255,.72);height:44px;transition:background-color .15s,color .15s}
+.am-nav-primary button:hover{background:rgba(255,255,255,.08);color:#fff}
+.am-nav-primary button.is-open{background:rgba(255,255,255,.06);color:#fff}
+.am-nav-primary button.is-active{background:rgba(255,255,255,.12);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--am-accent)}
+
+/* page column */
+.am-nav-secondary{background:#fff}
+.am-nav-title{text-align:left;padding:8px 20px 10px;color:var(--am-text-3)}
+.am-nav-secondary a{justify-content:flex-start;padding:0 14px;border-radius:6px;color:var(--am-text-2)}
+.am-nav-secondary a:hover{background:var(--am-canvas);color:var(--am-text)}
+.am-nav-secondary a.active{background:var(--am-primary-soft);color:var(--am-primary);font-weight:600}
+
+/* breadcrumb and page title: one heading per page, no extra box */
+.am-breadcrumb{color:var(--am-text-3)}
+.am-breadcrumb strong{color:var(--am-text);font-weight:500}
+.am-content{padding:24px 28px 40px}
+.am-page-header{background:none;border:0;padding:0;margin-bottom:18px}
+.am-page-header h1{font-size:20px;font-weight:600;color:var(--am-text);letter-spacing:.5px}
+.am-page-header p{font-size:13px;color:var(--am-text-3)}
+
+/* panels */
+.am-card{border-radius:10px;border-color:var(--am-line);padding:20px 24px;margin-bottom:18px}
+.am-card h2{font-size:16px;font-weight:600;color:var(--am-text);padding-left:0;border-left:0;line-height:1.4}
+.am-card-heading p{margin-top:4px;font-size:13px;line-height:1.6}
+.am-card .am-card{background:#f8fafc;border-radius:8px}
+
+/* filters and inputs */
+.am-toolbar{background:#f7f9fb;border-color:var(--am-line);border-radius:8px;padding:14px 16px}
+.am-toolbar input,.am-toolbar select,.am-field input,.am-field select,.am-field textarea{height:34px;border-radius:6px}
+.am-field textarea{height:auto}
+.am-toolbar input:focus,.am-toolbar select:focus,.am-field input:focus,.am-field select:focus,.am-field textarea:focus{box-shadow:0 0 0 3px rgba(36,112,194,.14)}
+
+/* buttons */
+.am-button{height:34px;border-radius:6px;padding:0 16px;font-weight:500}
+.am-tabbar button{height:34px}
+.am-tabbar button:first-child{border-radius:6px 0 0 6px}
+.am-tabbar button:last-child{border-radius:0 6px 6px 0}
+
+/* tables: quieter header, aligned figures */
+.am-table-scroll{border-radius:8px;border-color:var(--am-line)}
+.am-table th{background:#f5f8fb;color:var(--am-text-2);font-weight:500;padding:11px 14px}
+.am-table td{padding:13px 14px;font-variant-numeric:tabular-nums}
+.am-table tbody tr:hover td{background:#f7fafd}
+.am-product-cell img{width:48px;height:48px;border-radius:6px}
+
+/* status tags */
+.am-badge{height:22px;padding:0 10px;border-radius:11px;font-weight:500}
+
+/* figures */
+.am-metrics{border-radius:10px;overflow:hidden}
+.am-metric span{color:var(--am-text-2)}
+.am-metric strong{font-size:26px;color:var(--am-text)}
+
+/* pager, notices, dialogs */
+.am-pager-current,.am-pager-btn,.am-pager-size{border-radius:6px}
+.am-notice{border-radius:8px}
+.am-modal{border-radius:12px;overflow:hidden}
+
+/* modules with a single page do not need the page column */
+@media(min-width:901px){
+  .am-workbench.is-single .am-sidebar{width:var(--am-side-folded)}
+  .am-workbench.is-single .am-main{margin-left:var(--am-side-folded)}
+  .am-workbench.is-single .am-breadcrumb{left:var(--am-side-folded)}
+}
+@media(max-width:900px){
+  .am-nav-primary button.is-active{box-shadow:inset 0 -3px 0 var(--am-accent)}
+  .am-content{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){.am-nav-primary button{transition:none}}

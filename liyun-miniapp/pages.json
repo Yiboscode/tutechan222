@@ -1,0 +1,275 @@
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^s-(.*)": "@/sheep/components/s-$1/s-$1.vue",
+      "^su-(.*)": "@/sheep/ui/su-$1/su-$1.vue"
+    }
+  },
+  "pages": [
+    {
+      "path": "pages/liyun-shop/home",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "navigationBarBackgroundColor": "#FFFFFF"
+      }
+    },
+    {
+      "path": "pages/liyun-shop/catalog",
+      "style": {
+        "navigationBarTitleText": "全部商品",
+        "navigationBarBackgroundColor": "#FFFFFF"
+      }
+    },
+    {
+      "path": "pages/liyun-shop/source",
+      "style": {
+        "navigationBarTitleText": "探秘水源",
+        "navigationBarBackgroundColor": "#FFFFFF"
+      }
+    },
+    {
+      "path": "pages/liyun-account/profile",
+      "style": {
+        "navigationBarTitleText": "我的",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/liyun-account/membership",
+      "style": {
+        "navigationBarTitleText": "会员中心",
+        "navigationStyle": "custom"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "澧沄臻品",
+    "navigationBarBackgroundColor": "#F1F8F5",
+    "backgroundColor": "#F1F8F5"
+  },
+  "tabBar": {
+    "color": "#333333",
+    "selectedColor": "#f73324",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/liyun-shop/home",
+        "text": "首页",
+        "iconPath": "static/liyun/tabs/home-reference.png",
+        "selectedIconPath": "static/liyun/tabs/home-reference-on.png"
+      },
+      {
+        "pagePath": "pages/liyun-shop/catalog",
+        "text": "全部商品",
+        "iconPath": "static/liyun/tabs/catalog-reference.png",
+        "selectedIconPath": "static/liyun/tabs/catalog-reference-on.png"
+      },
+      {
+        "pagePath": "pages/liyun-shop/source",
+        "text": "探秘水源",
+        "iconPath": "static/liyun/tabs/discover-mascot.png",
+        "selectedIconPath": "static/liyun/tabs/discover-mascot.png"
+      },
+      {
+        "pagePath": "pages/liyun-account/membership",
+        "text": "会员中心",
+        "iconPath": "static/liyun/tabs/membership-reference.png",
+        "selectedIconPath": "static/liyun/tabs/membership-reference-on.png"
+      },
+      {
+        "pagePath": "pages/liyun-account/profile",
+        "text": "我的",
+        "iconPath": "static/liyun/tabs/profile-reference.png",
+        "selectedIconPath": "static/liyun/tabs/profile-reference-on.png"
+      }
+    ]
+  },
+  "subPackages": [
+    {
+      "root": "pages/liyun-work",
+      "pages": [
+        { "path": "index", "style": { "navigationBarTitleText": "岗位工作台", "navigationStyle": "custom" } },
+        { "path": "route", "style": { "navigationBarTitleText": "配送路线", "navigationStyle": "custom" } },
+        { "path": "mine", "style": { "navigationBarTitleText": "我的岗位", "navigationStyle": "custom" } },
+        { "path": "board", "style": { "navigationBarTitleText": "部门概览", "navigationStyle": "custom" } },
+        { "path": "delivery", "style": { "navigationBarTitleText": "配送任务", "navigationStyle": "custom" } },
+        { "path": "approval", "style": { "navigationBarTitleText": "移动审批", "navigationStyle": "custom" } },
+        { "path": "apply", "style": { "navigationBarTitleText": "发起申请", "navigationStyle": "custom" } },
+        { "path": "counter", "style": { "navigationBarTitleText": "水票核销", "navigationStyle": "custom" } },
+        { "path": "manage", "style": { "navigationBarTitleText": "岗位与预算", "navigationStyle": "custom" } },
+        { "path": "customer", "style": { "navigationBarTitleText": "商城与订水", "navigationStyle": "custom" } },
+        { "path": "orders", "style": { "navigationBarTitleText": "经营工作台", "navigationStyle": "custom" } }
+      ]
+    },
+    {
+      "root": "pages/liyun-water",
+      "pages": [
+        {
+          "path": "community",
+          "style": {
+            "navigationBarTitleText": "社区订水",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "tickets",
+          "style": {
+            "navigationBarTitleText": "水票水卡",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "workbench",
+          "style": {
+            "navigationBarTitleText": "社区服务工作台",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "business",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "商家经营工作台"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/liyun-services",
+      "pages": [
+        {
+          "path": "support",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "商城客服"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/liyun-shop/flow",
+      "pages": [
+        {
+          "path": "specialties",
+          "style": {
+            "navigationBarTitleText": "土特产商城",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "cart",
+          "style": {
+            "navigationBarTitleText": "购物车",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "search",
+          "style": {
+            "navigationBarTitleText": "搜索",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "product",
+          "style": {
+            "navigationBarTitleText": "商品详情",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "checkout",
+          "style": {
+            "navigationBarTitleText": "确认订单",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "orders",
+          "style": {
+            "navigationBarTitleText": "我的订单",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "order-detail",
+          "style": {
+            "navigationBarTitleText": "订单详情",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "reviews",
+          "style": {
+            "navigationBarTitleText": "商品评价",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        },
+        {
+          "path": "aftersale",
+          "style": {
+            "navigationBarTitleText": "退款售后",
+            "navigationBarBackgroundColor": "#FFFFFF"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/liyun-account/extra",
+      "pages": [
+        {
+          "path": "settings",
+          "style": {
+            "navigationBarTitleText": "账户设置",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "addresses",
+          "style": {
+            "navigationBarTitleText": "收货地址",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "assets",
+          "style": {
+            "navigationBarTitleText": "个人资产",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "rewards",
+          "style": {
+            "navigationBarTitleText": "积分享兑",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "promotion",
+          "style": {
+            "navigationBarTitleText": "我要推广",
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "promo-report",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "推广明细"
+          }
+        },
+        {
+          "path": "channel",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "城市与渠道"
+          }
+        }
+      ]
+    }
+  ]
+}

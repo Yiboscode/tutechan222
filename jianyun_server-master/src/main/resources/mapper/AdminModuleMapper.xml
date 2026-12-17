@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.AdminModuleMapper">
+    <select id="columns" resultType="string">
+        SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=#{module}
+    </select>
+
+    <sql id="moduleTable">
+        <choose>
+            <when test="query.module == 'merchants'">merchants</when>
+            <when test="query.module == 'stores'">stores</when>
+            <when test="query.module == 'users'">users</when>
+            <when test="query.module == 'cities'">cities</when>
+            <when test="query.module == 'communities'">communities</when>
+            <when test="query.module == 'products'">products</when>
+            <when test="query.module == 'orders'">orders</when>
+            <when test="query.module == 'licenses'">licenses</when>
+            <when test="query.module == 'settlements'">settlements</when>
+            <when test="query.module == 'withdrawals'">withdrawals</when>
+            <when test="query.module == 'audit'">audit</when>
+            <when test="query.module == 'outbox'">outbox</when>
+            <when test="query.module == 'refunds'">refunds</when>
+            <when test="query.module == 'ledgers'">ledgers</when>
+            <when test="query.module == 'ticket_redemptions'">ticket_redemptions</when>
+        </choose>
+    </sql>
+
+    <sql id="filter">
+        FROM <include refid="moduleTable"/>
+        <where>
+            <if test="query.city != '' and columns.contains('city_id')">AND city_id=#{query.city}</if>
+            <if test="query.status != '' and columns.contains('status')">AND status=#{query.status}</if>
+            <if test="query.module == 'users' and query.tier != ''">
+                <choose>
+                    <when test="query.tier == 'set'">AND tier IS NOT NULL</when>
+                    <otherwise>AND tier=#{query.tier}</otherwise>
+                </choose>
+            </if>
+            <if test="query.search != '' and columns.contains('name')">
+                <choose>
+                    <when test="query.module == 'users'">AND (name LIKE #{term} OR username LIKE #{term} OR phone LIKE #{term})</when>
+                    <otherwise>AND name LIKE #{term}</otherwise>
+                </choose>
+            </if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="filter"/>
+    </select>
+
+    <select id="list" resultType="map">
+        SELECT * <include refid="filter"/> ORDER BY
+        <if test="columns.contains('created_at')">created_at DESC,</if>
+        <choose>
+            <when test="columns.contains('id')">id</when>
+            <otherwise>order_id</otherwise>
+        </choose>
+        LIMIT #{query.size} OFFSET #{offset}
+    </select>
+
+    <select id="subjectAccount" resultType="map">
+        SELECT id,username,phone,active FROM users WHERE
+        <choose>
+            <when test="store">store_id=#{id}</when>
+            <otherwise>merchant_id=#{id}</otherwise>
+        </choose>
+        ORDER BY created_at,id LIMIT 1
+    </select>
+
+    <select id="merchantStatus" resultType="string">
+        SELECT status FROM merchants WHERE id=#{merchantId}
+    </select>
+
+    <update id="reviewProduct">
+        UPDATE products SET status=#{status},review_note=#{note},updated_at=#{updatedAt} WHERE id=#{id}
+    </update>
+
+    <update id="takeProductOffline">
+        UPDATE products SET status='offline',updated_at=#{updatedAt} WHERE id=#{id}
+    </update>
+
+    <select id="findProduct" resultType="map">
+        SELECT * FROM products WHERE id=#{id}
+    </select>
+</mapper>

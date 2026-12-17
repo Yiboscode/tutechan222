@@ -1,0 +1,117 @@
+{
+  "source": "https://github.com/YunaiV/ruoyi-vue-pro",
+  "commit": "24ea3bfd04c6af6d2dc645104eadfb5e5907609c",
+  "license_sha256": "772daf1f82a50025a74e4066050490d875feba62a49cf0ecefa1b4cc824e9a07",
+  "files": {
+    "java/cn/iocoder/yudao/framework/common/core/ArrayValuable.java": {
+      "path": "yudao-framework/yudao-common/src/main/java/cn/iocoder/yudao/framework/common/core/ArrayValuable.java",
+      "source_sha256": "18daba4a50cbc1a9ba282fc949fd81e2f6a3bd9e75ff09fd2f464467c493d172",
+      "local_sha256": "18daba4a50cbc1a9ba282fc949fd81e2f6a3bd9e75ff09fd2f464467c493d172"
+    },
+    "java/cn/iocoder/yudao/framework/common/util/collection/CollectionUtils.java": {
+      "path": "yudao-framework/yudao-common/src/main/java/cn/iocoder/yudao/framework/common/util/collection/CollectionUtils.java",
+      "source_sha256": "fdcc0e6f373419d4bf9f7b39f0bd30cd2eee1f22a15fd4b4611bf795a6d37881",
+      "local_sha256": "116d893f7cb5e05134d92183f2db3d0af9e134edc73a2eb2932b32a859440b42",
+      "unchanged_methods": [
+        "convertMap",
+        "convertMap",
+        "convertMap",
+        "convertMap",
+        "convertMap",
+        "convertMap",
+        "getSumValue",
+        "getSumValue"
+      ]
+    },
+    "java/cn/iocoder/yudao/framework/common/util/number/MoneyUtils.java": {
+      "path": "yudao-framework/yudao-common/src/main/java/cn/iocoder/yudao/framework/common/util/number/MoneyUtils.java",
+      "source_sha256": "6fe5e12f05b67f01e150d0e9803e31755e17d54540c37c642cdc70c4865e6204",
+      "local_sha256": "6fe5e12f05b67f01e150d0e9803e31755e17d54540c37c642cdc70c4865e6204"
+    },
+    "java/cn/iocoder/yudao/framework/common/util/object/ObjectUtils.java": {
+      "path": "yudao-framework/yudao-common/src/main/java/cn/iocoder/yudao/framework/common/util/object/ObjectUtils.java",
+      "source_sha256": "4a783aa654cb05910973b9ca6c4d6609140db296184241201c5bde449135e02d",
+      "local_sha256": "4a783aa654cb05910973b9ca6c4d6609140db296184241201c5bde449135e02d"
+    },
+    "java/cn/iocoder/yudao/module/bpm/enums/task/BpmProcessInstanceStatusEnum.java": {
+      "path": "yudao-module-bpm/src/main/java/cn/iocoder/yudao/module/bpm/enums/task/BpmProcessInstanceStatusEnum.java",
+      "source_sha256": "74cf0934ccb9176c91d4f0a00d011063dd9f4b9705003774371b127b8e317f44",
+      "local_sha256": "74cf0934ccb9176c91d4f0a00d011063dd9f4b9705003774371b127b8e317f44"
+    },
+    "java/cn/iocoder/yudao/module/bpm/enums/task/BpmTaskStatusEnum.java": {
+      "path": "yudao-module-bpm/src/main/java/cn/iocoder/yudao/module/bpm/enums/task/BpmTaskStatusEnum.java",
+      "source_sha256": "5f5422ebed2c2f40fb06c44a0be71e2acb0098cecec6079ec4d0b8c46a1747ac",
+      "local_sha256": "5f5422ebed2c2f40fb06c44a0be71e2acb0098cecec6079ec4d0b8c46a1747ac"
+    },
+    "java/cn/iocoder/yudao/module/product/api/property/dto/ProductPropertyValueDetailRespDTO.java": {
+      "path": "yudao-module-mall/yudao-module-product/src/main/java/cn/iocoder/yudao/module/product/api/property/dto/ProductPropertyValueDetailRespDTO.java",
+      "source_sha256": "fcc860018f45eae830662badc0456306575bd31a9b375fd72d47ad536955f06f",
+      "local_sha256": "fcc860018f45eae830662badc0456306575bd31a9b375fd72d47ad536955f06f"
+    },
+    "java/cn/iocoder/yudao/module/product/api/sku/dto/ProductSkuRespDTO.java": {
+      "path": "yudao-module-mall/yudao-module-product/src/main/java/cn/iocoder/yudao/module/product/api/sku/dto/ProductSkuRespDTO.java",
+      "source_sha256": "47c126e4f00a6d775299dbd2b2496f1012429c69731a3f85da944453ba7f1ca2",
+      "local_sha256": "47c126e4f00a6d775299dbd2b2496f1012429c69731a3f85da944453ba7f1ca2"
+    },
+    "java/cn/iocoder/yudao/module/product/api/spu/dto/ProductSpuRespDTO.java": {
+      "path": "yudao-module-mall/yudao-module-product/src/main/java/cn/iocoder/yudao/module/product/api/spu/dto/ProductSpuRespDTO.java",
+      "source_sha256": "c4fae4ed51f4f0362d6e3b06df8ff192867a484c9c1a4d70fa63596eeb4507bf",
+      "local_sha256": "c4fae4ed51f4f0362d6e3b06df8ff192867a484c9c1a4d70fa63596eeb4507bf"
+    },
+    "java/cn/iocoder/yudao/module/product/enums/spu/ProductSpuStatusEnum.java": {
+      "path": "yudao-module-mall/yudao-module-product/src/main/java/cn/iocoder/yudao/module/product/enums/spu/ProductSpuStatusEnum.java",
+      "source_sha256": "b9e1b595a2f4485f8b36a7e2eb4903928bcf39f0aeda6d77f0a7f3ebb72759ad",
+      "local_sha256": "b9e1b595a2f4485f8b36a7e2eb4903928bcf39f0aeda6d77f0a7f3ebb72759ad"
+    },
+    "java/cn/iocoder/yudao/module/promotion/enums/common/PromotionTypeEnum.java": {
+      "path": "yudao-module-mall/yudao-module-promotion/src/main/java/cn/iocoder/yudao/module/promotion/enums/common/PromotionTypeEnum.java",
+      "source_sha256": "feda45e98c0bb61c49dece00e22d3e719a336fd0242719c7c12d0cbec9b1b61a",
+      "local_sha256": "feda45e98c0bb61c49dece00e22d3e719a336fd0242719c7c12d0cbec9b1b61a"
+    },
+    "java/cn/iocoder/yudao/module/trade/enums/delivery/DeliveryTypeEnum.java": {
+      "path": "yudao-module-mall/yudao-module-trade-api/src/main/java/cn/iocoder/yudao/module/trade/enums/delivery/DeliveryTypeEnum.java",
+      "source_sha256": "8acbac1be7253066e2163db57ceb5055bf2872ff56f0b170db98a3e8a7a06722",
+      "local_sha256": "8acbac1be7253066e2163db57ceb5055bf2872ff56f0b170db98a3e8a7a06722"
+    },
+    "java/cn/iocoder/yudao/module/trade/enums/order/TradeOrderStatusEnum.java": {
+      "path": "yudao-module-mall/yudao-module-trade-api/src/main/java/cn/iocoder/yudao/module/trade/enums/order/TradeOrderStatusEnum.java",
+      "source_sha256": "36a81f498236ab97f4231d062b90bbb5630a0a2cdf20d8556ada18ce08895a3f",
+      "local_sha256": "36a81f498236ab97f4231d062b90bbb5630a0a2cdf20d8556ada18ce08895a3f"
+    },
+    "java/cn/iocoder/yudao/module/trade/enums/order/TradeOrderTypeEnum.java": {
+      "path": "yudao-module-mall/yudao-module-trade-api/src/main/java/cn/iocoder/yudao/module/trade/enums/order/TradeOrderTypeEnum.java",
+      "source_sha256": "4276ed07bb5be499dc6b14b1cbe09959a4c55da11ebf596255801f95217fbdcc",
+      "local_sha256": "4276ed07bb5be499dc6b14b1cbe09959a4c55da11ebf596255801f95217fbdcc"
+    },
+    "java/cn/iocoder/yudao/module/trade/service/price/bo/TradePriceCalculateReqBO.java": {
+      "path": "yudao-module-mall/yudao-module-trade/src/main/java/cn/iocoder/yudao/module/trade/service/price/bo/TradePriceCalculateReqBO.java",
+      "source_sha256": "1b32ebec0eebd44546183f6d337c348a98ec93664a35affdbf36175aa6ccfc8c",
+      "local_sha256": "1b32ebec0eebd44546183f6d337c348a98ec93664a35affdbf36175aa6ccfc8c"
+    },
+    "java/cn/iocoder/yudao/module/trade/service/price/bo/TradePriceCalculateRespBO.java": {
+      "path": "yudao-module-mall/yudao-module-trade/src/main/java/cn/iocoder/yudao/module/trade/service/price/bo/TradePriceCalculateRespBO.java",
+      "source_sha256": "38f0be548f41a661b3141fc0ad3d5e1ae6b02c39626ade0c0710cb36f0929ca6",
+      "local_sha256": "38f0be548f41a661b3141fc0ad3d5e1ae6b02c39626ade0c0710cb36f0929ca6"
+    },
+    "java/cn/iocoder/yudao/module/trade/service/price/calculator/TradePriceCalculator.java": {
+      "path": "yudao-module-mall/yudao-module-trade/src/main/java/cn/iocoder/yudao/module/trade/service/price/calculator/TradePriceCalculator.java",
+      "source_sha256": "a27c16d69bb0f7dbdd9f180436de7e027ef467e2ee5c149c55e4f6871786ffe3",
+      "local_sha256": "a27c16d69bb0f7dbdd9f180436de7e027ef467e2ee5c149c55e4f6871786ffe3"
+    },
+    "java/cn/iocoder/yudao/module/trade/service/price/calculator/TradePriceCalculatorHelper.java": {
+      "path": "yudao-module-mall/yudao-module-trade/src/main/java/cn/iocoder/yudao/module/trade/service/price/calculator/TradePriceCalculatorHelper.java",
+      "source_sha256": "531dbc14965066be2466d4dba91a8f0e5d3eb0dbe866ac61c9a74c20468228d3",
+      "local_sha256": "3aad1f84685f3de890018b24fd2e5f25ed4206419c7d4e3af0f83f0bfe7cc4b3",
+      "unchanged_methods": [
+        "buildCalculateResp",
+        "getOrderType",
+        "recountAllPrice",
+        "recountAllGivePoint",
+        "recountPayPrice",
+        "recountPayPrice",
+        "calculateTotalPayPrice",
+        "calculateTotalCount"
+      ]
+    }
+  }
+}

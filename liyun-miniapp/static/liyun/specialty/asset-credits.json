@@ -1,0 +1,42 @@
+[
+  {
+    "file": "green-tea.jpg",
+    "title": "Green tea 3 appearances.jpg",
+    "author": "Alessandro Martini",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Green_tea_3_appearances.jpg",
+    "changes": "裁切、调整分辨率和压缩。",
+    "usage": "绿茶茶叶与茶汤示意。"
+  },
+  {
+    "file": "tujia-bacon.jpg",
+    "title": "Hunan Dried Pork Belly and Pork Sausages in Hong Kong.jpg",
+    "author": "Peachyeung316",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Hunan_Dried_Pork_Belly_and_Pork_Sausages_in_Hong_Kong.jpg",
+    "changes": "裁切、调整分辨率和压缩，改图仍采用 CC BY-SA 4.0。",
+    "usage": "截取图中的湖南腊肉作为腊味示意。"
+  },
+  {
+    "file": "dried-shiitake.jpg",
+    "title": "Dried shiitake mushrooms (20240907).jpg",
+    "author": "Fumikas Sagisavas",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Dried_shiitake_mushrooms_(20240907).jpg",
+    "changes": "调整分辨率和压缩。",
+    "usage": "干香菇外观示意。"
+  },
+  {
+    "file": "../honey-bottle-display.jpg",
+    "title": "Honey Bottle.jpg",
+    "author": "JJ Harrison",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Honey_Bottle.jpg",
+    "changes": "复用项目已有的压缩图。",
+    "usage": "蜂蜜瓶包装示意。"
+  }
+]

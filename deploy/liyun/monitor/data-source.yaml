@@ -1,0 +1,13 @@
+apiVersion: 1
+datasources:
+  - name: Liyun
+    uid: liyun-prom
+    type: prometheus
+    access: proxy
+    url: http://liyun-prom-1215:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+      manageAlerts: false

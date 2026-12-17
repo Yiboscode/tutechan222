@@ -1,0 +1,45 @@
+<view class="water-hero">
+  <view class="water-head"><view class="water-badge"><image src="/images/i-water-white.png"/></view><view class="water-text"><view class="water-title">桶装水 · 社区送水上门</view><view class="water-sub">门店交付社区配送，配送员接单送达，收货后确认完成</view></view></view>
+  <view class="water-meter"><view class="water-count"><text class="water-big">{{wp.current}}</text><text class="water-unit">/ {{wp.every}} 桶</text></view><view class="water-stats"><view><text class="water-num">{{wp.done}}</text><text class="water-sub">累计完成</text></view><view><text class="water-num">{{progress.available_gifts || 0}}</text><text class="water-sub">可兑换</text></view><view><text class="water-num">{{progress.claimed_gifts || 0}}</text><text class="water-sub">已兑换</text></view></view></view>
+  <view wx:if="{{wp.dots.length}}" class="water-dots"><view wx:for="{{wp.dots}}" wx:key="index" class="dot {{item ? 'on' : ''}}"></view></view>
+  <view class="water-sub">每实付并完成 {{wp.every}} 桶赠 1 桶（水票按实际核销桶数计入），再订 {{wp.remain}} 桶得下一份。取消或退款会按规则回冲权益，赠水使用实际库存。</view>
+  <button class="btn-light full section-space" data-gift="yes" bindtap="submit" disabled="{{busy || !(progress.available_gifts > 0)}}">{{progress.available_gifts > 0 ? '兑换 1 桶赠水' : '暂无可兑换赠水'}}</button>
+</view>
+<view class="page-pad">
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+
+  <view wx:if="{{holder}}" class="card qr-card">
+    <view class="row"><text class="card-title tight">水票核销码</text><text class="link-text" bindtap="closeHolder">收起</text></view>
+    <image wx:if="{{holder.image}}" class="qr-image large" src="{{holder.image}}" mode="aspectFit"/>
+    <view wx:else class="holder-code">{{holder.code}}</view>
+    <view class="qr-note">请向门店或送水员出示，由对方扫码核销；{{holder.expire_text}} 前有效。</view>
+    <view class="actions"><button class="ghost" data-refresh="1" bindtap="showHolder" disabled="{{busy}}">刷新核销码</button></view>
+    <view class="auth-note">{{holder.note}}</view>
+  </view>
+
+  <view class="card ticket-card">
+    <view class="row"><view><view class="metric-label">我的水票</view><view class="ticket-total"><text class="num">{{tickets.total}}</text><text class="ticket-unit">张</text></view></view><view class="pill-row tight"><button class="pill" bindtap="buyTickets">购买水票</button><button class="pill primary solid ticket-scan" bindtap="showHolder" disabled="{{busy || !tickets.total}}">出示核销码</button></view></view>
+    <view wx:if="{{tickets.stores.length}}" class="ticket-stores"><view wx:for="{{tickets.stores}}" wx:key="store_id" class="ticket-store"><text class="ellipsis">{{item.store_name}}</text><text class="num">{{item.remaining}} 张</text></view></view>
+    <view wx:else class="muted">先付款购买水票，送水或取水时出示核销码，由门店或送水员扫码核销，免去每次付款。</view>
+    <view wx:if="{{tickets.redemptions.length}}" class="ticket-history"><view wx:for="{{tickets.redemptions}}" wx:key="batch_id" class="row ticket-line"><text class="muted ellipsis">{{item.created_text}} {{item.store_name}}</text><text class="num">−{{item.quantity}}</text></view></view>
+  </view>
+
+  <view class="card" id="order-card">
+    <view class="tabs segmented"><text class="{{mode === 'delivery' ? 'active' : ''}}" data-mode="delivery" bindtap="setMode">送水上门</text><text class="{{mode === 'ticket' ? 'active' : ''}}" data-mode="ticket" bindtap="setMode">购买水票</text></view>
+    <view wx:if="{{mode === 'ticket'}}" class="auth-note ticket-hint">水票按桶计价、先付款；送水或到店时出示核销码，由门店或送水员扫码核销，可分多次使用。未核销的水票可申请退款，审核通过后立即退款，剩余水票同时作废。</view>
+    <view class="form-row first"><text class="field-label inline">订水商品</text><text wx:if="{{products.length > 1}}" class="muted">点击切换</text></view>
+    <picker wx:if="{{products.length}}" range="{{products}}" range-key="name" value="{{productIndex}}" bindchange="selectProduct">
+      <view class="water-product"><image wx:if="{{products[productIndex].images.length}}" src="{{products[productIndex].images[0].url}}" mode="aspectFill"/><view wx:else class="water-thumb-empty"><image src="/images/i-water.png"/></view><view class="water-product-text"><view class="strong ellipsis">{{products[productIndex].name}}</view><view class="muted">库存 {{products[productIndex].stock}} 桶</view></view><view class="price"><text class="sym">¥</text><text class="big">{{products[productIndex].price_text}}</text><text class="per">/桶</text></view></view>
+    </picker>
+    <view wx:else class="picker muted">暂无在售桶装水</view>
+    <view class="form-row"><text class="field-label inline">{{mode === 'ticket' ? '收货小区（决定核销门店）' : '收货地址'}}</text><text class="link-text" bindtap="addresses">管理地址</text></view>
+    <picker wx:if="{{addresses.length}}" range="{{addresses}}" range-key="detail" value="{{addressIndex}}" bindchange="selectAddress"><view class="picker"><text class="picker-text">{{addresses[addressIndex].detail}}</text><text class="chevron">›</text></view></picker>
+    <view wx:else class="picker" bindtap="addresses"><text class="picker-text muted">请先添加收货地址</text><text class="chevron">›</text></view>
+    <view class="form-row"><text class="field-label inline">{{mode === 'ticket' ? '购买水票张数' : '实际购买桶数'}}</text><view class="stepper"><view class="step {{quantity <= 1 ? 'off' : ''}}" bindtap="minus">−</view><input class="step-input" type="number" value="{{quantity}}" bindinput="quantity"/><view class="step {{quantity >= products[productIndex].stock ? 'off' : ''}}" bindtap="plus">＋</view></view></view>
+    <view class="form-row total-row"><text>商品金额</text><text class="price"><text class="sym">¥</text><text class="big">{{total_text}}</text></text></view>
+    <button class="btn-water full" bindtap="submit" disabled="{{busy || !products.length}}">{{busy ? '正在建立订单…' : (mode === 'ticket' ? '购买水票' : '建立订水订单')}}</button>
+  </view>
+  <view wx:if="{{created}}" class="card"><view class="row"><text class="order-number">订单号 {{created.number}}</text><text class="badge">{{created.status_text}}</text></view><view class="row section-space"><view class="price"><text class="sym">¥</text><text class="big">{{created.total_text}}</text></view><view wx:if="{{created.status === 'pending_payment'}}" class="pill-row tight"><button wx:if="{{sandbox}}" class="pill" bindtap="testPay" disabled="{{busy}}">模拟付款（测试）</button><button wx:if="{{payments}}" class="pill primary solid" bindtap="pay" disabled="{{busy}}">去付款</button></view></view></view>
+  <view class="card list-card"><view class="row list-title"><text>最近的订水、水票与赠水订单</text><text class="more" bindtap="orders">全部 ›</text></view><view wx:for="{{orders}}" wx:key="id" class="link-row" hover-class="row-press" bindtap="openOrder" data-id="{{item.id}}"><view class="row-label"><view class="ellipsis">{{item.kind_text}} · {{item.items[0].name}} × {{item.items[0].quantity}}</view><view class="muted">{{item.created_text}}</view></view><text class="badge {{item.kind === 'gift' || item.kind === 'ticket' ? 'blue' : ''}}">{{item.status_text}}</text></view><view wx:if="{{!orders.length}}" class="muted list-empty">暂时没有订水记录。</view></view>
+</view>

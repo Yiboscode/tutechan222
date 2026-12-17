@@ -1,0 +1,5 @@
+node_modules/
+__pycache__/
+.venv/
+.venv-legacy/
+.ruff_cache/

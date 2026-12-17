@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head><meta name="robots" content="noindex,nofollow,noarchive">
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:; img-src 'self' data: blob:; form-action 'none'; object-src 'none'">
+    <script>window.__LIYUN_OFFLINE_PREVIEW__=true</script>
+
+    <meta charset="UTF-8" />
+    __FAVICON__
+    <meta
+      name="viewport"
+      content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+    />
+    <title>澧沄臻品</title>
+    <!--preload-links-->
+    <!--app-context-->
+  </head>
+  <body>
+    <div id="readyHint" style="position:fixed;z-index:2147483000;inset:0;display:grid;place-content:center;text-align:center;color:#125a50;background:#f3faf8;font:16px/2 sans-serif">
+<strong style="letter-spacing:3px;font-size:21px">澧沄臻品</strong><span id="loadingLabel">正在打开商城…</span>
+<div id="networkHelp" hidden style="padding:18px">
+<a href="" style="display:inline-block;padding:6px 18px;border-radius:14px;background:#087569;color:white;text-decoration:none;margin-right:12px">重新加载</a>
+<a href="/view/" target="_top" style="text-decoration:none;color:#126f60">查看图册</a></div>
+</div>
+<div id="app"><!--app-html--></div>
+
+  <template id="desk"><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#e3f6ef,transparent 60%),#f0f5f4;font:14px "Microsoft YaHei",sans-serif;color:#143f39}
+main{height:100dvh;display:flex;align-items:center;justify-content:center;gap:clamp(28px,6vw,100px);padding:18px}
+aside{width:322px;max-height:100%;overflow:auto;padding:8px}
+h1{font-size:30px;letter-spacing:3px;line-height:1.2;margin:12px 0}h1 span{font-size:12px;color:#187668;background:white;border-radius:16px;padding:5px 9px;vertical-align:middle;letter-spacing:1px;margin-left:8px}
+p{margin:10px 0 20px;color:#5c7471;line-height:1.75}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+a{color:#174a44;display:block;padding:10px 0;border-radius:11px;background:#ffffffdf;text-align:center;text-decoration:none;font-size:13px;border:1px solid #d9e9e6}
+a:hover,a.on{background:#087c6b;color:white;border-color:#087c6b}
+footer{display:flex;align-items:center;gap:16px;margin-top:22px}footer img{width:90px;height:90px;border-radius:10px}footer div{flex:1;font-size:13px}footer a{margin-top:10px;background:transparent;border-color:#9ac7be}
+figure{height:min(844px,calc(100dvh - 40px));width:min(390px,46vw);border-radius:26px;overflow:hidden;background:white;margin:0;box-shadow:0 0 0 6px #143733,0 20px 50px #195f482b}
+iframe{width:100%;height:100%;border:0}
+@media(max-height:700px){nav a{padding:6px 0}p{margin:5px 0 10px}footer{margin-top:10px}}
+</style>
+<main><aside><h1>澧沄臻品<span>移动端</span></h1><p>选择入口，在右侧体验操作。<br>全部使用模拟数据，支付不会扣款。</p><nav></nav><footer><img alt="手机访问" src="phone.png"><div>扫码在手机上打开<a href="../view/" target="_blank" rel="noopener">浏览页面与交互图册 ↗</a></div></footer></aside><figure><iframe title="手机操作预览" allow="fullscreen"></iframe></figure></main></template>
+<script type="module">
+if(window.top===window && innerWidth>=760){
+ document.body.replaceChildren(document.getElementById('desk').content.cloneNode(true))
+ const menu=__MENU__
+ const nav=document.querySelector('nav'), frame=document.querySelector('iframe')
+ for(const [name,dest] of menu){
+  const a=document.createElement('a');a.textContent=name;a.href='#/pages/liyun-'+dest;nav.append(a)
+  a.onclick=()=>{if(a.hash===location.hash)show()}
+ }
+ let viewNumber=0
+ function show(){
+  const h=/^#\/pages\/liyun-[a-zA-Z0-9_/?&.=%-]+$/.test(location.hash)?location.hash:nav.firstChild.hash
+  for(const a of nav.children)a.classList.toggle('on',a.hash===h)
+  frame.src='./?phone=1&view='+(++viewNumber)+h
+ }
+ window.addEventListener('hashchange',show); show()
+}else{
+ for(const href of __STYLE__){const l=document.createElement('link');l.rel='stylesheet';l.href=href; document.head.appendChild(l)}
+ const readyHint=document.getElementById('readyHint')
+ const checkReady=()=>{if(document.querySelector('uni-page-body')?.childElementCount>0){readyHint.remove();observer.disconnect();clearTimeout(tid)}}
+ const observer=new MutationObserver(checkReady)
+ observer.observe(document.getElementById('app'),{childList:true,subtree:true})
+ function showHelp(){if(!readyHint.isConnected)return;document.getElementById('loadingLabel').textContent='暂时无法加载，请检查网络后重试';document.getElementById('networkHelp').hidden=false}
+ const tid=setTimeout(showHelp,16000)
+ import("__ENTRY__").catch(showHelp)
+}
+</script></body>
+</html>

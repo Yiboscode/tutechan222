@@ -1,0 +1,54 @@
+<view class="page">
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <view wx:if="{{loading}}" class="loading">正在读取当前账户资格…</view>
+  <block wx:if="{{info}}">
+    <view class="card">
+      <view class="row"><view class="tier-name">{{info.tier_name}}</view><text wx:if="{{info.tier != null}}" class="badge red">L{{info.tier + 1}}</text></view>
+      <view class="tier-ladder"><text wx:for="{{tierList}}" wx:key="*this" class="tier-step {{index === info.tier ? 'on' : (info.tier != null && index < info.tier ? 'done' : '')}}">{{item}}</text></view>
+      <view class="row recruit-row"><text class="muted">有效同城直属成员</text><text class="num strong">{{info.valid_recruits || 0}} / {{info.requirements.direct_recruits || 0}}</text></view>
+      <view class="progress"><view class="progress-bar" style="width:{{info.recruit_pct}}%"></view></view>
+      <view class="auth-note">平台每次核验晋升一级，个体与公司资格需要审核通过的对应执照。</view>
+      <block wx:if="{{info.tier == null}}"><view class="field"><text class="field-label">所在城市</text><picker range="{{cities}}" range-key="name" value="{{cityIndex}}" bindchange="city"><view class="picker"><text>{{cities[cityIndex].name || '请选择已开通城市'}}</text><text class="chevron">›</text></view></picker></view><label class="field"><text class="field-label">推荐码（已有关系不能更换）</text><input value="{{referral_code}}" bindinput="field" data-key="referral_code" placeholder="选填"/></label><button class="full" bindtap="join" disabled="{{busy}}">加入营销体系</button></block>
+      <block wx:else><view class="referral"><view><view class="metric-label">我的推荐码</view><text class="referral-code" selectable="{{true}}">{{info.referral_code}}</text></view></view><view class="actions"><button class="ghost" bindtap="copy">复制推荐码</button></view></block>
+    </view>
+    <view class="card qr-card">
+      <view class="card-title">推广二维码</view>
+      <view wx:if="{{qrTabs.length > 1}}" class="tabs segmented"><text wx:for="{{qrTabs}}" wx:key="value" class="{{qrTab === item.value ? 'active' : ''}}" data-type="{{item.value}}" bindtap="switchQr">{{item.label}}</text></view>
+      <view wx:if="{{qrLoading}}" class="qr-image qr-placeholder">正在生成…</view>
+      <block wx:elif="{{qr && qr.image}}">
+        <image class="qr-image {{qrLarge ? 'large' : ''}}" src="{{qr.image}}" mode="aspectFit" bindtap="toggleQr" show-menu-by-longpress="{{true}}"/>
+        <view class="qr-title">{{qr.title}}</view>
+        <view class="qr-note">{{qr.note}}</view>
+        <view class="actions"><button class="ghost" bindtap="saveQr">保存到相册</button><button wx:if="{{!isApp}}" open-type="share">{{qrTab === 'referral' ? '分享邀请注册' : '分享给客户'}}</button></view>
+      </block>
+      <view wx:else class="error"><text class="error-text">{{qrError || '二维码暂时无法生成'}}</text><button class="ghost compact" bindtap="retryQr">重试</button></view>
+      <view wx:if="{{info.tier != null}}" class="auth-note">客户码与推荐码是两个码：推荐码用于发展团队成员；客户码用于客户消费，计入您的业绩与提成。公司码属于公司，不计入个人业绩。</view>
+      <view wx:else class="auth-note">加入营销体系后，可获得个人推荐码与客户码。</view>
+    </view>
+    <view wx:if="{{info.tier != null && perf}}" class="card">
+      <view class="card-title">客户与业绩</view>
+      <view class="metrics perf-metrics"><view class="metric"><text class="metric-label">绑定客户</text><text class="metric-value">{{perf.customer_count}}</text></view><view class="metric"><text class="metric-label">本月业绩</text><text class="metric-value">¥{{perf.month_text}}</text></view><view class="metric"><text class="metric-label">累计成交业绩</text><text class="metric-value">¥{{perf.sales_text}}</text></view><view class="metric"><text class="metric-label">已结算提成</text><text class="metric-value">¥{{perf.commission_text}}</text></view></view>
+      <view wx:if="{{perf.trend.length}}" class="perf-chart"><view wx:for="{{perf.trend}}" wx:key="month" class="perf-col"><view class="perf-bar-wrap"><view class="perf-bar" style="height:{{item.pct}}%"></view></view><text class="perf-label">{{item.label}}</text></view></view>
+      <view class="muted">业绩按客户已付款且未退款的订单计算，确认收货（或水票全部核销）后结算提成。</view>
+      <view wx:if="{{customers.length}}" class="inline-panel list-card"><view class="list-title">最近绑定的客户（共 {{customerTotal}} 位）</view><view wx:for="{{customers}}" wx:key="id" class="link-row"><view class="row-label"><view>{{item.name_masked}} <text class="muted">{{item.phone_masked}}</text></view><view class="muted">{{item.bound_text}} 绑定 · {{item.order_count}} 笔</view></view><text class="num">¥{{item.sales_text}}</text></view></view>
+    </view>
+    <view wx:if="{{info.tier != null && report}}" class="card">
+      <view class="card-title">本账户真实收益</view>
+      <view class="metric-label">可提现余额</view><view class="price large"><text class="sym">¥</text><text class="big">{{report.available_text}}</text></view>
+      <view wx:if="{{canReport}}" class="muted section-space">团队有效成员 {{report.team_count}}</view>
+      <label class="field"><text class="field-label">提现金额（元）</text><input type="digit" value="{{amount}}" bindinput="field" data-key="amount" placeholder="最多两位小数"/></label>
+      <button class="full" bindtap="withdraw" disabled="{{busy}}">申请提现</button>
+      <view wx:if="{{withdrawals.length}}" class="inline-panel list-card"><view class="list-title">提现进度</view><view wx:for="{{withdrawals}}" wx:key="id" class="link-row"><view class="row-label"><view class="num">¥{{item.amount_text}}</view><view class="muted">{{item.created_text}}<text wx:if="{{item.status === 'rejected' && item.note}}"> · 驳回原因：{{item.note}}</text></view></view><text class="badge">{{item.status_text}}</text></view></view>
+    </view>
+    <view wx:if="{{canTeam}}" class="card list-card"><view class="list-title">直属团队</view><view wx:for="{{team}}" wx:key="id" class="link-row"><view class="review-avatar">{{item.initial}}</view><text class="row-label">{{item.name}}</text><text class="badge">{{item.tier_name}}</text></view><view wx:if="{{!team.length}}" class="muted list-empty">暂无直属成员</view></view>
+    <view wx:if="{{info.tier != null}}" class="card">
+      <view class="card-title">提交营业执照资格</view>
+      <radio-group bindchange="kind" class="radio-line"><label><radio color="#fc1b35" value="individual" checked="{{licenseKind === 'individual'}}"/>个体执照</label><label><radio color="#fc1b35" value="company" checked="{{licenseKind === 'company'}}"/>公司执照</label></radio-group>
+      <label class="field"><text class="field-label">真实执照编号</text><input value="{{licenseNumber}}" bindinput="field" data-key="licenseNumber" maxlength="100" placeholder="统一社会信用代码"/></label>
+      <view class="upload-state {{licenseFile ? 'ok' : ''}}">{{licenseFile ? '✓ 执照文件已上传' : '尚未上传执照文件'}}</view>
+      <view class="actions"><button class="ghost" bindtap="chooseLicense" disabled="{{busy}}">{{licenseFile ? '重新上传' : '拍摄 / 上传执照'}}</button><button bindtap="submitLicense" disabled="{{busy || !licenseFile}}">提交审核</button></view>
+      <view wx:for="{{info.licenses}}" wx:key="id" class="license-item"><view class="row"><text>{{item.kind === 'individual' ? '个体工商执照' : '公司营业执照'}}</text><text class="badge">{{item.status_text}}</text></view><view class="muted">{{item.number}}<text wx:if="{{item.note}}"> · {{item.note}}</text></view></view>
+    </view>
+  </block>
+</view>

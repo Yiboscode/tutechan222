@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.MarketingMapper">
+    <select id="cityReport" resultType="cn.jianyun.mall.vo.MarketingResponses$CityReport">
+        SELECT #{city} AS city_id, COUNT(*) AS completed_order_count, COALESCE(SUM(total_cents),0) AS revenue_cents
+        FROM orders WHERE city_id=#{city} AND status='completed'
+    </select>
+</mapper>

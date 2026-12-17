@@ -1,0 +1,30 @@
+<view class="page-pad has-settle">
+  <view wx:if="{{needLogin}}" class="empty">
+    <image class="empty-icon" src="/images/i-cart.png"/>
+    <view class="empty-title">登录后查看购物车</view>
+    <view class="empty-sub">登录即可同步购物车与订单</view>
+    <button class="ghost compact" bindtap="login">去登录</button>
+    <button class="ghost compact section-space" bindtap="goShop">继续逛逛</button>
+  </view>
+  <block wx:else>
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text><button class="ghost compact" bindtap="onShow">重新加载</button></view>
+  <view wx:if="{{loading}}" class="loading">正在读取购物车…</view>
+  <view wx:if="{{items.length}}" class="cart-head"><text class="strong">共 {{items.length}} 种商品</text><text class="muted">跨商家自动拆单，分别付款</text></view>
+  <view wx:for="{{items}}" wx:key="product_id" class="card cart-line">
+    <image wx:if="{{item.product.images.length}}" class="image-thumb" src="{{item.product.images[0].url}}" mode="aspectFill"/>
+    <view wx:else class="image-thumb thumb-empty"><image class="empty-mark" src="/images/i-shop.png"/></view>
+    <view class="body">
+      <view class="cart-name-row"><view class="cart-name">{{item.product.name}}</view><text class="cart-remove" hover-class="tap-dim" bindtap="remove" data-id="{{item.product_id}}">移除</text></view>
+      <view class="unit-price">单价 ¥{{item.product.price_text}}</view>
+      <view class="row cart-controls"><text class="price"><text class="sym">¥</text><text class="big">{{item.line_text}}</text></text><view class="stepper"><view class="step {{busy || item.quantity <= 1 ? 'off' : ''}}" data-id="{{item.product_id}}" data-delta="-1" bindtap="quantity">−</view><text class="step-num">{{item.quantity}}</text><view class="step {{busy ? 'off' : ''}}" data-id="{{item.product_id}}" data-delta="1" bindtap="quantity">＋</view></view></view>
+    </view>
+  </view>
+  <view wx:if="{{!items.length && !loading && !error}}" class="empty">
+    <image class="empty-icon" src="/images/i-cart.png"/>
+    <view class="empty-title">购物车还是空的</view>
+    <view class="empty-sub">去澧沄商城挑选喜欢的好物吧</view>
+    <button class="ghost compact" bindtap="goShop">去逛逛</button>
+  </view>
+  </block>
+</view>
+<view wx:if="{{items.length && !needLogin}}" class="settle-bar"><view class="settle-total"><view class="settle-sum">合计 <text class="price"><text class="sym">¥</text><text class="big">{{total_text}}</text></text></view><view class="settle-note">商家承担邮费</view></view><button class="btn-buy settle-btn" bindtap="checkout" disabled="{{busy}}">去结算</button></view>

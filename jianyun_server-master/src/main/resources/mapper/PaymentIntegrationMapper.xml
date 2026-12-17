@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.PaymentIntegrationMapper">
+    <insert id="ensure">
+        INSERT INTO integration_attempts(kind,entity_id,external_no,updated_at) VALUES(#{kind},#{id},#{number},#{now})
+        ON DUPLICATE KEY UPDATE updated_at=updated_at
+    </insert>
+    <select id="attempt" resultType="cn.jianyun.mall.model.IntegrationAttempt">
+        SELECT * FROM integration_attempts WHERE kind=#{kind} AND entity_id=#{id}
+    </select>
+    <select id="byNumber" resultType="cn.jianyun.mall.model.IntegrationAttempt">
+        SELECT * FROM integration_attempts WHERE kind=#{kind} AND external_no=#{number}
+    </select>
+    <update id="updateAttempt">
+        UPDATE integration_attempts SET updated_at=#{now}
+        <if test="response != null">,response=#{response}</if>
+        <if test="reference != null">,provider_reference=#{reference}</if>
+        WHERE kind=#{kind} AND entity_id=#{id}
+    </update>
+    <select id="openid" resultType="string">
+        SELECT openid FROM integration_bindings WHERE user_id=#{id} AND app_id=#{app}
+    </select>
+    <select id="awaitingPayment" resultType="cn.jianyun.mall.model.IntegrationAttempt">
+        SELECT a.* FROM integration_attempts a JOIN orders o ON o.id=a.entity_id
+        WHERE a.kind='payment' AND o.paid_at IS NULL AND o.status IN ('pending_payment','cancelled')
+          AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(a.response,'$.provider_state')),'') NOT IN ('CLOSED','REVOKED')
+        ORDER BY a.updated_at,a.entity_id LIMIT #{limit}
+    </select>
+    <select id="awaitingAlipay" resultType="cn.jianyun.mall.model.PaymentTrade">
+        SELECT t.* FROM payment_trades t JOIN orders o ON o.id=t.order_id
+        WHERE t.provider='alipay' AND t.status='created' AND t.updated_at &lt;= #{before} AND o.paid_at IS NULL
+          AND (o.status='pending_payment' OR (o.status='cancelled' AND COALESCE(o.expires_at,o.created_at) &gt;= #{since}))
+        ORDER BY t.updated_at,t.id LIMIT #{limit}
+    </select>
+    <select id="refundJobs" resultType="cn.jianyun.mall.model.Outbox">
+        SELECT o.* FROM outbox o LEFT JOIN integration_jobs j ON j.outbox_id=o.id
+        WHERE o.operation='refund' AND o.status IN ('pending','processing') AND COALESCE(j.lease_until,0)&lt;=#{now}
+        ORDER BY COALESCE(j.updated_at,0),o.created_at,o.id LIMIT #{limit}
+    </select>
+</mapper>

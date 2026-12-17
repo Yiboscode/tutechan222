@@ -1,0 +1,46 @@
+<view class="order-tabs"><text wx:for="{{tabs}}" wx:key="value" class="order-tab {{status === item.value ? 'active' : ''}}" data-value="{{item.value}}" bindtap="changeTab">{{item.label}}</text></view>
+<view class="page-pad below-tabs">
+  <view wx:if="{{error && !form}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <view wx:for="{{orders}}" wx:key="id" class="card order-card">
+    <view class="order-head"><view class="order-shop"><image class="shop-icon" src="/images/i-store.png"/><text class="order-shop-name">{{item.merchant_name || item.kind_text}}</text></view><text class="status-text">{{item.status_text}}</text></view>
+    <view wx:for="{{item.items}}" wx:for-item="line" wx:key="product_id" class="order-line"><text class="order-line-name">{{line.name}}</text><text class="order-line-qty">×{{line.quantity}}</text><text class="order-line-price">¥{{line.price_text}}</text></view>
+    <view wx:if="{{item.kind === 'ticket' && item.ticket}}" class="notice compact-notice">水票共 {{item.ticket.quantity}} 张，已核销 {{item.ticket.redeemed}} 张。到收货小区门店扫码核销，或在“社区订水”页扫门店核销码。</view>
+    <view wx:if="{{item.address_text}}" class="order-addr">{{item.address_text}}</view>
+    <view wx:if="{{item.tracking_no}}" class="order-track">{{item.carrier_code}} · {{item.tracking_no}}</view>
+    <view wx:if="{{item.refund}}" class="notice compact-notice">售后：{{item.refund.status_text}}<view wx:if="{{item.refund.note}}">{{item.refund.note}}</view></view>
+    <view class="order-sum"><text class="muted">共 {{item.item_count}} 件</text><text class="order-total">合计 <text class="price"><text class="sym">¥</text><text class="big">{{item.total_text}}</text></text></text></view>
+
+    <view wx:if="{{tracking && tracking.order_id === item.id}}" class="inline-panel">
+      <view class="row panel-title"><text>物流与配送</text><text class="link-text" bindtap="closeTracking">收起</text></view>
+      <view wx:if="{{tracking.simulated}}" class="notice compact-notice">模拟物流，仅用于测试，不代表真实邮政运输。</view>
+      <view class="muted">{{tracking.message || tracking.status}}</view>
+      <view class="timeline"><view wx:for="{{tracking.events}}" wx:for-item="ev" wx:key="index" class="timeline-item {{index === 0 ? 'latest' : ''}}"><view>{{ev.context || ev.description || ev.note || ev.status}}</view><view class="muted">{{ev.time || ev.accept_time || ev.created_at}}</view></view></view>
+      <view wx:if="{{!tracking.events.length}}" class="muted">暂无可展示的物流节点。</view>
+    </view>
+
+    <view wx:if="{{form && form.id === item.id}}" class="inline-panel">
+      <view class="panel-title">{{form.mode === 'review' ? '订单评价' : '售后申请'}}</view>
+      <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+      <view wx:if="{{form.mode === 'review'}}" class="rate-row"><text class="field-label inline">评分</text><text wx:for="{{[0,1,2,3,4]}}" wx:for-item="n" wx:key="*this" class="rate-star {{n <= rating ? 'on' : ''}}" data-value="{{n}}" bindtap="rate">★</text><text class="muted">{{rating + 1}} / 5</text></view>
+      <radio-group wx:else bindchange="refundType" class="radio-line"><label><radio value="refund" checked="{{refundType === 'refund'}}" color="#fc1b35"/>普通退款</label><label><radio value="counterfeit" checked="{{refundType === 'counterfeit'}}" color="#fc1b35"/>假货赔偿申请</label></radio-group>
+      <textarea class="section-space" value="{{content}}" bindinput="content" placeholder="{{form.mode === 'review' ? '说说商品和配送的真实感受' : '请描述遇到的问题'}}" maxlength="2000"/>
+      <view wx:if="{{form.mode === 'refund'}}" class="evidence-row"><button class="ghost compact" bindtap="addEvidence" disabled="{{busy}}">上传实拍凭证</button><text class="muted">已上传 {{evidence.length}} / 10 张</text></view>
+      <view class="pill-row"><button class="pill" bindtap="closeForm" disabled="{{busy}}">取消</button><button class="pill primary solid" bindtap="submitForm" disabled="{{busy}}">{{busy ? '正在提交…' : '提交'}}</button></view>
+    </view>
+
+    <view class="order-foot">
+      <view class="order-meta"><text class="order-number">{{item.number}}</text><text class="order-number">{{item.created_text}}</text></view>
+      <view class="pill-row">
+        <block wx:if="{{item.status === 'pending_payment'}}"><button wx:if="{{sandbox}}" class="pill" bindtap="testPay" data-id="{{item.id}}" disabled="{{busy}}">模拟付款（测试）</button><button class="pill" bindtap="action" data-id="{{item.id}}" data-action="cancel" disabled="{{busy}}">取消订单</button><button wx:if="{{payments}}" class="pill primary solid" bindtap="action" data-id="{{item.id}}" data-action="pay" disabled="{{busy}}">去付款</button></block>
+        <button wx:if="{{item.tracking_no || item.kind === 'water' || item.kind === 'gift' || item.carrier_code === 'community'}}" class="pill" bindtap="tracking" data-id="{{item.id}}" disabled="{{busy}}">查看物流</button>
+        <button wx:if="{{(item.status === 'paid' || item.status === 'shipped' || item.status === 'delivered' || item.status === 'completed') && item.kind !== 'gift' && !(item.kind === 'ticket' && item.ticket_redeemed > 0)}}" class="pill" bindtap="openForm" data-mode="refund" data-id="{{item.id}}">申请售后</button>
+        <button wx:if="{{item.status === 'completed' && !item.review}}" class="pill primary" bindtap="openForm" data-mode="review" data-id="{{item.id}}">真实评价</button>
+        <button wx:if="{{item.status === 'shipped' || item.status === 'delivered'}}" class="pill primary solid" bindtap="action" data-id="{{item.id}}" data-action="receive" disabled="{{busy}}">确认收货</button>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{loading}}" class="loading">正在读取订单…</view>
+  <view wx:if="{{!orders.length && !loading}}" class="empty"><image class="empty-icon" src="/images/i-orders.png"/><view class="empty-title">暂无相应订单</view><view class="empty-sub">下单后可在这里查看进度</view></view>
+  <button wx:if="{{!loading && orders.length < total}}" class="ghost full" bindtap="next">加载更多</button>
+</view>

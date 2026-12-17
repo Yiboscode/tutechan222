@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: ${MALL_TEST_JDBC_URL:${MALL_JDBC_URL:jdbc:mysql://${MALL_MYSQL_HOST:127.0.0.1}:${MALL_MYSQL_PORT:3306}/${MALL_MYSQL_DATABASE:mall_test}?connectionTimeZone=UTC&tinyInt1isBit=false&sslMode=REQUIRED}}
+    username: ${MALL_TEST_MYSQL_USER:${MALL_MYSQL_USER:mall_test}}
+    password: ${MALL_TEST_MYSQL_PASSWORD:${MALL_MYSQL_PASSWORD:}}
+  data:
+    redis:
+      host: ${MALL_TEST_REDIS_HOST:${MALL_REDIS_HOST:127.0.0.1}}
+      port: ${MALL_TEST_REDIS_PORT:${MALL_REDIS_PORT:6379}}
+      password: ${MALL_TEST_REDIS_PASSWORD:${MALL_REDIS_PASSWORD:}}
+mall:
+  mysql-password-file: ${MALL_TEST_MYSQL_PASSWORD_FILE:${MALL_MYSQL_PASSWORD_FILE:}}
+  sandbox-enabled: true

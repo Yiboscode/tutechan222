@@ -1,0 +1,121 @@
+[
+  {
+    "file": "images/berry-tea.jpg",
+    "title": "Moyeam Product.jpg",
+    "author": "Netkero",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Moyeam_Product.jpg",
+    "changes": "本地模拟尺寸压缩",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "file": "images/green-tea.jpg",
+    "title": "Green tea 3 appearances.jpg",
+    "author": "Alessandro Martini",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Green_tea_3_appearances.jpg",
+    "changes": "裁切、调整分辨率和压缩。",
+    "usage": "绿茶茶叶与茶汤示意。",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "file": "images/mountain-honey.jpg",
+    "title": "Honey Bottle.jpg",
+    "author": "JJ Harrison",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Honey_Bottle.jpg",
+    "changes": "复用项目已有的压缩图。",
+    "usage": "蜂蜜瓶包装示意。",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "file": "images/smoked-pork.jpg",
+    "title": "Hunan Dried Pork Belly and Pork Sausages in Hong Kong.jpg",
+    "author": "Peachyeung316",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Hunan_Dried_Pork_Belly_and_Pork_Sausages_in_Hong_Kong.jpg",
+    "changes": "裁切、调整分辨率和压缩，改图仍采用 CC BY-SA 4.0。",
+    "usage": "截取图中的湖南腊肉作为腊味示意。",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "file": "images/dried-shiitake.jpg",
+    "title": "Dried shiitake mushrooms (20240907).jpg",
+    "author": "Fumikas Sagisavas",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Dried_shiitake_mushrooms_(20240907).jpg",
+    "changes": "调整分辨率和压缩。",
+    "usage": "干香菇外观示意。",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "barrel-150",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/barrel-150.jpg",
+    "file": "images/water-15l.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "barrel-125",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/barrel-125.jpg",
+    "file": "images/water-125l.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "bottle-520",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/bottle-520.jpg",
+    "file": "images/water-520ml.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "bottle-330",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/bottle-330.jpg",
+    "file": "images/water-330ml.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "bottle-500",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/bottle-500.jpg",
+    "file": "images/water-500ml.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "barrel-4",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/barrel-4.jpg",
+    "file": "images/water-4l.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "file": "images/water-refill.jpg",
+    "title": "Refilling 18L water jug bottled water 5219.JPG",
+    "author": "Myke Waddy (Myke2020)",
+    "license": "Public domain (released worldwide by author)",
+    "source": "https://commons.wikimedia.org/wiki/File:Refilling_18L_water_jug_bottled_water_5219.JPG",
+    "changes": "本地模拟尺寸压缩",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "source-poster",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/source-poster.jpg",
+    "file": "images/mountain-landscape.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  },
+  {
+    "title": "source-stream",
+    "license": "项目既有授权参考素材",
+    "source": "澧沄小程序本地授权素材 reference-shop/source-stream.jpg",
+    "file": "images/forest-stream.jpg",
+    "use": "本地管理端图片参考。实物、包装和货源以业务记录为准。"
+  }
+]

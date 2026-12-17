@@ -1,0 +1,88 @@
+server:
+  port: ${MALL_PORT:8802}
+spring:
+  application:
+    name: liyun-mall
+  cloud:
+    sentinel:
+      enabled: ${LIYUN_SENTINEL_ENABLED:true}
+      filter:
+        enabled: false
+    nacos:
+      discovery:
+        enabled: ${LIYUN_DISCOVERY_ENABLED:false}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    connection-timeout: 3s
+    listener:
+      simple:
+        prefetch: 8
+        default-requeue-rejected: false
+    template:
+      mandatory: true
+  profiles:
+    default: "@mall.profile@"
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 101MB
+      file-size-threshold: 0B
+  datasource:
+    url: ${MALL_JDBC_URL:jdbc:mysql://${MALL_MYSQL_HOST:127.0.0.1}:${MALL_MYSQL_PORT:3306}/${MALL_MYSQL_DATABASE:mall}?connectionTimeZone=UTC&tinyInt1isBit=false&sslMode=REQUIRED}
+    username: ${MALL_MYSQL_USER:mall}
+    password: ${MALL_MYSQL_PASSWORD:}
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  data:
+    redis:
+      host: ${MALL_REDIS_HOST:127.0.0.1}
+      port: ${MALL_REDIS_PORT:6379}
+      password: ${MALL_REDIS_PASSWORD:}
+      timeout: 500ms
+      connect-timeout: 500ms
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    call-setters-on-nulls: true
+    local-cache-scope: statement
+mall:
+  mysql-password-file: ${MALL_MYSQL_PASSWORD_FILE:}
+  sandbox-enabled: false
+  redis-settings-cache: ${MALL_REDIS_SETTINGS_CACHE:false}
+management:
+  server:
+    port: ${LIYUN_METRICS_PORT:-1}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  health:
+    redis:
+      enabled: false
+    rabbit:
+      enabled: ${LIYUN_MQ_ENABLED:false}
+  metrics:
+    tags:
+      application: liyun-mall
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+liyun:
+  preview:
+    enabled: ${LIYUN_PREVIEW_ENABLED:false}
+  mq:
+    enabled: ${LIYUN_MQ_ENABLED:false}
+  flow:
+    enabled: ${LIYUN_FLOW_ENABLED:false}
+  search:
+    enabled: ${LIYUN_SEARCH_ENABLED:false}
+    url: ${LIYUN_ES_URL:http://127.0.0.1:9200}
+    qps: ${LIYUN_SEARCH_QPS:80}
+  maintenance:
+    enabled: ${LIYUN_MAINTENANCE_ENABLED:false}

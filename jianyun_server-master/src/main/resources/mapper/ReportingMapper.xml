@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.ReportingMapper">
+    <select id="orderSummary" resultType="map">
+        SELECT COUNT(*) AS order_count,COUNT(DISTINCT user_id) AS purchasing_users,
+            COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_cents ELSE 0 END),0) AS paid_cents,
+            COALESCE(SUM(CASE WHEN status='completed' THEN paid_cents ELSE 0 END),0) AS revenue_cents,
+            COALESCE(SUM(CASE WHEN status='refunded' THEN paid_cents ELSE 0 END),0) AS refunded_cents
+        FROM orders WHERE created_at&gt;=#{lower} AND created_at&lt;#{upper} AND (#{city}='' OR city_id=#{city})
+    </select>
+
+    <select id="createdUsers" resultType="long">
+        SELECT COUNT(*) FROM users WHERE created_at&gt;=#{lower} AND created_at&lt;#{upper} AND (#{city}='' OR city_id=#{city})
+    </select>
+
+    <select id="activeUsers" resultType="long">
+        SELECT COUNT(DISTINCT s.user_id) AS active_users FROM sessions s JOIN users u ON u.id=s.user_id
+        WHERE s.created_at&gt;=#{lower} AND s.created_at&lt;#{upper} AND (#{city}='' OR u.city_id=#{city})
+    </select>
+
+    <select id="dailyOrders" resultType="map">
+        SELECT LEFT(TIMESTAMPADD(SECOND,created_at+28800,'1970-01-01'),10) AS day,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(CASE WHEN status='completed' THEN paid_cents ELSE 0 END),0) AS revenue_cents
+        FROM orders WHERE created_at&gt;=#{lower} AND created_at&lt;#{upper} AND (#{city}='' OR city_id=#{city}) GROUP BY day ORDER BY day
+    </select>
+
+    <select id="productSales" resultType="map">
+        SELECT p.id,p.name,p.category,COALESCE(a.quantity,0) AS quantity,COALESCE(a.revenue_cents,0) AS revenue_cents
+        FROM products p LEFT JOIN (
+            SELECT j.pid,SUM(j.quantity) AS quantity,SUM(j.quantity*j.price_cents) AS revenue_cents
+            FROM orders o, JSON_TABLE(o.items,'$[*]' COLUMNS(
+                pid VARCHAR(96) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin PATH '$.product_id',
+                quantity BIGINT PATH '$.quantity',price_cents BIGINT PATH '$.price_cents')) j
+            WHERE o.status='completed' AND o.created_at&gt;=#{lower} AND o.created_at&lt;#{upper} AND (#{city}='' OR o.city_id=#{city})
+            GROUP BY j.pid
+        ) a ON a.pid=p.id
+        WHERE (#{city}='' OR p.city_id=#{city}) ORDER BY quantity DESC,p.id
+    </select>
+
+    <select id="productCount" resultType="long">
+        SELECT COUNT(*) FROM products
+    </select>
+
+    <select id="merchantCount" resultType="long">
+        SELECT COUNT(*) FROM merchants
+    </select>
+
+    <select id="pendingProductCount" resultType="long">
+        SELECT COUNT(*) FROM products WHERE status='pending'
+    </select>
+
+    <select id="pendingRefundCount" resultType="long">
+        SELECT COUNT(*) FROM refunds WHERE status='requested'
+    </select>
+
+    <select id="platformBalance" resultType="long">
+        SELECT COALESCE(SUM(amount_cents),0) FROM ledgers WHERE owner_type='platform'
+    </select>
+
+    <select id="heldWithdrawals" resultType="long">
+        SELECT COALESCE(SUM(amount_cents),0) FROM withdrawals WHERE status IN ('requested','approved','processing')
+    </select>
+
+    <select id="unallocatedBalance" resultType="long">
+        SELECT COALESCE(SUM(amount_cents),0) FROM ledgers WHERE owner_type LIKE 'unallocated_%'
+    </select>
+
+    <select id="totalPaid" resultType="long">
+        SELECT COALESCE(SUM(paid_cents),0) FROM orders WHERE paid_at IS NOT NULL
+    </select>
+
+    <select id="totalRefunded" resultType="long">
+        SELECT COALESCE(SUM(original_total_cents),0) FROM refunds WHERE status='refunded'
+    </select>
+
+    <select id="ledgerBalance" resultType="long">
+        SELECT COALESCE(SUM(amount_cents),0) FROM ledgers
+    </select>
+    <select id="exportProducts" resultType="map">
+        SELECT id,name,category,city_id,merchant_id,price_cents,stock,status,sales_count FROM products
+        WHERE (#{city}='' OR city_id=#{city}) AND name LIKE CONCAT('%',#{query},'%')
+          AND (#{status}='' OR status=#{status}) ORDER BY id
+    </select>
+    <select id="exportOrders" resultType="map">
+        SELECT number,kind,city_id,merchant_id,store_id,total_cents,paid_cents,status,created_at FROM orders
+        WHERE created_at &gt;= #{lower} AND created_at &lt; #{upper}
+          AND (#{city}='' OR city_id=#{city}) AND (#{status}='' OR status=#{status})
+    </select>
+    <select id="exportFinance" resultType="map">
+        SELECT l.id,l.event_key,l.order_id,l.owner_type,l.owner_id,l.amount_cents,l.kind,l.note,l.created_at
+        FROM ledgers l LEFT JOIN orders o ON o.id=l.order_id
+        WHERE l.created_at &gt;= #{lower} AND l.created_at &lt; #{upper}
+          AND (#{city}='' OR o.city_id=#{city}) ORDER BY l.created_at,l.id
+    </select>
+    <select id="exportUsers" resultType="map">
+        SELECT id,name,role,city_id,tier,active,created_at FROM users
+        WHERE (#{city}='' OR city_id=#{city}) AND name LIKE CONCAT('%',#{query},'%')
+    </select>
+</mapper>

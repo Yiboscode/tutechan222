@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.WaterMapper">
+    <select id="availableProducts" resultType="map">
+        SELECT p.* FROM products p JOIN merchants m ON m.id=p.merchant_id
+        WHERE p.kind='water' AND p.status='approved' AND m.status='approved' AND (#{city} IS NULL OR p.city_id=#{city})
+        ORDER BY p.created_at DESC
+    </select>
+
+    <select id="recentRedemptions" resultType="map">
+        SELECT t.batch_id,t.store_id,s.name AS store_name,SUM(t.quantity) AS quantity,MAX(t.created_at) AS created_at
+        FROM ticket_redemptions t JOIN stores s ON s.id=t.store_id WHERE t.user_id=#{user}
+        GROUP BY t.batch_id,t.store_id,s.name ORDER BY created_at DESC,t.batch_id LIMIT 20
+    </select>
+
+    <select id="recentWaterOrders" resultType="map">
+        SELECT id FROM orders WHERE user_id=#{userId} AND kind IN ('water','gift','ticket') ORDER BY created_at DESC LIMIT 100
+    </select>
+</mapper>

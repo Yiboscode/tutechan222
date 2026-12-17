@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>经营总览 - 澧沄臻品商城</title>
+<link rel="stylesheet" href="/mall-api/console/dashboard/dashboard.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>澧沄臻品商城<span class="brand-sub">平台管理</span></div>
+  <a class="back" href="/mall/#/admin">返回管理后台</a>
+</header>
+<main class="wrap">
+  <section class="head">
+    <div>
+      <h1>经营总览</h1>
+      <p class="period" id="period">正在读取数据</p>
+    </div>
+    <form class="filters" id="filters" autocomplete="off">
+      <div class="presets" role="group" aria-label="快捷区间">
+        <button type="button" data-days="7">近7天</button>
+        <button type="button" data-days="30">近30天</button>
+        <button type="button" data-days="90">近90天</button>
+        <button type="button" data-month="1">本月</button>
+      </div>
+      <label class="field"><span>开始</span><input type="date" name="from" required></label>
+      <label class="field"><span>结束</span><input type="date" name="to" required></label>
+      <label class="field"><span>城市</span><select name="city_id"><option value="">全部城市</option></select></label>
+      <button type="submit" class="primary">查询</button>
+      <a class="ghost" id="export" href="#">导出报表</a>
+    </form>
+  </section>
+  <div class="notice" id="notice" role="status" hidden></div>
+  <nav class="todo" id="todo" aria-label="待处理事项" hidden></nav>
+  <section class="kpis" id="kpis" aria-label="核心指标"></section>
+  <section class="grid" id="grid" aria-busy="true"></section>
+  <p class="foot">金额为实付口径，退款订单单列；日期按北京时间统计。图表右上角可切换样式或保存图片。</p>
+</main>
+<script src="/mall-api/console/dashboard/echarts.min.js"></script>
+<script type="module" src="/mall-api/console/dashboard/app.js"></script>
+</body>
+</html>

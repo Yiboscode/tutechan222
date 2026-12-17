@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.FinanceWriteMapper">
+    <select id="balance" resultType="long">
+        SELECT COALESCE(SUM(amount_cents),0) FROM ledgers WHERE owner_type=#{type} AND owner_id=#{owner}
+    </select>
+</mapper>

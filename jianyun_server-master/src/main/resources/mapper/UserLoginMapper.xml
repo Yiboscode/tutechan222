@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.UserLoginMapper">
+    <select id="lockActiveUsername" resultType="map">
+        SELECT * FROM users WHERE username_fold=#{username} AND active=1 FOR UPDATE
+    </select>
+
+    <select id="lockPasswordHash" resultType="string">
+        SELECT password_hash FROM users WHERE id=#{userId} FOR UPDATE
+    </select>
+
+    <delete id="deleteExpiredRegistrationAttempts">
+        DELETE FROM login_attempts WHERE created_at&lt;#{cutoff} AND username LIKE 'register:%'
+    </delete>
+
+    <select id="countRecentRegistrations" resultType="long">
+        SELECT COUNT(*) FROM login_attempts WHERE ip=#{ip} AND username LIKE 'register:%' AND created_at&gt;=#{cutoff}
+    </select>
+
+    <select id="usernameExists" resultType="int">
+        SELECT 1 FROM users WHERE username_fold=#{username}
+    </select>
+
+    <insert id="insertPasswordUser">
+        INSERT INTO users(id,username,password_hash,name,phone,role,referrer_id,referral_code,created_at)
+        VALUES(#{id},#{username},#{passwordHash},#{name},#{phone},'user',#{referrerId},#{referralCode},#{createdAt})
+    </insert>
+
+    <select id="findUser" resultType="map">
+        SELECT * FROM users WHERE id=#{id}
+    </select>
+
+    <select id="countLoginIpAttempts" resultType="long">
+        SELECT COUNT(*) FROM login_attempts WHERE ip=#{ip} AND username NOT LIKE 'register:%' AND created_at&gt;=#{cutoff}
+    </select>
+
+    <select id="countLoginAccountAttempts" resultType="long">
+        SELECT COUNT(*) FROM login_attempts WHERE username=#{username} AND created_at&gt;=#{cutoff}
+    </select>
+
+    <select id="findActiveUsername" resultType="map">
+        SELECT * FROM users WHERE username_fold=#{username} AND active=1
+    </select>
+
+    <delete id="deleteExpiredLoginAttempts">
+        DELETE FROM login_attempts WHERE created_at&lt;#{cutoff} AND username NOT LIKE 'register:%'
+    </delete>
+
+    <insert id="insertLoginAttempt">
+        INSERT INTO login_attempts VALUES(#{ip},#{username},#{createdAt})
+    </insert>
+
+    <delete id="clearLoginAttempts">
+        DELETE FROM login_attempts WHERE ip=#{ip} AND username=#{username}
+    </delete>
+
+    <delete id="deleteSession">
+        DELETE FROM sessions WHERE token_hash=#{tokenHash}
+    </delete>
+
+    <select id="findPasswordHash" resultType="string">
+        SELECT password_hash FROM users WHERE id=#{userId}
+    </select>
+
+    <update id="updatePasswordHash">
+        UPDATE users SET password_hash=#{passwordHash},must_change_password=0 WHERE id=#{userId}
+    </update>
+
+    <delete id="revokeUserSessions">
+        DELETE FROM sessions WHERE user_id=#{userId}
+    </delete>
+</mapper>

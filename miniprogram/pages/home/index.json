@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "澧沄臻品商城",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#fc1b35",
+  "backgroundColorTop": "#fc1b35",
+  "backgroundColorBottom": "#f4f5f7",
+  "backgroundTextStyle": "light",
+  "enablePullDownRefresh": true
+}

@@ -1,0 +1,17 @@
+<view class="page">
+  <view class="metrics three"><view class="metric"><text class="metric-label">可接任务</text><text class="metric-value {{stats.available_count > 0 ? 'hot' : ''}}">{{stats.available_count || 0}}</text></view><view class="metric"><text class="metric-label">正在配送</text><text class="metric-value">{{stats.accepted_count || 0}}</text></view><view class="metric"><text class="metric-label">实际送达</text><text class="metric-value">{{stats.completed_count || 0}}</text></view></view>
+  <view class="actions paper-scan"><button class="ghost" bindtap="typeTicket">输入核销码</button><button class="btn-water" bindtap="scanTicket">扫码核销水票</button></view>
+  <view class="auth-note">顾客出示的电子水票核销码和纸质水票都可以扫；可核销本城市各门店的水票。</view>
+  <view class="tabs segmented"><text class="{{tab === 'tasks' ? 'active' : ''}}" bindtap="tab" data-tab="tasks">待接与配送中</text><text class="{{tab === 'records' ? 'active' : ''}}" bindtap="tab" data-tab="records">已送达记录</text></view>
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text></view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <view wx:if="{{loading}}" class="loading">正在读取配送任务…</view>
+  <view wx:for="{{tasks}}" wx:key="id" class="card">
+    <view class="row"><text class="order-number">订单号 {{item.number}}</text><text class="badge {{item.status === 'delivering' ? 'blue' : ''}}">{{item.status_text}}</text></view>
+    <view wx:if="{{item.community_name}}" class="task-community">{{item.community_name}}</view>
+    <view class="addr-detail">{{item.address_text || '接取后可查看完整收货信息'}}</view>
+    <view class="task-goods"><view wx:for="{{item.items}}" wx:for-item="line" wx:key="product_id" class="order-line"><text class="order-line-name">{{line.name}}</text><text class="order-line-qty">× {{line.quantity}}</text></view></view>
+    <view class="pill-row"><button class="pill" bindtap="navigate" data-id="{{item.id}}">真实位置导航</button><button wx:if="{{item.address.phone}}" class="pill" bindtap="call" data-id="{{item.id}}">联系收货人</button><button wx:if="{{!item.rider_id && item.status === 'shipped'}}" class="pill primary solid" bindtap="action" data-id="{{item.id}}" data-action="accept" disabled="{{busy}}">接取任务</button><button wx:if="{{item.status === 'delivering'}}" class="pill primary solid" bindtap="action" data-id="{{item.id}}" data-action="complete" disabled="{{busy}}">记录实际送达</button></view>
+  </view>
+  <view wx:if="{{!tasks.length && !loading}}" class="empty"><image class="empty-icon" src="/images/i-truck.png"/><view class="empty-title">{{tab === 'records' ? '还没有送达记录' : '暂无相应配送任务'}}</view></view>
+</view>

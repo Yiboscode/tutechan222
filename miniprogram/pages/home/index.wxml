@@ -1,0 +1,80 @@
+<view class="home">
+  <view class="home-nav {{navSolid ? 'solid' : ''}}" style="padding-top:{{nav.status}}px">
+    <view class="home-nav-row" style="height:{{nav.height}}px;padding-right:{{nav.right}}px"><text class="brand-name">澧沄臻品商城</text></view>
+  </view>
+  <view class="home-top" style="padding-top:{{nav.status + nav.height}}px">
+    <view class="search-box">
+      <picker wx:if="{{cities.length}}" class="city-pick" mode="selector" range="{{cities}}" range-key="name" value="{{cityIndex}}" bindchange="changeCity"><view class="city"><image class="city-pin" src="/images/i-pin-dark.png"/><text>{{cities[cityIndex].name}}</text><text class="caret">▾</text></view></picker>
+      <view wx:if="{{cities.length}}" class="search-divider"></view>
+      <icon type="search" size="14" color="#86909c"/>
+      <input value="{{q}}" bindinput="input" bindconfirm="search" confirm-type="search" placeholder="搜索商城商品" placeholder-class="ph"/>
+      <view wx:if="{{q}}" class="search-clear" bindtap="clearSearch"><icon type="clear" size="14" color="#c2c7cf"/></view>
+      <view class="search-btn" hover-class="tap-dim" bindtap="search">搜索</view>
+    </view>
+  </view>
+
+  <view wx:if="{{banners.length}}" class="banner-wrap">
+    <swiper class="banner" autoplay="{{bannerPlay && banners.length > 1}}" circular="{{banners.length > 1}}" interval="4500" duration="500" bindchange="bannerChange">
+      <swiper-item wx:for="{{banners}}" wx:key="id">
+        <view class="banner-slide banner-{{item.theme}}" bindtap="bannerTap" data-index="{{index}}">
+          <image class="banner-bg" src="{{item.image}}" mode="aspectFill"/>
+          <view wx:if="{{item.title}}" class="banner-copy">
+            <view class="banner-title">{{item.title}}</view>
+            <view wx:if="{{item.sub}}" class="banner-sub">{{item.sub}}</view>
+            <button wx:if="{{item.action === 'share' && !isApp}}" class="banner-cta" open-type="share">{{item.cta}}</button>
+            <view wx:elif="{{item.cta}}" class="banner-cta">{{item.cta}}</view>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
+    <view wx:if="{{banners.length > 1}}" class="banner-dots"><view wx:for="{{banners}}" wx:key="id" class="banner-dot {{index === bannerIndex ? 'on' : ''}}"></view></view>
+  </view>
+
+  <view class="page-pad home-body">
+    <view wx:if="{{sandbox}}" class="notice">开发环境：测试付款不产生真实资金交易</view>
+    <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text><button class="ghost compact" bindtap="retry">重新连接</button></view>
+    <view class="nav-grid">
+      <view class="nav-item" hover-class="tap-dim" bindtap="water"><image class="entry-icon" src="https://example.com/mall-static/images/entry/entry-water.png"/><text>社区订水</text></view>
+      <view class="nav-item" hover-class="tap-dim" bindtap="mall"><image class="entry-icon" src="https://example.com/mall-static/images/entry/entry-mall.png"/><text>澧沄商城</text></view>
+      <view class="nav-item" hover-class="tap-dim" bindtap="orders"><image class="entry-icon" src="https://example.com/mall-static/images/entry/entry-orders.png"/><text>我的订单</text></view>
+      <view class="nav-item" hover-class="tap-dim" bindtap="addresses"><image class="entry-icon" src="https://example.com/mall-static/images/entry/entry-address.png"/><text>收货地址</text></view>
+    </view>
+    <view class="water-card" hover-class="tap-dim" bindtap="water">
+      <view class="water-head"><view class="water-badge"><image src="/images/i-water-white.png"/></view><view class="water-text"><view class="water-title">桶装水 · 社区送水上门</view><view class="water-sub">每实付并完成 {{every}} 桶，赠送 1 桶</view></view><view class="water-go">去订水</view></view>
+    </view>
+  </view>
+
+  <view class="page-pad video-area">
+    <view class="video-tabs"><view wx:for="{{videoTabs}}" wx:key="value" class="cat-tab {{videoTab === item.value ? 'active' : ''}}" data-tab="{{item.value}}" bindtap="switchVideoTab">{{item.label}}</view></view>
+    <block wx:if="{{videoTab === 'company'}}">
+      <view wx:for="{{shownVideos}}" wx:key="id" class="video-card">
+        <view class="video-frame">
+          <video wx:if="{{playingId === item.id}}" class="video-player" src="{{item.src}}" poster="{{item.poster}}" autoplay="{{true}}" controls="{{true}}" object-fit="contain" bindended="videoEnded" binderror="videoError"/>
+          <view wx:else class="video-poster" hover-class="tap-dim" bindtap="playVideo" data-id="{{item.id}}"><image class="video-cover" src="{{item.poster}}" mode="aspectFill" lazy-load="{{true}}"/><view class="play-btn"></view><text wx:if="{{item.duration}}" class="video-duration">{{item.duration}}</text><text wx:if="{{item.pending}}" class="video-pending">视频待上传</text></view>
+        </view>
+        <view class="video-info"><view class="video-title">{{item.title}}</view><view class="video-meta"><text wx:if="{{item.desc}}" class="video-desc">{{item.desc}}</text><text wx:if="{{content.tag}}" class="intro-tag">{{content.tag}}</text></view></view>
+      </view>
+      <view class="sec-head"><view class="sec-title">{{content.quality.title}}</view><view class="sec-sub">{{content.quality.sub}}</view></view>
+      <view wx:for="{{content.quality.items}}" wx:key="title" class="feat {{index % 2 ? 'rev' : ''}}"><image class="feat-img" src="{{item.image}}" mode="aspectFill" lazy-load="{{true}}"/><view class="feat-txt"><view class="feat-title">{{item.title}}</view><view class="feat-text">{{item.text}}</view></view></view>
+      <button class="ghost full sec-cta" bindtap="mall">逛逛澧沄商城</button>
+      <view class="sec-head"><view class="sec-title">{{content.delivery.title}}</view><view class="sec-sub">{{content.delivery.sub}}</view></view>
+      <view class="ship-card">
+        <view class="ship-visual" bindtap="water"><image class="ship-img" src="{{content.delivery.image}}" mode="aspectFill"/><view class="ship-caption">{{content.delivery.caption}}</view></view>
+        <view class="ship-steps"><view wx:for="{{content.delivery.steps}}" wx:key="title" class="ship-step"><view class="step-no">{{index + 1}}</view><view class="step-title">{{item.title}}</view><view class="step-text">{{item.text}}</view></view></view>
+      </view>
+    </block>
+    <block wx:else>
+      <view wx:if="{{content.healthLead}}" class="health-lead">{{content.healthLead}}</view>
+      <view wx:for="{{shownVideos}}" wx:key="id" class="video-banner">
+        <view class="video-frame">
+          <video wx:if="{{playingId === item.id}}" class="video-player" src="{{item.src}}" poster="{{item.poster}}" autoplay="{{true}}" controls="{{true}}" object-fit="contain" bindended="videoEnded" binderror="videoError"/>
+          <view wx:else class="video-poster" hover-class="tap-dim" bindtap="playVideo" data-id="{{item.id}}"><image class="video-cover" src="{{item.poster}}" mode="aspectFill" lazy-load="{{true}}"/><view class="play-btn small"></view><text wx:if="{{item.duration}}" class="video-duration top">{{item.duration}}</text><text wx:if="{{item.pending}}" class="video-pending">视频待上传</text><view wx:if="{{item.title || item.desc}}" class="banner-text"><view wx:if="{{item.title}}" class="banner-text-title">{{item.title}}</view><view wx:if="{{item.desc}}" class="banner-text-desc">{{item.desc}}</view></view></view>
+        </view>
+      </view>
+      <view wx:if="{{!shownVideos.length}}" class="empty video-empty"><image class="empty-icon" src="/images/i-video.png"/><view class="empty-title">健康知识视频即将上线</view></view>
+    </block>
+    <view wx:if="{{content.faq.length}}" class="info-card"><view class="info-title">常见问题</view><view wx:for="{{content.faq}}" wx:key="k" class="faq-row"><text class="faq-k">{{item.k}}：</text><text class="faq-v">{{item.v}}</text></view></view>
+    <view wx:if="{{content.notice.length}}" class="info-card"><view class="info-title">下单须知</view><view wx:for="{{content.notice}}" wx:key="*this" class="notice-row"><text class="notice-no">{{index + 1}}.</text><text class="notice-text">{{item}}</text></view></view>
+    <view wx:if="{{content.footer}}" class="home-foot">{{content.footer}}</view>
+  </view>
+</view>

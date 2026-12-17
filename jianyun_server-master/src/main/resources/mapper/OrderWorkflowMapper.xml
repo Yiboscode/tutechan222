@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.OrderWorkflowMapper">
+    <select id="redeemedWaterQuantity" resultType="long">
+        SELECT COALESCE(SUM(t.quantity),0) AS redeemed FROM ticket_redemptions t JOIN orders o ON o.id=t.order_id
+        WHERE t.user_id=#{user} AND o.kind='ticket' AND o.paid_cents&gt;0 AND o.status IN ('paid','completed','refunded')
+    </select>
+
+    <select id="paidTickets" resultType="map">
+        SELECT o.*,s.name AS store_name FROM orders o JOIN stores s ON s.id=o.store_id
+        WHERE o.user_id=#{user} AND o.kind='ticket' AND o.status='paid' ORDER BY o.paid_at,o.id
+    </select>
+
+    <select id="availableGiftProduct" resultType="string">
+        SELECT p.id AS product_id FROM products p JOIN merchants m ON m.id=p.merchant_id
+        WHERE p.kind='water' AND p.status='approved' AND p.city_id=#{city} AND p.stock&gt;0 AND m.status='approved'
+        ORDER BY p.id LIMIT 1
+    </select>
+
+    <select id="hasExpiredOrder" resultType="int">
+        SELECT 1 FROM orders WHERE status='pending_payment' AND expires_at&lt;=#{now} LIMIT 1
+    </select>
+
+    <select id="expiredOrders" resultType="map">
+        SELECT id,user_id,items FROM orders WHERE status='pending_payment' AND expires_at&lt;=#{now}
+        ORDER BY expires_at,id LIMIT 50 FOR UPDATE SKIP LOCKED
+    </select>
+
+    <insert id="queueProfitSharing">
+        INSERT INTO outbox(id,operation,entity_id,payload,status,created_at)
+        VALUES(#{id},'profitsharing',#{orderId},'{}','pending',#{now}) ON DUPLICATE KEY UPDATE id=outbox.id
+    </insert>
+
+    <select id="hasCommunityStore" resultType="int">
+        SELECT 1 FROM stores s JOIN communities c ON c.id=s.community_id JOIN cities city ON city.id=s.city_id
+        WHERE s.id=#{store} AND s.active=1 AND c.active=1 AND city.active=1 AND s.city_id=#{city} AND s.community_id=#{community}
+    </select>
+
+    <select id="hasActiveCommunity" resultType="int">
+        SELECT 1 FROM communities co JOIN cities ci ON ci.id=co.city_id
+        WHERE co.id=#{community} AND ci.id=#{city} AND ci.active=1 AND co.active=1
+    </select>
+
+    <select id="lockProductStock" resultType="long">
+        SELECT stock FROM products WHERE id=#{productId} FOR UPDATE
+    </select>
+
+    <select id="approvedProduct" resultType="map">
+        SELECT * FROM products WHERE id=#{productId} AND status='approved'
+        <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <select id="findOrder" resultType="cn.jianyun.mall.model.Order">
+        SELECT * FROM orders WHERE id=#{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <sql id="orderScope">
+        <choose>
+            <when test="role == 'admin'">1=1</when>
+            <when test="role == 'merchant'">merchant_id=#{owner}</when>
+            <when test="role == 'store'">store_id=#{owner}</when>
+            <when test="role == 'rider'">rider_id=#{owner}</when>
+            <otherwise>user_id=#{owner}</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="orderListFilter">
+        FROM orders WHERE <include refid="orderScope"/>
+        AND (#{status}='' OR status=#{status})
+        <choose>
+            <when test="kind == 'physical' and role == 'store'">AND kind IN ('water','gift')</when>
+            <when test="kind == 'physical' and role == 'merchant'">AND kind IN ('water','gift','goods')</when>
+            <otherwise>AND (#{kind}='' OR kind=#{kind})</otherwise>
+        </choose>
+    </sql>
+
+    <select id="countOrders" resultType="long">
+        SELECT COUNT(*) <include refid="orderListFilter"/>
+    </select>
+
+    <select id="orderIds" resultType="string">
+        SELECT id <include refid="orderListFilter"/>
+        ORDER BY created_at DESC,id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <sql id="refundFilter">
+        FROM orders WHERE <include refid="orderScope"/>
+        AND refund_id IS NOT NULL
+        <if test="status != ''">
+            AND EXISTS (SELECT 1 FROM refunds r WHERE r.order_id=orders.id AND r.status=#{status})
+        </if>
+    </sql>
+
+    <select id="countRefunds" resultType="long">
+        SELECT COUNT(*) <include refid="refundFilter"/>
+    </select>
+
+    <select id="refundOrderIds" resultType="map">
+        SELECT id,number <include refid="refundFilter"/>
+        ORDER BY created_at DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findRuleSnapshot" resultType="string">
+        SELECT rules FROM order_rules WHERE order_id=#{orderId}
+    </select>
+
+    <select id="findRefund" resultType="map">
+        SELECT * FROM refunds WHERE order_id=#{orderId}
+    </select>
+
+    <select id="refundForVoidedTickets" resultType="long">
+        SELECT refund_cents FROM ticket_voids WHERE order_id=#{orderId} AND refund_id=#{refundId}
+    </select>
+
+    <select id="logisticsEvents" resultType="map">
+        SELECT event,note,created_at FROM delivery_events WHERE order_id=#{orderId} ORDER BY created_at,id
+    </select>
+
+    <select id="redeemedTicketCount" resultType="long">
+        SELECT COALESCE(SUM(quantity),0) FROM ticket_redemptions WHERE order_id=#{orderId}
+    </select>
+
+    <select id="voidedTicketCount" resultType="long">
+        SELECT voided_quantity FROM ticket_voids WHERE order_id=#{orderId}
+    </select>
+
+    <select id="completedWaterOrders" resultType="map">
+        SELECT items FROM orders WHERE user_id=#{userId} AND kind='water' AND status='completed' AND paid_cents&gt;0
+    </select>
+
+    <select id="claimedGiftCount" resultType="long">
+        SELECT COALESCE(SUM(quantity),0) FROM gift_claims WHERE user_id=#{userId} AND status!='cancelled'
+    </select>
+
+    <select id="activeAddressCity" resultType="string">
+        SELECT city_id FROM addresses WHERE id=#{addressId} AND user_id=#{userId} AND active=1
+    </select>
+
+    <select id="followups" resultType="map">
+        SELECT id,note,created_at FROM followups WHERE order_id=#{orderId} ORDER BY created_at,id
+    </select>
+
+    <update id="cancelOrder">
+        UPDATE orders SET status='cancelled' WHERE id=#{orderId}
+    </update>
+
+    <update id="releaseGiftClaim">
+        UPDATE gift_claims SET status='cancelled' WHERE order_id=#{orderId}
+    </update>
+
+    <select id="paymentReferenceExists" resultType="int">
+        SELECT 1 FROM orders WHERE paid_reference=#{reference} AND payment_provider=#{provider} LIMIT 1
+    </select>
+
+    <update id="confirmPayment">
+        UPDATE orders SET status='paid', paid_at=#{paidAt}, paid_cents=total_cents,
+        paid_reference=#{reference}, payment_provider=#{provider} WHERE id=#{id}
+    </update>
+
+    <update id="linkLatePaymentRefund">
+        UPDATE orders SET status='refund_pending', refund_id=#{refundId} WHERE id=#{id}
+    </update>
+
+    <select id="sandboxReferenceExists" resultType="int">
+        SELECT 1 FROM orders WHERE paid_reference=#{reference} AND payment_provider='sandbox'
+    </select>
+
+    <update id="confirmSandboxPayment">
+        UPDATE orders SET status='paid',paid_at=#{paidAt},paid_cents=total_cents,paid_reference=#{reference},payment_provider='sandbox'
+        WHERE id=#{orderId}
+    </update>
+
+    <update id="increaseSalesCount">
+        UPDATE products SET sales_count=sales_count+#{quantity} WHERE id=#{productId}
+    </update>
+
+    <select id="profitSharingRoute" resultType="map">
+        SELECT mode,mchid FROM profitsharing_orders WHERE order_id=#{orderId}
+    </select>
+
+    <select id="profitSharingReceiver" resultType="map">
+        SELECT receiver_type,account,name FROM profitsharing_receivers
+        WHERE owner_type=#{ownerType} AND owner_id=#{ownerId} AND status='registered'
+    </select>
+
+    <insert id="insertProfitSharingOrder">
+        INSERT INTO profitsharing_orders(order_id,mode,mchid,max_bps,approval_reference,snapshot,out_order_no,status,updated_at)
+        VALUES(#{orderId},#{mode},#{merchantId},#{maxBps},#{approvalReference},#{snapshot},#{outOrderNo},#{status},#{updatedAt})
+    </insert>
+
+    <select id="settlementExists" resultType="int">
+        SELECT 1 FROM settlements WHERE order_id=#{orderId}
+    </select>
+
+    <insert id="insertSettlement">
+        INSERT INTO settlements VALUES(#{orderId},#{allocations},#{amount},0,#{createdAt})
+    </insert>
+
+    <update id="completeOrder">
+        UPDATE orders SET status='completed',settled_at=#{settledAt},received_at=#{receivedAt},completed_at=#{completedAt} WHERE id=#{orderId}
+    </update>
+
+    <update id="completeGiftClaim">
+        UPDATE gift_claims SET status='completed' WHERE order_id=#{orderId}
+    </update>
+
+    <insert id="insertLedgerEntry">
+        INSERT INTO ledgers VALUES(#{id},#{eventKey},#{orderId},#{ownerType},#{ownerId},#{amount},#{kind},#{note},#{createdAt})
+    </insert>
+
+    <select id="findProfitSharingOrder" resultType="map">
+        SELECT * FROM profitsharing_orders WHERE order_id=#{orderId}
+    </select>
+
+    <insert id="insertProfitSharingLine">
+        INSERT INTO profitsharing_lines(order_id,owner_type,owner_id,receiver_type,account,amount_cents,status)
+        VALUES(#{orderId},#{ownerType},#{ownerId},#{receiverType},#{account},#{amount},#{status})
+    </insert>
+
+    <update id="queueProfitSharingOrder">
+        UPDATE profitsharing_orders SET status='queued',updated_at=#{updatedAt} WHERE order_id=#{orderId}
+    </update>
+
+    <insert id="insertInventoryEntry">
+        INSERT INTO inventory VALUES(#{id},#{productId},#{delta},#{beforeStock},#{afterStock},#{reason},#{actorId},#{orderId},#{createdAt})
+    </insert>
+
+    <select id="activeAddress" resultType="map">
+        SELECT * FROM addresses WHERE id=#{addressId} AND user_id=#{userId} AND active=1
+    </select>
+
+    <select id="activeCommunityStoreId" resultType="string">
+        SELECT id FROM stores WHERE community_id=#{communityId} AND active=1
+    </select>
+
+    <select id="approvedMerchantExists" resultType="int">
+        SELECT 1 FROM merchants WHERE id=#{merchantId} AND status='approved'
+    </select>
+
+    <insert id="insertRuleSnapshot">
+        INSERT INTO order_rules VALUES(#{orderId},#{rules})
+    </insert>
+
+    <insert id="reserveGiftClaim">
+        INSERT INTO gift_claims VALUES(#{orderId},#{userId},1,'reserved')
+    </insert>
+
+    <delete id="removeCartItem">
+        DELETE FROM cart WHERE user_id=#{userId} AND product_id=#{productId}
+    </delete>
+
+    <select id="findIdempotency" resultType="map">
+        SELECT payload_hash,response FROM idempotency WHERE scope=#{scope} AND user_id=#{userId} AND `key`=#{key}
+    </select>
+
+    <!-- Reserving this composite primary key and writing the complete response share one
+         transaction. Another request using the same key waits for commit or rollback. -->
+    <insert id="claimCheckout">
+        INSERT INTO idempotency(scope,user_id,`key`,payload_hash,response,created_at)
+        VALUES(#{scope},#{userId},#{key},#{hash},'',#{createdAt})
+        ON DUPLICATE KEY UPDATE payload_hash=idempotency.payload_hash
+    </insert>
+
+    <update id="saveCheckout">
+        UPDATE idempotency SET response=#{response}
+        WHERE scope=#{scope} AND user_id=#{userId} AND `key`=#{key} AND payload_hash=#{hash} AND response=''
+    </update>
+
+    <insert id="insertIdempotency">
+        INSERT INTO idempotency VALUES(#{scope},#{userId},#{key},#{hash},#{response},#{createdAt})
+    </insert>
+
+    <select id="findUserReferral" resultType="map">
+        SELECT referrer_id,sales_user_id FROM users WHERE id=#{userId}
+    </select>
+
+    <select id="leveledReferrerId" resultType="string">
+        SELECT id FROM users WHERE id=#{userId} AND tier IS NOT NULL
+    </select>
+
+    <update id="saveReview">
+        UPDATE orders SET review=#{review} WHERE id=#{orderId}
+    </update>
+</mapper>

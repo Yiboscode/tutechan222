@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.DeliveryMapper">
+    <sql id="available">
+        o.rider_id IS NULL AND o.status='shipped' AND o.carrier_code='community'
+            AND EXISTS (SELECT 1 FROM stores s JOIN communities c ON c.id=s.community_id JOIN cities city ON city.id=s.city_id
+                        WHERE s.id=o.store_id AND s.active=1 AND c.active=1 AND city.active=1 AND s.city_id=o.city_id
+                        AND s.community_id=JSON_UNQUOTE(JSON_EXTRACT(o.address,'$.community_id')))
+    </sql>
+
+    <select id="taskIds" resultType="string">
+        SELECT o.id FROM orders o WHERE o.city_id=#{city}
+        AND (rider_id=#{rider} OR (<include refid="available"/>))
+        AND (#{state}='' OR status=#{state}) ORDER BY created_at DESC,id
+    </select>
+
+    <select id="availableCount" resultType="long">
+        SELECT COUNT(*) FROM orders o WHERE o.city_id=#{city} AND <include refid="available"/>
+    </select>
+
+    <update id="acceptTask">
+        UPDATE orders SET rider_id=#{riderId},status='delivering' WHERE id=#{orderId}
+        AND rider_id IS NULL AND status='shipped' AND carrier_code='community'
+    </update>
+
+    <update id="reopenReleasedTask">
+        UPDATE delivery_proofs SET rider_id=#{riderId},phase='accepted',version=version+1,
+            loaded_units=NULL,departed_at=NULL,checked_at=NULL,latitude=NULL,longitude=NULL,
+            coord_system=NULL,distance_m=NULL,exception_note=NULL,receipt=NULL,returned_buckets=NULL,
+            updated_at=#{time}
+        WHERE order_id=#{orderId} AND phase='released'
+    </update>
+
+    <update id="markDelivered">
+        UPDATE orders SET status='delivered' WHERE id=#{orderId} AND status='delivering'
+        AND NOT EXISTS (SELECT 1 FROM delivery_proofs WHERE order_id=#{orderId} AND phase!='signed')
+    </update>
+
+    <select id="countDelivering" resultType="long">
+        SELECT COUNT(*) FROM orders WHERE rider_id=#{riderId} AND status='delivering'
+    </select>
+
+    <select id="countDelivered" resultType="long">
+        SELECT COUNT(DISTINCT order_id) FROM delivery_events WHERE actor_id=#{actorId} AND event='delivered'
+    </select>
+
+    <select id="deliveredOrderIds" resultType="map">
+        SELECT DISTINCT order_id FROM delivery_events WHERE actor_id=#{actorId} AND event='delivered'
+    </select>
+
+    <insert id="insertDeliveryEvent">
+        INSERT INTO delivery_events VALUES(#{id},#{orderId},#{actorId},#{event},#{note},#{createdAt})
+    </insert>
+</mapper>

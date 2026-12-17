@@ -1,0 +1,9 @@
+{
+  "name": "liyun-miniprogram-local-checks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local WeChat Developer Tools checks for the UniApp build",
+  "devDependencies": {
+    "miniprogram-automator": "0.12.1"
+  }
+}

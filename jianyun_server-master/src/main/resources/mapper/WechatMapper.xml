@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.WechatMapper">
+    <select id="boundUser" resultType="map">
+        SELECT u.* FROM integration_bindings b JOIN users u ON u.id=b.user_id WHERE b.app_id=#{appId} AND b.openid=#{openId}
+    </select>
+
+    <insert id="saveBinding">
+        INSERT INTO integration_bindings(user_id,app_id,openid,created_at) VALUES(#{userId},#{appId},#{openId},#{now})
+        ON DUPLICATE KEY UPDATE openid=#{openId},created_at=#{now}
+    </insert>
+
+    <select id="lockLoginTicket" resultType="map">
+        SELECT * FROM wechat_login_tickets WHERE token_hash=#{tokenHash} FOR UPDATE
+    </select>
+
+    <delete id="deleteExpiredTickets">
+        DELETE FROM wechat_login_tickets WHERE expires_at&lt;=#{now}
+    </delete>
+
+    <insert id="insertLoginTicket">
+        INSERT INTO wechat_login_tickets VALUES(#{tokenHash},#{appId},#{openId},#{expiresAt},#{createdAt})
+    </insert>
+
+    <delete id="deleteLoginTicket">
+        DELETE FROM wechat_login_tickets WHERE token_hash=#{tokenHash}
+    </delete>
+
+    <select id="usernameExists" resultType="int">
+        SELECT 1 FROM users WHERE username_fold=#{username}
+    </select>
+
+    <insert id="insertWechatUser">
+        INSERT INTO users(id,username,password_hash,name,phone,role,referrer_id,referral_code,created_at)
+        VALUES(#{id},#{username},#{passwordHash},#{name},#{phone},'user',#{referrerId},#{referralCode},#{createdAt})
+    </insert>
+
+    <select id="findUser" resultType="map">
+        SELECT * FROM users WHERE id=#{id}
+    </select>
+
+    <delete id="deleteExpiredAttempts">
+        DELETE FROM login_attempts WHERE created_at&lt;#{cutoff} AND username=#{username}
+    </delete>
+
+    <select id="countRecentAttempts" resultType="long">
+        SELECT COUNT(*) FROM login_attempts WHERE ip=#{ip} AND username=#{username} AND created_at&gt;=#{cutoff}
+    </select>
+
+    <insert id="insertLoginAttempt">
+        INSERT INTO login_attempts VALUES(#{ip},#{username},#{createdAt})
+    </insert>
+
+    <select id="findLinkedUser" resultType="string">
+        SELECT user_id FROM integration_bindings WHERE app_id=#{appId} AND openid=#{openId}
+    </select>
+</mapper>

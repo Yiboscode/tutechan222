@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.CatalogMapper">
+    <sql id="visibleProducts">
+        FROM products p JOIN merchants m ON m.id=p.merchant_id
+        JOIN cities c ON c.id=p.city_id
+        WHERE p.status='approved' AND m.status='approved' AND c.active=1
+    </sql>
+    <sql id="goodsFilter">
+        <include refid="visibleProducts"/>
+        AND p.kind='goods' AND (#{city}='' OR p.city_id=#{city})
+        AND (#{category}='' OR p.category=#{category}) AND p.name LIKE #{term}
+    </sql>
+    <select id="searchPage" resultType="map">
+        SELECT p.* <include refid="goodsFilter"/> AND p.id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        ORDER BY p.created_at DESC, p.id
+    </select>
+    <select id="countGoods" resultType="long">
+        SELECT COUNT(*) <include refid="goodsFilter"/>
+    </select>
+    <select id="goods" resultType="map">
+        SELECT p.* <include refid="goodsFilter"/>
+        ORDER BY p.created_at DESC,p.id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="categories" resultType="map">
+        SELECT p.category AS name, COUNT(*) AS count <include refid="visibleProducts"/>
+        AND p.kind='goods' AND (#{city}='' OR p.city_id=#{city}) GROUP BY p.category ORDER BY p.category
+    </select>
+    <select id="visibleProduct" resultType="map">
+        SELECT p.* <include refid="visibleProducts"/> AND p.id=#{id}
+    </select>
+    <select id="productReviews" resultType="string">
+        SELECT review FROM orders WHERE review IS NOT NULL
+          AND JSON_CONTAINS(items,JSON_OBJECT('product_id',#{id}))
+        ORDER BY created_at DESC,id LIMIT 100
+    </select>
+    <select id="merchantNames" resultType="map">
+        SELECT id, name FROM merchants WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+    <select id="mediaByIds" resultType="map">
+        SELECT * FROM media WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+
+    <select id="healthCheck" resultType="int">
+        SELECT 1
+    </select>
+
+    <select id="publicStores" resultType="map">
+        SELECT id,name,city_id,community_id,latitude,longitude,buyout_status FROM stores
+        WHERE active=1 AND (#{cityFilter}='' OR city_id=#{cityId}) AND (#{communityFilter}='' OR community_id=#{communityId})
+    </select>
+</mapper>

@@ -1,0 +1,48 @@
+{
+  "rules_confirmed": false,
+  "merchant_bps": 8000,
+  "platform_bps": 500,
+  "referral_bps": 900,
+  "store_bps": 600,
+  "counterfeit_multiplier": 100,
+  "water_gift_every": 10,
+  "session_seconds": 7200,
+  "payment_expiry_seconds": 1800,
+  "buyout_price_cents": null,
+  "video_min_seconds": 20,
+  "video_max_seconds": 40,
+  "permissions": {
+    "0": [
+      "marketing.self",
+      "marketing.team"
+    ],
+    "1": [
+      "marketing.self",
+      "marketing.team",
+      "marketing.report"
+    ],
+    "2": [
+      "marketing.self",
+      "marketing.team",
+      "marketing.report"
+    ],
+    "3": [
+      "marketing.self",
+      "marketing.team",
+      "marketing.report",
+      "marketing.city"
+    ],
+    "4": [
+      "marketing.self",
+      "marketing.team",
+      "marketing.report",
+      "marketing.city"
+    ],
+    "5": [
+      "marketing.self",
+      "marketing.team",
+      "marketing.report",
+      "marketing.city"
+    ]
+  }
+}

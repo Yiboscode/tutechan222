@@ -1,0 +1,40 @@
+<view class="mall-head">
+  <view class="search-box mall-search">
+    <picker wx:if="{{cities.length}}" class="city-pick" mode="selector" range="{{cities}}" range-key="name" value="{{cityIndex}}" bindchange="changeCity"><view class="city"><image class="city-pin" src="/images/i-pin-dark.png"/><text>{{cities[cityIndex].name}}</text><text class="caret">▾</text></view></picker>
+    <view wx:if="{{cities.length}}" class="search-divider"></view>
+    <icon type="search" size="14" color="#86909c"/>
+    <input value="{{q}}" bindinput="input" bindconfirm="search" confirm-type="search" placeholder="搜索商城商品" placeholder-class="ph"/>
+    <view wx:if="{{q}}" class="search-clear" bindtap="clearSearch"><icon type="clear" size="14" color="#c2c7cf"/></view>
+    <view class="search-btn" hover-class="tap-dim" bindtap="search">搜索</view>
+  </view>
+  <scroll-view scroll-x="{{true}}" enable-flex="{{true}}" class="cat-tabs"><view class="cat-tab {{category === '' ? 'active' : ''}}" data-value="" bindtap="pickCategory">全部</view><view wx:for="{{categories}}" wx:key="*this" class="cat-tab {{category === item ? 'active' : ''}}" data-value="{{item}}" bindtap="pickCategory">{{item}}</view></scroll-view>
+</view>
+<view class="page-pad product-area">
+  <view wx:if="{{error}}" class="error"><text class="error-text">{{error}}</text><button class="ghost compact" bindtap="retry">重新加载</button></view>
+  <view class="grid">
+    <view wx:for="{{products}}" wx:key="id" class="product" hover-class="tap-dim" hover-stay-time="80" bindtap="open" data-id="{{item.id}}">
+      <view class="product-cover">
+        <image wx:if="{{item.images.length}}" class="product-image" mode="aspectFill" lazy-load="{{true}}" src="{{item.images[0].url}}"/>
+        <view wx:else class="product-image no-img"><image class="empty-mark" src="/images/i-shop.png"/><text>暂无实拍图</text></view>
+        <text wx:if="{{item.video}}" class="video-tag">▶ 视频</text>
+        <text wx:if="{{item.kind === 'water'}}" class="water-tag">桶装水</text>
+        <view wx:if="{{item.stock != null && item.stock <= 0}}" class="soldout"><text>暂时售罄</text></view>
+      </view>
+      <view class="product-body">
+        <view class="product-name">{{item.name}}</view>
+        <view class="product-meta">{{item.category}}</view>
+        <view class="product-foot"><view class="price"><text class="sym">¥</text><text class="big">{{item.price_int}}</text><text class="dec">.{{item.price_dec}}</text></view><text wx:if="{{item.sales_count}}" class="sold">已售 {{item.sales_count}}</text></view>
+      </view>
+    </view>
+    <block wx:if="{{loading && !products.length}}"><view wx:for="{{4}}" wx:key="*this" class="product skeleton"><view class="product-image"></view><view class="product-body"><view class="sk-line"></view><view class="sk-line short"></view><view class="sk-line price-sk"></view></view></view></block>
+  </view>
+  <view wx:if="{{loading && products.length}}" class="loading">正在加载…</view>
+  <view wx:if="{{!loading && !products.length && !error}}" class="empty">
+    <image class="empty-icon" src="/images/i-shop.png"/>
+    <view class="empty-title">没有找到对应商品</view>
+    <view class="empty-sub">换个分类或关键词看看吧</view>
+    <button wx:if="{{q || category}}" class="ghost compact" bindtap="showAll">查看全部商品</button>
+  </view>
+  <button wx:if="{{!loading && products.length < total}}" class="ghost full section-space" bindtap="next">加载更多</button>
+  <view wx:if="{{!loading && products.length && products.length >= total}}" class="nomore">已经到底了</view>
+</view>

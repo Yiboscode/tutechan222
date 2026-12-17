@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jianyun.mall.mapper.PromotionMapper">
+    <sql id="paid">paid_at IS NOT NULL AND status IN ('paid','shipped','delivering','delivered','completed')</sql>
+    <select id="customerCount" resultType="long">SELECT COUNT(*) FROM users WHERE sales_user_id=#{id}</select>
+    <select id="teamCount" resultType="long">SELECT COUNT(*) FROM users WHERE referrer_id=#{id}</select>
+    <select id="commission" resultType="long">
+        SELECT COALESCE(SUM(amount_cents),0) FROM ledgers WHERE owner_type='referral' AND owner_id=#{id} AND kind IN ('settlement','refund')
+    </select>
+    <select id="sales" resultType="cn.jianyun.mall.vo.PromotionResponses$Sales">
+        SELECT COUNT(*) AS order_count, COALESCE(SUM(paid_cents),0) AS sales_cents, COUNT(DISTINCT user_id) AS buyer_count,
+               COUNT(CASE WHEN status='completed' THEN 1 END) AS completed_order_count,
+               COALESCE(SUM(CASE WHEN status='completed' THEN paid_cents END),0) AS completed_sales_cents,
+               COUNT(CASE WHEN paid_at &gt;= #{monthStart} THEN 1 END) AS month_order_count,
+               COALESCE(SUM(CASE WHEN paid_at &gt;= #{monthStart} THEN paid_cents END),0) AS month_sales_cents
+        FROM orders WHERE referral_user_id=#{id} AND <include refid="paid"/>
+    </select>
+    <select id="trend" resultType="cn.jianyun.mall.vo.PromotionResponses$Month">
+        SELECT LEFT(TIMESTAMPADD(SECOND,paid_at+28800,'1970-01-01'),7) AS month,
+               COUNT(*) AS order_count,COALESCE(SUM(paid_cents),0) AS sales_cents
+        FROM orders WHERE referral_user_id=#{id} AND <include refid="paid"/> AND paid_at &gt;= #{cutoff}
+        GROUP BY month ORDER BY month
+    </select>
+    <select id="customers" resultType="cn.jianyun.mall.vo.PromotionResponses$CustomerRow">
+        SELECT u.id,u.name,u.phone,u.sales_bound_at AS bound_at,
+               (SELECT COUNT(*) FROM orders WHERE user_id=u.id AND referral_user_id=#{id} AND <include refid="paid"/>) AS order_count,
+               (SELECT COALESCE(SUM(paid_cents),0) FROM orders WHERE user_id=u.id AND referral_user_id=#{id} AND <include refid="paid"/>) AS sales_cents
+        FROM users u WHERE u.sales_user_id=#{id} ORDER BY u.sales_bound_at DESC,u.id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="redemptionCount" resultType="long">
+        SELECT COUNT(DISTINCT batch_id) FROM ticket_redemptions WHERE store_id=#{id}
+    </select>
+    <select id="redemptions" resultType="cn.jianyun.mall.vo.PromotionResponses$RedemptionRow">
+        SELECT t.batch_id,SUM(t.quantity) AS quantity,MAX(t.created_at) AS created_at,u.name,u.phone,a.name AS staff_name,r.actor_role
+        FROM ticket_redemptions t JOIN users u ON u.id=t.user_id
+        LEFT JOIN ticket_redemption_staff r ON r.batch_id=t.batch_id LEFT JOIN users a ON a.id=r.actor_id
+        WHERE t.store_id=#{id} GROUP BY t.batch_id,u.name,u.phone,a.name,r.actor_role ORDER BY created_at DESC,t.batch_id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="redemptionStats" resultType="cn.jianyun.mall.vo.PromotionResponses$RedemptionStats">
+        SELECT
+          (SELECT COALESCE(SUM(quantity),0) FROM ticket_redemptions WHERE store_id=#{id} AND created_at &gt;= #{today}) AS today_quantity,
+          (SELECT COALESCE(SUM(quantity),0) FROM ticket_redemptions WHERE store_id=#{id}) AS total_quantity,
+          (SELECT COALESCE(SUM(
+            (SELECT COALESCE(SUM(j.quantity),0) FROM JSON_TABLE(o.items, '$[*]' COLUMNS(quantity BIGINT PATH '$.quantity')) j)
+            - (SELECT COALESCE(SUM(t.quantity),0) FROM ticket_redemptions t WHERE t.order_id=o.id)),0)
+            FROM orders o WHERE o.store_id=#{id} AND o.kind='ticket' AND o.status='paid') AS outstanding
+    </select>
+</mapper>
