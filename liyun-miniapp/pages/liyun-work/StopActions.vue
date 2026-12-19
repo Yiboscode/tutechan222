@@ -13,7 +13,7 @@
 </template>
 <script setup>
   import { toast } from './work.js';
-  import { canSimulate } from './trip.js';
+  import { canSimulate } from '../liyun-shared/trip.js';
   const props = defineProps({ row: { type: Object, required: true } });
   const emit = defineEmits(['preview']);
   function copyAddress() {

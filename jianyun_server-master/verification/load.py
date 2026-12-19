@@ -38,6 +38,8 @@ def run_load(api):
             timeout=100,
         )
         result = json.loads(report.read_text())
+        if "smoke" not in result["mode"] and result["peak_vus"] > 1:
+            assert result["p95_ms"] < 500 and result["p99_ms"] < 1000, result
         assert result["failure_rate"] == 0 and result["check_rate"] == 1 and result["cycles"] > 0, result
         assert result["peak_vus"] == (1 if phase == "smoke" else 24), result
         assert result["requests"] == result["cycles"] * 7, result

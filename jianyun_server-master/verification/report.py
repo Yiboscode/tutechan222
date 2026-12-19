@@ -309,7 +309,8 @@ def build(without_ide=False):
             "pages/liyun-shop/flow/" + part for part in ("cart", "checkout", "orders", "order-detail")
         }
         assert all(row["path"] in filled for row in walk if row.get("empty"))
-        assert len(walk) >= 36 and all(x["ok"] and min(x["rect"]["width"], x["rect"]["height"]) > 0 for x in walk)
+        assert {x["path"] for x in walk} == set(pack["routes"])
+        assert len(walk) >= pack["pages"] and all(x["ok"] and min(x["rect"]["width"], x["rect"]["height"]) > 0 for x in walk)
         assert len(live) >= 34 and all(x["box"]["width"] > 0 and x["box"]["height"] > 0 for x in live)
         assert all(
             any(x["name"].startswith(prefix) for x in live)
@@ -323,7 +324,7 @@ def build(without_ide=False):
                 "observer board",
             )
         )
-    assert rec["java"]["legacy_routes"] == 156 and rec["java"]["additional_routes"] == 19
+    assert rec["java"]["legacy_routes"] == 156 and rec["java"]["additional_routes"] == 23
     assert any(f"{rec['java']['pass']} repeated tests" in step for step in rec["profiles"]["checks"])
     burst = read(evidence("burst-results.json", "burst", rec))
     validate_burst(burst)
@@ -445,11 +446,11 @@ def build(without_ide=False):
         "__QA_DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     )
     OUTPUT.write_text(html, encoding="utf8")
-    validate_browser(data["recording"] is not None, without_ide)
+    validate_browser(data["recording"] is not None, without_ide, len(data["coverage"]))
     print("PASS", len(stages), "stages,", len(data["images"]), "screenshots;", OUTPUT)
 
 
-def validate_browser(has_recording, without_ide):
+def validate_browser(has_recording, without_ide, page_count):
     from playwright.sync_api import expect, sync_playwright
 
     group_counts = [len(g) for g in GALLERY.values()]
@@ -533,12 +534,12 @@ def validate_browser(has_recording, without_ide):
                 page.locator("#close").click()
                 expect(page.locator("#rows tr")).to_have_count(len(STAGES) - (2 if without_ide else 0))
                 page.locator("#routes-heading").click()
-                expect(page.locator("#routes li")).to_have_count(36)
+                expect(page.locator("#routes li")).to_have_count(page_count)
                 expect(page.locator("#routes")).to_contain_text("配送任务")
                 expect(page.locator("#routes")).to_contain_text("移动审批")
                 expect(page.locator("#routes li").filter(has_text="空状态")).to_have_count(0 if without_ide else 2)
                 expect(page.locator("#routes li").filter(has_text="含商品")).to_have_count(0 if without_ide else 4)
-                expect(page.locator("#routes li").filter(has_text="仅构建")).to_have_count(36 if without_ide else 0)
+                expect(page.locator("#routes li").filter(has_text="仅构建")).to_have_count(page_count if without_ide else 0)
                 for title in ("部门概览", "配送路线", "我的岗位"):
                     expect(page.locator("#routes")).to_contain_text(title)
                 if without_ide:

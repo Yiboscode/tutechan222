@@ -15,7 +15,7 @@
         <button
           v-for="kind in CODE_TYPES"
           :key="kind.id"
-          class="kind"
+          class="promo-btn kind"
           :class="{ selected: kind.id === active.id }"
           role="tab"
           :aria-selected="active.id === kind.id"
@@ -39,7 +39,7 @@
           <view class="edge tl"></view><view class="edge tr"></view> <view class="edge bl"></view
           ><view class="edge br"></view>
         </view>
-        <button class="zoom" :disabled="!file" :aria-label="'放大' + active.label" @tap="enlarge">
+        <button class="promo-btn zoom" :disabled="!file" :class="{ 'is-pending': !file }" :aria-label="'放大' + active.label" @tap="enlarge">
           <uni-icons type="search" size="15" color="#377d70" />放大
         </button>
       </view>
@@ -52,13 +52,13 @@
       <text class="usage">{{ active.use }}</text>
       <view class="perforation"></view>
       <view class="actions">
-        <button class="action" @tap="scan"
+        <button class="promo-btn action" @tap="scan"
           ><uni-icons type="scan" color="#106d60" size="18" />模拟扫码</button
         >
-        <button class="action" :disabled="!file" @tap="save"
+        <button class="promo-btn action" :disabled="!file" :class="{ 'is-pending': !file }" @tap="save"
           ><uni-icons type="download" color="#106d60" size="18" />保存二维码</button
         >
-        <button class="action primary" @tap="overlay = 'poster'"
+        <button class="promo-btn action primary" @tap="overlay = 'poster'"
           ><uni-icons type="image" color="#fff" size="18" />分享海报</button
         >
       </view>
@@ -112,7 +112,7 @@
         />
         <text class="large-name">{{ active.id === 'company' ? '澧沄臻品官方商城' : member }}</text>
         <text class="footnote">模拟数据 · 仅供预览</text>
-        <button class="action primary large-save" @tap="save">保存二维码</button>
+        <button class="promo-btn action primary large-save" @tap="save">保存二维码</button>
       </view>
     </AccountSheet>
     <PosterSheet
@@ -240,7 +240,7 @@
     color: #133e38;
     font-size: 27rpx;
     font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    button {
+    .promo-btn {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -254,15 +254,15 @@
       color: inherit;
       font-size: inherit;
     }
-    button::after {
+    .promo-btn::after {
       border: 0;
     }
-    button:active,
+    .promo-btn:active,
     .figure:active,
     .shortcut:active {
       opacity: 0.68;
     }
-    button[disabled] {
+    .promo-btn.is-pending {
       opacity: 0.55;
     }
   }

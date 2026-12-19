@@ -25,11 +25,19 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static cn.jianyun.mall.utils.Api.*;
 
 @Service
 public class CatalogService {
+    // Public browse pages only. Do not retain a priced page after the read has finished.
+    private final ConcurrentHashMap<CatalogQuery, CompletableFuture<ApiResponse<PageVo<ProductVo>>>> browsing =
+            new ConcurrentHashMap<>();
     private final DataStore db;
     private final ResponseMapper responseMapper;
     private final LocationDao locations;
@@ -122,6 +130,37 @@ public class CatalogService {
                     String category, String q,
                     int page, int size) {
         CatalogQuery query = new CatalogQuery(city, category, q, page, size);
+        if (!query.search().isBlank()) return productPage(query); // Sentinel counts each keyword search.
+        CompletableFuture<ApiResponse<PageVo<ProductVo>>> current = new CompletableFuture<>();
+        var pending = browsing.putIfAbsent(query, current);
+        if (pending != null) return awaitPage(pending);
+        try {
+            var result = productPage(query);
+            current.complete(result);
+            return result;
+        } catch (RuntimeException | java.lang.Error failure) {
+            current.completeExceptionally(failure);
+            throw failure;
+        } finally {
+            browsing.remove(query, current);
+        }
+    }
+
+    private ApiResponse<PageVo<ProductVo>> awaitPage(CompletableFuture<ApiResponse<PageVo<ProductVo>>> pending) {
+        try {
+            return pending.get(3, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException ex) {
+            if (ex.getCause() instanceof RuntimeException failure) throw failure;
+            if (ex.getCause() instanceof java.lang.Error failure) throw failure;
+        } catch (TimeoutException ex) {
+            // A stalled query must not retain all request threads.
+        }
+        throw new Api.Error("CATALOG_BUSY", "商品列表加载繁忙，请稍后重试", 503);
+    }
+
+    private ApiResponse<PageVo<ProductVo>> productPage(CatalogQuery query) {
         var result = search.read(query);
         return page(responseMapper.toViews(products.views(result.rows()), ProductVo.class), result.total(), query.page(), query.size());
     }

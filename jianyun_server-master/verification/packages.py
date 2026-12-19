@@ -1,7 +1,9 @@
 """Validate emitted Mini Program routes, referenced components and byte budgets offline."""
 
 import argparse
+import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -29,6 +31,35 @@ def verify(folder=WECHAT, write=True):
     assert routes == intended, (routes - intended, intended - routes)
     assert len(routes) == len(config["pages"]) + sum(len(p["pages"]) for p in packages)
     assert {x["pagePath"] for x in config["tabBar"]["list"]}.issubset(set(config["pages"]))
+    for tab in config["tabBar"]["list"]:
+        for name in ("iconPath", "selectedIconPath"):
+            assert (folder / tab[name]).is_file(), tab[name]
+    manifest = read(folder.parent / "mp-media.json")
+    public = manifest["origin"]
+    meta = read(folder / "project.config.json")
+    if folder == WECHAT.resolve():
+        assert public == "https://liyunzp.ltd"
+        assert public + "/mall-api" in (folder / "pages/liyun-work/work.js").read_text(encoding="utf8")
+        assert meta["setting"]["urlCheck"] is True
+        assert re.fullmatch(r"wx[a-f0-9]{16}|touristappid", meta["appid"])
+    else:
+        assert public == "https://liyunzp.ltd" or (
+            re.fullmatch(r"https://127\.0\.0\.1:\d{4,5}", public) and meta["appid"] == "touristappid"
+        )
+    media = manifest["files"]
+    assert len(media) == len({item["path"] for item in media}) and len(media) >= 100
+    for item in media:
+        rel = Path(item["path"])
+        assert not rel.is_absolute() and ".." not in rel.parts
+        assert not (folder / rel).exists()
+        source = SOURCE / rel
+        assert source.stat().st_size == item["bytes"]
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == item["sha256"], rel
+        site = SOURCE / "dist/build/h5" / rel
+        assert site.is_file() and hashlib.sha256(site.read_bytes()).hexdigest() == item["sha256"], rel
+    assert manifest["bytes"] == sum(item["bytes"] for item in media)
+    assert public + "/static/liyun/" in (folder / "mock/catalog.js").read_text(encoding="utf8")
+    assert public + "/static/liyun/reference-home/" in (folder / "pages/liyun-shop/home.js").read_text(encoding="utf8")
     assert all(
         "pages/liyun-work/" + p in routes
         for p in (
@@ -49,6 +80,28 @@ def verify(folder=WECHAT, write=True):
     def check(path):
         assert path.is_relative_to(folder) and path.is_file() and path.stat().st_size > 0, str(path)
 
+    def group_of(file):
+        entry = file.relative_to(folder).as_posix()
+        return next((r for r in roots if entry.startswith(r + "/")), "main")
+
+    # A require can only resolve synchronously inside its own package or the main
+    # package. A previously visited page must never be a prerequisite for checkout.
+    import_errors = []
+    edges = Counter()
+
+    def linked(owner, rel, extension, kind):
+        child = ((folder / rel[1:]) if rel.startswith("/") else (owner.parent / rel)).resolve()
+        if not child.suffix:
+            child = child.with_suffix(extension)
+        check(child)
+        edges[kind] += 1
+        if group_of(child) not in ("main", group_of(owner)):
+            import_errors.append(f"{owner.relative_to(folder)} -> {child.relative_to(folder)}")
+
+    for script in folder.rglob("*.js"):
+        for match in re.finditer(r"""\brequire\(\s*(['"])([./][^'"]+)\1\s*\)""", script.read_text("utf8")):
+            linked(script, match[2], ".js", "require")
+
     visited = set()
 
     def components(path):
@@ -62,6 +115,7 @@ def verify(folder=WECHAT, write=True):
         for comp in children.values():
             if comp.startswith(("plugin://", "ext://")):
                 continue
+            linked(path, comp, ".json", "components")
             child = folder / comp[1:] if comp.startswith("/") else path.parent / comp
             components(child)
 
@@ -70,9 +124,29 @@ def verify(folder=WECHAT, write=True):
             check(folder / row[key])
     for route in routes:
         components(folder / route)
+    assert min(edges["require"], edges["components"]) > 0
+    assert not import_errors, "Cross-package dependencies:\n" + "\n".join(sorted(import_errors))
+    print("PASS cold start dependencies:", dict(edges))
+    # WXSS for components rejects tag names, IDs and attribute selectors, even
+    # after Vue has appended its generated data-v class to a selector.
+    invalid_styles = {}
+    for component in visited - {folder / r for r in routes}:
+        css = component.with_suffix(".wxss")
+        if not css.is_file():
+            continue
+        text = re.sub(r"/\*.*?\*/", "", css.read_text("utf8"), flags=re.S)
+        unsupported = []
+        for selector in re.findall(r"(?:^|[{}])([^{}]+)(?=\{)", text):
+            if selector.lstrip().startswith("@") or re.fullmatch(r"\s*(?:from|to|\d+%)\s*", selector):
+                continue
+            if re.search(r"(^|[\s,>+~])(?:[a-z]+|#[\w-]+)|\[", selector):
+                unsupported.append(re.sub(r"\.data-v-[a-f0-9]+", "", selector))
+        if unsupported:
+            invalid_styles[component.name] = unsupported
+    assert not invalid_styles, invalid_styles
     # These are in a subpackage. A successful main-package build alone cannot prove they shipped.
     work = folder / "pages/liyun-work"
-    for part in ("WorkHero", "WorkNav", "ActorPicker", "StopActions", "DutyPanel", "RouteSketch", "RidePreview"):
+    for part in ("WorkHero", "WorkNav", "ActorPicker", "StopActions", "DutyPanel", "RidePreview"):
         assert (work / part).resolve() in visited, f"Missing linked component {part}"
     for page in ("index", "mine", "route", "approval", "delivery", "apply", "orders", "counter", "board", "manage"):
         linked = read(work / (page + ".json"))["usingComponents"]
@@ -81,17 +155,23 @@ def verify(folder=WECHAT, write=True):
         linked = read(work / (page + ".json"))["usingComponents"]
         assert linked.get("ride-preview") == "./RidePreview"
         assert linked.get("stop-actions") == "./StopActions"
-    assert read(work / "RidePreview.json")["usingComponents"].get("route-sketch") == "./RouteSketch"
-    assert read(work / "route.json")["usingComponents"].get("route-sketch") == "./RouteSketch"
+    shared = folder / "pages/liyun-shared"
+    for part in ("RouteSketch", "ShopSheet", "WaterQr"):
+        assert (shared / part).resolve() in visited, part
+    for owner in (work / "RidePreview", work / "route", folder / "pages/liyun-water/community", folder / "pages/liyun-water/workbench"):
+        path = read(owner.with_suffix(".json"))["usingComponents"]["route-sketch"]
+        assert (owner.parent / path).resolve() == (shared / "RouteSketch").resolve()
     for stem in ("RidePreview", "RouteSketch", "trip", "StopActions"):
-        source = (work / (stem + ".js")).read_text(encoding="utf8")
+        base = shared if stem in ("RouteSketch", "trip") else work
+        source = (base / (stem + ".js")).read_text(encoding="utf8")
         assert all(token not in source for token in ("openLocation", "getLocation", "amap.com", "callnative="))
     assets = (folder / "common/assets.js").read_text(encoding="utf8")
     for art in ("rider.svg", "office.svg", "voucher.svg", "courier.svg", "neighborhood.svg"):
-        dest = work / "static" / art
+        group = "static/ly-map" if art in ("courier.svg", "neighborhood.svg") else "pages/liyun-work/static"
+        dest = folder / group / art
         check(dest)
-        assert "/pages/liyun-work/static/" + art in assets
-        assert dest.read_bytes() == (SOURCE / "pages/liyun-work/static" / art).read_bytes(), art
+        assert "/" + group + "/" + art in assets
+        assert dest.read_bytes() == (SOURCE / group / art).read_bytes(), art
     byte_count = Counter()
     for f in folder.rglob("*"):
         if not f.is_file():
@@ -110,7 +190,11 @@ def verify(folder=WECHAT, write=True):
         "routes": sorted(routes),
         "components": len(visited) - len(routes),
         "groups": dict(sorted(byte_count.items())),
+        "dependencies": dict(sorted(edges.items())),
         "total_bytes": sum(byte_count.values()),
+        "external_files": len(media),
+        "external_bytes": manifest["bytes"],
+        "origin": public,
     }
     if write:
         dst = ROOT / "target/package-check.json"

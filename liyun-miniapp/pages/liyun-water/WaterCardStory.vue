@@ -34,7 +34,7 @@
         {{ offer.bonus }} 桶。一次购买，按实际用水逐次核销。</text
       >
       <view class="story-benefits"
-        ><text>门店履约</text><text>分次核销</text><text>{{ facts.validDays }} 天有效</text></view
+        ><text class="benefit">门店履约</text><text class="benefit">分次核销</text><text class="benefit">{{ facts.validDays }} 天有效</text></view
       >
       <image
         class="story-mascot"
@@ -225,7 +225,7 @@
     gap: 10rpx;
     margin-top: 17rpx;
   }
-  .story-benefits text {
+  .story-benefits .benefit {
     padding: 4rpx 13rpx;
     border-radius: 99rpx;
     color: #246350;

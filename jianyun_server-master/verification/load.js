@@ -12,6 +12,7 @@ if (people.length !== 24 || new Set(people.map((u) => u.token)).size !== 24)
   throw new Error('24 separate accounts required')
 const checkouts = new Counter('checkout_cycles')
 export const options = {
+  summaryTrendStats: ['avg', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   ...(smoke
     ? { vus: 1, iterations: 1 }
     : {
@@ -82,6 +83,8 @@ export function handleSummary(data) {
     requests: metrics.http_reqs.values.count,
     rps: metrics.http_reqs.values.rate,
     p95_ms: metrics.http_req_duration.values['p(95)'],
+    p99_ms: metrics.http_req_duration.values['p(99)'],
+    max_ms: metrics.http_req_duration.values.max,
     p90_ms: metrics.http_req_duration.values['p(90)'],
     failure_rate: metrics.http_req_failed.values.rate,
     check_rate: metrics.checks.values.rate,

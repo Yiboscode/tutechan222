@@ -91,6 +91,8 @@ def run_teams(api):
             timeout=110,
         )
         result = json.loads(report.read_text())
+        if "smoke" not in result["mode"] and result["peak_vus"] > 1:
+            assert result["p95_ms"] < 500 and result["p99_ms"] < 1000, result
         count = 1 if smoke else 64
         assert result["cycles"] == count and result["requests"] == 14 * count, result
         assert result["peak_vus"] == (1 if smoke else 16), result

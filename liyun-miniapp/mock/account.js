@@ -115,6 +115,9 @@ export const REWARDS = [
   },
 ];
 
+// Shared by the shop and the water service, including a cold start from either tab.
+export const waterCustomer = () => uni.getStorageSync(ACCOUNT_KEY)?.profile?.id || INITIAL.profile.id;
+
 const INITIAL = {
   profile: {
     id: 'LYZP0108',

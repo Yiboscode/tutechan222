@@ -42,8 +42,8 @@ services:
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "3"
       MALL_ENV: development
       MALL_PORT: "8802"
-      MALL_ALLOWED_ORIGINS: "http://192.0.2.10"
-      MALL_PUBLIC_BASE_URL: "http://192.0.2.10"
+      MALL_ALLOWED_ORIGINS: "https://liyunzp.ltd,https://www.liyunzp.ltd"
+      MALL_PUBLIC_BASE_URL: "https://liyunzp.ltd"
       MALL_QRCODE_MODE: link
       MALL_TEST_JDBC_URL: "jdbc:mysql://liyun-db-1215:3306/liyun_preview_1215?connectionTimeZone=UTC&tinyInt1isBit=false&sslMode=DISABLED&allowPublicKeyRetrieval=true"
       MALL_TEST_MYSQL_USER: liyun_app

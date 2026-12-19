@@ -7,7 +7,7 @@ const endpoint = process.env.LOCAL_MALL_URL
 const port = Number(process.env.LOCAL_AUTO_PORT)
 const password = fs.readFileSync(0, 'utf8')
 assert.ok(/^https:\/\/127\.0\.0\.1:\d+\/mall-api$/.test(endpoint) && port > 1024 && port < 65536)
-assert.equal(JSON.parse(fs.readFileSync('project.config.json', 'utf8')).appid, 'touristappid')
+const { key: scoped, cleanup } = require('./simulator-guard.cjs')
 const pause = (t) => new Promise((r) => setTimeout(r, t))
 const end = setTimeout(() => {
   console.error('IDE timed out')
@@ -84,7 +84,8 @@ async function run() {
       'Missing ' + name + ' on ' + d?.route + ' ' + JSON.stringify(warnings?.slice(0, 4)) + ' ' + errors.join(',')
     )
   }
-  const session = 'liyun.work.session.v1:' + endpoint
+  const session = scoped('liyun.work.session.v1:' + endpoint)
+  const label = scoped('liyun.work.label.v1')
   let previous
   try {
     for (let n = 0; n < 35; n++) {
@@ -98,9 +99,9 @@ async function run() {
       } catch {}
       await pause(400)
     }
-    previous = await mp.evaluate(function () {
-      return JSON.stringify(wx.getStorageSync('liyun.work.label.v1') || null)
-    })
+    previous = await mp.evaluate(function (label) {
+      return JSON.stringify(wx.getStorageSync(label) || null)
+    }, label)
     const login = async (actor) => {
       const result = await mp.evaluate(
         function (url, username, password, key) {
@@ -143,9 +144,15 @@ async function run() {
     await event('signer', 'input')
     await pause(650)
     await event('enable')
-    await pause(600)
-    const rect = await select('.r >>> #receiptPad')
+    let rect
+    const renderedBy = Date.now() + 8000
+    do {
+      await pause(280)
+      rect = await select('.r >>> #receiptPad')
+    } while (!rect?.width && Date.now() < renderedBy)
     if (!rect?.width) throw Error('Signature canvas not rendered')
+    assert.ok((await select('.r >>> .guide'))?.height, 'Missing signature prompt')
+    await pause(1100)
     console.log('IDE receipt canvas', Math.round(rect.width), Math.round(rect.height))
     await event('start', 'touchstart', [22, 70])
     for (const point of [
@@ -157,8 +164,21 @@ async function run() {
     ])
       await event('move', 'touchmove', point)
     await event('end', 'touchend')
-    await pause(500)
-    assert.equal(await select('.r >>> .guide'), null, 'No strokes')
+    const drawnBy = Date.now() + 4500
+    let prompt
+    do {
+      await pause(280)
+      prompt = await select('.r >>> .guide')
+    } while (prompt && Date.now() < drawnBy)
+    if (prompt) {
+      const log = await mp.evaluate(function () {
+        const pages = getCurrentPages()
+        const pad = pages[pages.length - 1].selectComponent('.r')
+        return JSON.stringify([getApp().qaTrace || [], Object.entries(pad.data).filter(([k, v]) => typeof v === 'boolean')])
+      })
+      console.log('IDE local canvas', log)
+    }
+    assert.equal(prompt, null, 'No strokes. IDE errors ' + errors.join(', '))
     await event('confirm')
     await visible('rider2 signed', 'delivery', '已送达', '.task')
     const tasks = [
@@ -232,14 +252,14 @@ async function run() {
       await mp.callWxMethod('removeStorageSync', session)
       if (previous) {
         const old = JSON.parse(previous)
-        if (old) await mp.callWxMethod('setStorageSync', 'liyun.work.label.v1', old)
-        else await mp.callWxMethod('removeStorageSync', 'liyun.work.label.v1')
+        if (old) await mp.callWxMethod('setStorageSync', label, old)
+        else await mp.callWxMethod('removeStorageSync', label)
       }
       const restored = await mp.evaluate(
-        function (key, previous) {
+        function (key, previous, label) {
           try {
             if (wx.getStorageSync(key)) return 'session still present'
-            if (previous && JSON.stringify(wx.getStorageSync('liyun.work.label.v1') || null) !== previous)
+            if (previous && JSON.stringify(wx.getStorageSync(label) || null) !== previous)
               return 'label mismatch'
             return 'restored'
           } catch (e) {
@@ -247,12 +267,13 @@ async function run() {
           }
         },
         session,
-        previous || ''
+        previous || '',
+        label
       )
       if (restored !== 'restored') throw Error('Local session restoration: ' + restored)
       console.log('Verified WeChat session restoration')
     } finally {
-      mp.disconnect()
+      try { await cleanup(mp) } finally { mp.disconnect() }
     }
   }
   fs.writeFileSync(path.join(__dirname, '../target/wechat-live.json'), JSON.stringify(report, null, 2))

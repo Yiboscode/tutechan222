@@ -47,10 +47,10 @@
         </view>
       </template>
       <text class="notice">模拟数据 · 仅在本机体验，不涉及真实注册、交易或分成</text>
-      <button class="confirm" @tap="next">{{ action }}</button>
+      <button class="visit-btn confirm" @tap="next">{{ action }}</button>
       <view class="visit-tools">
-        <button class="back" @tap="$emit('close')">返回推广码</button>
-        <button v-if="done" class="reset" @tap="$emit('reset')">重置本次模拟</button>
+        <button class="visit-btn back" @tap="$emit('close')">返回推广码</button>
+        <button v-if="done" class="visit-btn reset" @tap="$emit('reset')">重置本次模拟</button>
       </view>
     </view>
   </AccountSheet>
@@ -184,7 +184,7 @@
     line-height: 1.6;
     margin: 28rpx 0 17rpx;
   }
-  .visit button {
+  .visit .visit-btn {
     border: none;
     display: flex;
     align-items: center;
@@ -195,7 +195,7 @@
     border-radius: 0;
     font-size: 26rpx;
   }
-  .visit button::after {
+  .visit .visit-btn::after {
     border: 0;
   }
   .visit .confirm {
@@ -211,7 +211,7 @@
     justify-content: center;
     margin-top: 8rpx;
   }
-  .visit-tools button {
+  .visit-tools .visit-btn {
     height: 78rpx;
     margin: 0;
     padding: 0 35rpx;

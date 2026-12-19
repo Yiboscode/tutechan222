@@ -13,7 +13,55 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pymysql
-from localdb import ROOT, free_port, server
+from localdb import ROOT, apply_plan, fixture_plan, free_port, server
+
+
+def lock_metrics(api):
+    counters = {key.replace("lock_", "innodb_", 1): int(value) for key, value in api.query(
+        """SELECT NAME, COUNT FROM INFORMATION_SCHEMA.INNODB_METRICS WHERE STATUS='enabled' AND NAME IN
+        ('lock_deadlocks','lock_timeouts','lock_row_lock_waits','lock_row_lock_time','lock_row_lock_time_max')""")}
+    if len(counters) != 5:
+        raise AssertionError("MySQL InnoDB lock counters unavailable")
+    return counters
+
+
+def storage_metrics(api):
+    assert api.scalar("SELECT DATABASE()") == "mall_test"
+    rows = api.query("""
+        SELECT VARIABLE_NAME, VARIABLE_VALUE FROM performance_schema.global_status
+        WHERE VARIABLE_NAME IN ('Innodb_buffer_pool_reads','Innodb_buffer_pool_read_requests',
+        'Innodb_buffer_pool_write_requests','Innodb_buffer_pool_wait_free','Innodb_data_fsyncs',
+        'Innodb_data_reads','Innodb_data_writes','Innodb_log_waits','Innodb_os_log_written',
+        'Innodb_rows_inserted','Innodb_rows_updated')
+    """)
+    return {k.lower():int(v) for k, v in rows}
+
+
+def storage_delta(api, before):
+    after = storage_metrics(api)
+    stat = {k: v - before[k] for k, v in after.items()}
+    stat["buffer_mib"] = int(api.scalar("SELECT @@innodb_buffer_pool_size")) // (1024**2)
+    stat["flush_at_commit"] = int(api.scalar("SELECT @@innodb_flush_log_at_trx_commit"))
+    stat["max_connections"] = int(api.scalar("SELECT @@max_connections"))
+    options = dict(api.query("""SHOW VARIABLES WHERE Variable_name IN
+                      ('innodb_redo_log_capacity','innodb_buffer_pool_chunk_size','log_bin','version')"""))
+    for variable in ('innodb_redo_log_capacity','innodb_buffer_pool_chunk_size'):
+        if variable in options:
+            stat[variable + "_mib"] = int(options[variable]) // (1024**2)
+    stat["binlog"] = options.get("log_bin")
+    stat["processors"] = fixture_plan()
+    if stat["processors"]:
+        assert stat["binlog"] == "ON" and int(api.scalar("SELECT @@sync_binlog")) == 1
+        assert stat["flush_at_commit"] == 1
+    stat["mysql_version"] = options.get("version")
+    stat["jdbc_local_session"] = "&useLocalSessionState=true" in api.env["MALL_TEST_JDBC_URL"]
+    # Do not use cached table statistics here. They can lag the fixture by a day.
+    api.query("SET SESSION information_schema_stats_expiry = 0")
+    stat["table_mib"] = round(int(api.scalar("""
+            SELECT COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM INFORMATION_SCHEMA.TABLES
+            WHERE TABLE_SCHEMA=DATABASE()
+            """)) / (1024**2), 1)
+    return stat
 
 
 def verify_test_build():
@@ -193,7 +241,11 @@ def initialize_previous_schema(config, base):
 
 
 @contextmanager
-def application(static_dir=None, client_port=None, upgrade=False, *, flow=False, metrics_port=None, search_port=None, broker_port=None, schedule=False):
+def application(static_dir=None, client_port=None, upgrade=False, *, flow=False, metrics_port=None, search_port=None, broker_port=None, schedule=False, capacity=False, pool_limit=None):
+    if pool_limit is not None and (type(pool_limit) is not int or pool_limit not in (8,16,24,32) or not capacity):
+        raise ValueError("Explicit test pool sizes require the capacity profile")
+    plan = fixture_plan()
+    capacity = capacity or bool(plan)
     source_jar = verify_test_build()
     with server() as (base, config, env):
         port = free_port()
@@ -219,6 +271,8 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
         )
         env["LIYUN_FLOW_ENABLED"]="true" if flow or os.getenv("LIYUN_VERIFY_FLOW") == "1" else "false"
         env["LIYUN_MAINTENANCE_ENABLED"]="true" if schedule else "false"
+        if capacity:
+            env.update(SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=str(pool_limit or 16), SERVER_TOMCAT_THREADS_MAX="80")
         if metrics_port is not None:
             env.update(LIYUN_METRICS_PORT=str(int(metrics_port)), MANAGEMENT_SERVER_ADDRESS="127.0.0.1")
         if search_port is not None:
@@ -229,6 +283,10 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
                        SPRING_RABBITMQ_PORT=str(int(broker_port)), SPRING_RABBITMQ_USERNAME="sandbox",
                        SPRING_RABBITMQ_PASSWORD=secrets.token_hex(16))
         cmd = ["java", "-Dfile.encoding=UTF-8", "-Xmx512m", "-jar", str(jar)]
+        if capacity:
+            cores = len(plan["java"]) if plan else 2
+            cmd[1:1] = [f"-XX:ActiveProcessorCount={cores}", "-Xms192m"]
+            cmd[cmd.index("-Xmx512m")] = "-Xmx704m"
         log = base / "java.log"
         with log.open("wb") as out:
             try:
@@ -238,6 +296,16 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
                     subprocess.run(
                         [*cmd, operation], cwd=base, stdout=out, stderr=out, env=env, timeout=90, check=True
                     )
+                if capacity:
+                    # Use the packaged SQL rather than any workspace copy. Older releases are still testable.
+                    with zipfile.ZipFile(jar) as packed:
+                        key = "BOOT-INF/classes/mall-db/004-catalog.sql"
+                        if key in packed.namelist():
+                            assert config["host"] == "127.0.0.1" and config["database"] == "mall_test"
+                            with pymysql.connect(**config) as db, db.cursor() as cur:
+                                cur.execute("SELECT @@datadir")
+                                assert Path(cur.fetchone()[0]).resolve() == (base / "data").resolve()
+                                cur.execute(packed.read(key).decode("utf8"))
                 args = [*cmd, "--server.address=127.0.0.1"]
                 if static_dir:
                     args.append(
@@ -247,6 +315,7 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
                     api = Mall(port, db, env["MALL_SEED_PASSWORD"], base, env)
                     proc = subprocess.Popen(args, cwd=base, stdout=out, stderr=out, env=env)
                     try:
+                        apply_plan(proc, "java")
                         for _ in range(300):
                             if proc.poll() is not None:
                                 raise RuntimeError("Local Java server exited")
@@ -268,13 +337,19 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
                                 api.scalar("""SELECT COUNT(*) FROM information_schema.tables
                                WHERE table_schema=DATABASE() AND table_name IN
                                ('work_staff','work_actions','work_budgets','work_applications','work_payment_drafts',
-                                'delivery_proofs','work_attachments')""")
-                                == 7
+                                'delivery_proofs','work_attachments','work_files')""")
+                                == 8
                             )
                             api.passed(
-                                "Additive startup from the previous project schema preserves a pre-existing setting and creates all seven work tables"
+                                "Additive startup from the previous project schema preserves a pre-existing setting and creates all eight work tables"
                             )
+                        before = lock_metrics(api)
                         yield api
+                        after = lock_metrics(api)
+                        locks = {k: after[k] - v for k, v in before.items() if not k.endswith("_max")}
+                        locks["instance_max_ms"] = after["innodb_row_lock_time_max"]
+                        print("InnoDB " + json.dumps(locks), flush=True)
+                        assert locks["innodb_deadlocks"] == locks["innodb_timeouts"] == 0, locks
                     finally:
                         if proc.poll() is None:
                             proc.terminate()

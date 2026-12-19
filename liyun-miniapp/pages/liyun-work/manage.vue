@@ -188,7 +188,7 @@
 <script setup>
   import { ref } from 'vue';
   import { onHide, onLoad } from '@dcloudio/uni-app';
-  import ShopSheet from './ShopSheet.vue';
+  import ShopSheet from '../liyun-shared/ShopSheet.vue';
   import { roles, dutyLabels, dateText, money, parseCents } from './model.js';
   import { useWork, confirm, request, path, toast } from './work.js';
   import Identity from './Identity.vue';

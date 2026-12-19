@@ -1,4 +1,6 @@
 import os,sys,json,time,re
+from io import BytesIO
+from PIL import Image,ImageStat
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
@@ -33,6 +35,9 @@ class Studio:
  def go(self,path):
   self.page.goto(self.base+'/'+path.lstrip('/'),wait_until='domcontentloaded')
   self.page.locator('uni-page-body:visible').last.wait_for(state='visible')
+  # The shell can mount while a lazy page still shows its loading spinner.
+  self.page.wait_for_function("""() => [...document.querySelectorAll('uni-page-body')].some(
+    el => el.offsetWidth && (el.innerText.trim().length>1 || el.querySelector('uni-image,video')))""",timeout=10000)
   self.page.wait_for_timeout(200)
   return self.page
  def shot(self,group,title,kind='页面',delay=300,**kwargs):
@@ -40,7 +45,16 @@ class Studio:
   p.wait_for_timeout(delay)
   i=len(self.items)+1
   pc=self.out/f'{i:03}.png'
-  p.screenshot(path=pc,animations='disabled',timeout=12000,**kwargs)
+  # Capture only a rendered frame. Keep blank or stuck loads as test failures.
+  for attempt in range(4):
+   data=p.screenshot(animations='disabled',timeout=12000,**kwargs)
+   with Image.open(BytesIO(data)) as image:
+    if max(ImageStat.Stat(image.convert('RGB').resize((96,160))).stddev)>2:
+     pc.write_bytes(data)
+     break
+   p.wait_for_timeout(220)
+  else:
+   raise AssertionError((self.key,title,p.url,'blank after four frames'))
   row=dict(key=self.key,no=i,group=group,title=title,kind=kind,file=pc.name,url=p.url.removeprefix(self.base),text=p.locator('body').inner_text()[:4500])
   self.items.append(row);self.save()
   print(self.key,i,group,title,kind,flush=True)

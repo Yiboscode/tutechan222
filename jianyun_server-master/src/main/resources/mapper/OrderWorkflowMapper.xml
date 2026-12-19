@@ -36,9 +36,8 @@
         WHERE s.id=#{store} AND s.active=1 AND c.active=1 AND city.active=1 AND s.city_id=#{city} AND s.community_id=#{community}
     </select>
 
-    <select id="hasActiveCommunity" resultType="int">
-        SELECT 1 FROM communities co JOIN cities ci ON ci.id=co.city_id
-        WHERE co.id=#{community} AND ci.id=#{city} AND ci.active=1 AND co.active=1
+    <select id="lockInventoryActor" resultType="string">
+        SELECT id FROM users WHERE id=#{actor} FOR SHARE
     </select>
 
     <select id="lockProductStock" resultType="long">
@@ -46,7 +45,9 @@
     </select>
 
     <select id="approvedProduct" resultType="map">
-        SELECT * FROM products WHERE id=#{productId} AND status='approved'
+        SELECT p.id, p.kind, p.merchant_id, p.city_id, p.name, p.price_cents, p.stock,
+               (SELECT m.id FROM merchants m WHERE m.id=p.merchant_id AND m.status='approved') AS active_merchant
+        FROM products p WHERE p.id=#{productId} AND p.status='approved'
         <if test="lock">FOR UPDATE</if>
     </select>
 
@@ -226,16 +227,15 @@
         INSERT INTO inventory VALUES(#{id},#{productId},#{delta},#{beforeStock},#{afterStock},#{reason},#{actorId},#{orderId},#{createdAt})
     </insert>
 
-    <select id="activeAddress" resultType="map">
-        SELECT * FROM addresses WHERE id=#{addressId} AND user_id=#{userId} AND active=1
-    </select>
-
-    <select id="activeCommunityStoreId" resultType="string">
-        SELECT id FROM stores WHERE community_id=#{communityId} AND active=1
-    </select>
-
-    <select id="approvedMerchantExists" resultType="int">
-        SELECT 1 FROM merchants WHERE id=#{merchantId} AND status='approved'
+    <select id="checkoutDestination" resultType="map">
+        SELECT a.*, u.sales_user_id AS buyer_sales, u.referrer_id AS buyer_parent,
+               ci.id AS area_open,
+               (SELECT s.id FROM stores s WHERE s.community_id=a.community_id AND s.active=1) AS area_store
+        FROM addresses a
+        JOIN users u ON u.id=a.user_id AND u.active=1
+        LEFT JOIN communities co ON co.id=a.community_id AND co.city_id=a.city_id AND co.active=1
+        LEFT JOIN cities ci ON ci.id=co.city_id AND ci.active=1
+        WHERE a.id=#{addressId} AND a.user_id=#{userId} AND a.active=1
     </select>
 
     <insert id="insertRuleSnapshot">
@@ -270,10 +270,6 @@
     <insert id="insertIdempotency">
         INSERT INTO idempotency VALUES(#{scope},#{userId},#{key},#{hash},#{response},#{createdAt})
     </insert>
-
-    <select id="findUserReferral" resultType="map">
-        SELECT referrer_id,sales_user_id FROM users WHERE id=#{userId}
-    </select>
 
     <select id="leveledReferrerId" resultType="string">
         SELECT id FROM users WHERE id=#{userId} AND tier IS NOT NULL

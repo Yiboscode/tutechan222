@@ -15,7 +15,7 @@
         ><view class="grow"
           ><text>{{ item.name }}</text>
           <text class="mini">{{ money(item.price_cents) }} × {{ item.quantity }}</text></view
-        ><text>{{ money(item.price_cents * item.quantity) }}</text>
+        ><text class="work-value">{{ money(item.price_cents * item.quantity) }}</text>
       </view>
       <view v-if="row.tracking_no" class="sub"
         ><text selectable>{{ row.carrier_code }} · {{ row.tracking_no }}</text></view
@@ -31,12 +31,12 @@
         ><text class="cost">{{ money(row.total_cents) }}</text></view
       >
       <view v-if="row.status === 'pending_payment'" class="dock">
-        <button :disabled="busy" class="btn plain" @tap="act(row, 'cancel')">取消订单</button>
-        <button :disabled="busy" class="btn" @tap="act(row, 'pay')">去付款</button>
+        <button :disabled="busy" :class="{ 'is-busy': busy }" class="btn plain" @tap="act(row, 'cancel')">取消订单</button>
+        <button :disabled="busy" :class="{ 'is-busy': busy }" class="btn" @tap="act(row, 'pay')">去付款</button>
       </view>
       <button
         v-else-if="canReceive(row)"
-        :disabled="busy"
+        :disabled="busy" :class="{ 'is-busy': busy }"
         class="btn gap"
         @tap="act(row, 'receive')"
         >确认收货</button
@@ -54,6 +54,9 @@
         >评价订单</button
       >
       <text v-else-if="row.review" class="sub">已评价 · {{ row.review.rating }} 星</text>
+      <button v-if="row.kind !== 'ticket' && ['shipped','delivered','completed'].includes(row.status)
+        && (row.tracking_no || row.carrier_code === 'community' || ['water','gift'].includes(row.kind))"
+        class="btn plain gap" :disabled="busy" :class="{ 'is-busy': busy }" @tap="act(row, 'tracking')">查看物流</button>
       <ReceiptDetails
         v-if="
           (row.status === 'delivered' || row.status === 'completed') &&
@@ -62,7 +65,7 @@
         :row="row" :local="preview()"
       />
     </view>
-    <button v-if="more" class="btn plain" :disabled="busy" @tap="$emit('more')">更多订单</button>
+    <button v-if="more" class="btn plain" :disabled="busy" :class="{ 'is-busy': busy }" @tap="$emit('more')">更多订单</button>
   </view>
 </template>
 <script setup>
@@ -76,6 +79,7 @@
   const kinds = { water: '社区订水', ticket: '电子水票', goods: '土特产', gift: '赠水' };
 </script>
 <style scoped lang="scss">
+  $work-component: true;
   @import './work.scss';
   .work.order-list {
     min-height: 0;

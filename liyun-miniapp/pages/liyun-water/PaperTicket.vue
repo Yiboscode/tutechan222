@@ -23,7 +23,7 @@
     />
     <button
       v-if="ticket.status === 'issued'"
-      class="paper-ticket-save"
+      class="paper-ticket-save" :class="{ 'is-pending': !file }"
       :disabled="!file"
       @tap="save"
     >保存正反面票样</button>
@@ -110,7 +110,7 @@ function save() {
   font-size: 26rpx;
 }
 
-.paper-ticket-save[disabled] {
+.paper-ticket-save.is-pending {
   background: #eaf5f9;
   color: #557b8b;
 }

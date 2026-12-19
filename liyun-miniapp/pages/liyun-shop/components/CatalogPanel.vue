@@ -16,7 +16,7 @@
         </text>
         <view class="catalog-switch" aria-label="切换商品布局" @tap="grid = !grid">
           <uni-icons v-if="grid" type="list" size="18" color="#426a62" />
-          <view v-else class="catalog-grid-icon"><view /><view /><view /><view /></view>
+          <view v-else class="catalog-grid-icon"><view class="catalog-cell" /><view class="catalog-cell" /><view class="catalog-cell" /><view class="catalog-cell" /></view>
         </view>
         <text class="catalog-option" :class="{ active: filterActive }" @tap="openFilters">筛选</text>
       </view>
@@ -255,7 +255,7 @@ function buy(selection) {
 .catalog-trigger, .catalog-switch { padding: 10rpx 2rpx; }
 .catalog-cart { padding: 8rpx 0 8rpx 8rpx; }
 .catalog-grid-icon { width: 29rpx; height: 29rpx; display: grid; gap: 3rpx; grid-template-columns: repeat(2, 1fr); }
-.catalog-grid-icon view { border: 2rpx solid #426a62; border-radius: 2rpx; }
+.catalog-grid-icon .catalog-cell { border: 2rpx solid #426a62; border-radius: 2rpx; }
 .search-pill { height: 67rpx; border-radius: 36rpx; background: #f4f4f4; padding: 0 16rpx; color: #8b8b8b; font-size: 25rpx; }
 .catalog-clear { color: #eb3722; font-size: 23rpx; }
 .catalog-toolbar { padding: 10rpx 24rpx 8rpx; min-height: 66rpx; gap: 10rpx; }
@@ -274,10 +274,10 @@ function buy(selection) {
 .drawer-head { position: absolute; right: 12rpx; top: 10rpx; z-index: 2; }
 .filter-body { padding: 27rpx 24rpx; }
 .filter-price { margin: 20rpx 0 35rpx; }
-.filter-price input { width: 100%; min-width: 0; height: 69rpx; padding: 0 15rpx; border: 0; background: #f4f4f4; border-radius: 20rpx; }
+.filter-price .ly-form-input { width: 100%; min-width: 0; height: 69rpx; padding: 0 15rpx; border: 0; background: #f4f4f4; border-radius: 20rpx; }
 .filter-types { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14rpx; margin-top: 20rpx; }
 .filter-types .ly-chip { justify-content: center; text-align: center; border-radius: 13rpx; min-height: 62rpx; padding: 0 7rpx; }
 .filter-types .ly-chip-active { color: #e8321e; background: #ffecea; }
 .filter-actions { margin-top: auto; padding: 20rpx 24rpx calc(13rpx + env(safe-area-inset-bottom)); }
-.filter-actions button { border-radius: 13rpx; min-height: 76rpx; }
+.filter-actions .ly-button { border-radius: 13rpx; min-height: 76rpx; }
 </style>

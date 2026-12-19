@@ -11,11 +11,15 @@ import time
 from urllib.parse import quote, urlencode
 from zipfile import ZipFile
 from ui_delta import entries, WEB
+from ip_harness import PUBLIC
+from urllib.parse import urlsplit
 
 
 class Published:
     def __init__(self):
-        self.client = http.client.HTTPConnection("192.0.2.10", timeout=16)
+        target = urlsplit(PUBLIC)
+        connect = http.client.HTTPSConnection if target.scheme == "https" else http.client.HTTPConnection
+        self.client = connect(target.hostname, timeout=16)
 
     def read(self, route, mime=None):
         for attempt in range(3):
@@ -49,7 +53,7 @@ class Published:
 
 def check(release, full=False):
     sha = lambda data:hashlib.sha256(data).hexdigest()
-    checks=dict(utc=datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+    checks=dict(origin=PUBLIC,utc=datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
                 archive=release.name, sha256=sha(release.read_bytes()))
     site=Published()
     try:

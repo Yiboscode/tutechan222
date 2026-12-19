@@ -33,7 +33,7 @@
           <text class="guide-note">选型时量出放置位置的宽度和高度，并给抽水器、换桶和接杯留出空间。外部尺寸以商品标注为准。</text>
           <text class="guide-note">饮用人数少时优先选择更容易搬动和更换的容量；集中饮水时比较单桶体积与补水频率。</text>
           <view v-if="capacity === 12500 || capacity === 15000" class="guide-size-illustration">
-            <image :src="reference + 'barrel-size.jpg'" mode="widthFix" /><text class="guide-copy">参考页面的 12.5 L / 15 L 包装尺寸示意。</text>
+            <image class="guide-size-image" :src="reference + 'barrel-size.jpg'" mode="widthFix" /><text class="guide-copy">参考页面的 12.5 L / 15 L 包装尺寸示意。</text>
           </view>
         </template>
       </view>
@@ -105,5 +105,5 @@ function toggle(id) {
 .guide-scene-copy { padding: 12rpx; }
 .guide-capacity { margin-bottom: 14rpx; padding: 17rpx; background: #eff7f2; border-radius: 14rpx; gap: 15rpx; }
 .guide-size-illustration { margin-top: 20rpx; }
-.guide-size-illustration image { display: block; width: 100%; }
+.guide-size-illustration .guide-size-image { display: block; width: 100%; }
 </style>

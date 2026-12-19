@@ -568,7 +568,7 @@
   import WaterCardGallery from './WaterCardGallery.vue';
   import WaterCardStory from './WaterCardStory.vue';
   import WaterReferencePack from './WaterReferencePack.vue';
-  import WaterQr from './WaterQr.vue';
+  import WaterQr from '../liyun-shared/WaterQr.vue';
   import WaterScope from './WaterScope.vue';
   import {
     requestKey,

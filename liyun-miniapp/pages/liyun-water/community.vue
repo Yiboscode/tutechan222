@@ -272,9 +272,9 @@
   // #ifdef H5
   showMapActions = !!window.__LIYUN_OFFLINE_PREVIEW__;
   // #endif
-  import ShopSheet from '../liyun-work/ShopSheet.vue';
-  import RouteSketch from '../liyun-work/RouteSketch.vue';
-  import { makeTrip } from '../liyun-work/trip.js';
+  import ShopSheet from '../liyun-shared/ShopSheet.vue';
+  import RouteSketch from '../liyun-shared/RouteSketch.vue';
+  import { makeTrip } from '../liyun-shared/trip.js';
   const samplePlaces = ['云栖苑 2 栋 1208', '栖云里 3 栋 502', '滨河路 8 号前台'];
   const picking = ref(false), pickedAddress = ref(samplePlaces[0]);
   function placeSample() {

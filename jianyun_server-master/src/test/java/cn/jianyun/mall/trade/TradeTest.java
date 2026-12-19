@@ -51,18 +51,35 @@ class TradeTest {
         assertThat(TradeOrderStatusEnum.isDelivered(tradeStatus("refund_pending"))).isFalse();
     }
 
+    @Test void cancellationTakesTheInventoryActorBeforeAnyProduct() {
+        var products = mock(ProductMapper.class);
+        var workflow = mock(OrderWorkflowMapper.class);
+        var handler = new TradeProductSkuOrderHandler(products, workflow);
+        var order = new Order();
+        order.setId("order");
+        order.setUserId("buyer");
+        when(workflow.lockInventoryActor("buyer")).thenReturn("buyer");
+        when(workflow.lockProductStock(anyString())).thenReturn(8L);
+        when(products.updateStockIncr(anyString(), eq(1L), anyLong())).thenReturn(1);
+        handler.afterCancelOrder(order, List.of(map("product_id","b","quantity",1), map("product_id","a","quantity",1)));
+        var calls = inOrder(workflow);
+        calls.verify(workflow).lockInventoryActor("buyer");
+        calls.verify(workflow).lockProductStock("a");
+        calls.verify(workflow).lockProductStock("b");
+    }
+
     @Test void insufficientStockNeverWritesALedgerRow() {
         var products = mock(ProductMapper.class);
         var workflow = mock(OrderWorkflowMapper.class);
-        when(workflow.lockProductStock("sku")).thenReturn(1L);
         var handler = new TradeProductSkuOrderHandler(products, workflow);
         Order order = new Order();
         order.setUserId("customer");
         order.setId("order");
-        assertThatThrownBy(() -> handler.beforeOrderCreate(order, List.of(map("product_id", "sku", "quantity", 2))))
+        assertThatThrownBy(() -> handler.beforeOrderCreate(order, List.of(map("product_id", "sku", "quantity", 2)),java.util.Map.of("sku",1L)))
                 .isInstanceOf(Api.Error.class).hasMessageContaining("库存不足");
         verify(products).updateStockDecr(eq("sku"), eq(2L), anyLong());
-        verify(workflow).lockProductStock("sku");
+        assertThatThrownBy(() -> handler.beforeOrderCreate(order,List.of(map("product_id","sku","quantity",1)),java.util.Map.of()))
+                .isInstanceOf(Api.Error.class).hasMessageContaining("缺少订单库存记录");
         verifyNoMoreInteractions(workflow);
     }
 }

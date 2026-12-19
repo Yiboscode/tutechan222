@@ -9,60 +9,14 @@ export interface StoredMedia {
   uploadedAt: string
 }
 
-interface Entry extends StoredMedia {
-  resource: string
-  recordId: string
-}
-
 export const mediaAccept = '.png,.jpg,.jpeg,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv'
 export const maximumFileSize = 12 * 1024 * 1024
 export const maximumRecordFiles = 10
 
-const databaseName = 'liyun.admin.record-media'
-const storeName = 'attachments'
-const lookupIndex = 'record'
-let connection: Promise<IDBDatabase> | undefined
-
-function openDatabase() {
-  if (connection) return connection
-  connection = new Promise<IDBDatabase>((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('当前浏览器无法保存本机附件'))
-      return
-    }
-    const request = indexedDB.open(databaseName, 1)
-    request.onupgradeneeded = () => {
-      const store = request.result.createObjectStore(storeName, { keyPath: 'id' })
-      store.createIndex(lookupIndex, ['resource', 'recordId'])
-    }
-    request.onsuccess = () => {
-      const db = request.result
-      db.onversionchange = () => { db.close(); connection = undefined }
-      resolve(db)
-    }
-    request.onerror = () => reject(request.error ?? new Error('无法打开本机附件库'))
-    request.onblocked = () => reject(new Error('请关闭正在占用附件库的后台标签页后重试'))
-  }).catch(error => {
-    connection = undefined
-    throw error
-  })
-  return connection
-}
-
-function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('附件操作失败'))
-  })
-}
-
-function transactionDone(transaction: IDBTransaction) {
-  return new Promise<void>((resolve, reject) => {
-    transaction.oncomplete = () => resolve()
-    transaction.onabort = () => reject(transaction.error ?? new Error('附件操作已取消'))
-    transaction.onerror = () => reject(transaction.error ?? new Error('附件无法保存'))
-  })
-}
+// Sample business records have no authenticated owner. Never persist or auto-upload a visitor's documents.
+// Previously stored browser files are left untouched.
+const session = new Map<string, StoredMedia[]>()
+const recordKey = (resource: string, id: string) => JSON.stringify([resource, id])
 
 const images = {
   png: 'image/png',
@@ -111,66 +65,28 @@ async function classify(file: File) {
 }
 
 export async function listRecordMedia(resource: string, recordId: string): Promise<StoredMedia[]> {
-  const db = await openDatabase()
-  const transaction = db.transaction(storeName, 'readonly')
-  const request = transaction.objectStore(storeName).index(lookupIndex).getAll([resource, recordId])
-  const rows = await requestResult(request) as Entry[]
-  return rows.sort((left, right) => right.uploadedAt.localeCompare(left.uploadedAt))
+  return [...(session.get(recordKey(resource, recordId)) || [])]
 }
 
 export async function addRecordMedia(resource: string, recordId: string, file: File): Promise<StoredMedia> {
   if (!resource || !recordId) throw new Error('请先保存业务记录，再添加附件')
   const { kind, mime } = await classify(file)
-  const db = await openDatabase()
-  const entry: Entry = {
-    id: localId(),
-    resource,
-    recordId,
-    name: file.name,
-    kind,
-    mime,
-    blob: file.slice(0, file.size, mime),
-    uploadedAt: new Date().toISOString()
+  const key = recordKey(resource, recordId)
+  const existing = session.get(key) || []
+  if (existing.length >= maximumRecordFiles) throw new Error('每条记录最多暂存 10 个附件')
+  const used = Array.from(session.values()).flat().reduce((sum, item) => sum + item.blob.size, 0)
+  if (used + file.size > 48 * 1024 * 1024) throw new Error('本次预览附件已达 48 MB，请先移除部分文件')
+  const entry: StoredMedia = {
+    id: localId(), name: file.name, kind, mime,
+    blob: file.slice(0, file.size, mime), uploadedAt: new Date().toISOString()
   }
-  const transaction = db.transaction(storeName, 'readwrite')
-  const done = transactionDone(transaction)
-  const store = transaction.objectStore(storeName)
-  const countRequest = store.index(lookupIndex).count([resource, recordId])
-  const write = new Promise<void>((resolve, reject) => {
-    countRequest.onerror = () => reject(countRequest.error)
-    countRequest.onsuccess = () => {
-      if (countRequest.result >= maximumRecordFiles) {
-        reject(new Error('每条记录最多保存 10 个本机附件'))
-        return
-      }
-      const task = store.add(entry)
-      task.onsuccess = () => resolve()
-      task.onerror = () => reject(task.error ?? new Error('附件无法保存'))
-    }
-  })
-  await Promise.all([write, done])
+  session.set(key, [entry, ...existing])
   return entry
 }
 
 export async function removeRecordMedia(resource: string, recordId: string, mediaId: string): Promise<void> {
-  const db = await openDatabase()
-  const transaction = db.transaction(storeName, 'readwrite')
-  const done = transactionDone(transaction)
-  const store = transaction.objectStore(storeName)
-  const read = store.get(mediaId)
-  const write = new Promise<void>((resolve, reject) => {
-    read.onerror = () => reject(read.error)
-    read.onsuccess = () => {
-      const current: Entry | undefined = read.result
-      if (!current || current.resource !== resource || current.recordId !== recordId) {
-        reject(new Error('没有找到这条记录的附件'))
-        return
-      }
-      const task = store.delete(mediaId)
-      task.onsuccess = () => resolve()
-      task.onerror = () => reject(task.error)
-    }
-  })
-  await Promise.all([write, done])
+  const key = recordKey(resource, recordId)
+  const items = session.get(key)
+  if (!items?.some(item => item.id === mediaId)) throw new Error('没有找到这条记录的附件')
+  session.set(key, items.filter(item => item.id !== mediaId))
 }
-

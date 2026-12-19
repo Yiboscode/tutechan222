@@ -27,7 +27,7 @@ def build(folder):
     manifest.write_text(raw, 'utf8')
     npm = 'npm.cmd' if os.name == 'nt' else 'npm'
     env = {k: v for k, v in os.environ.items() if not k.startswith('SHOPRO_')}
-    subprocess.run([npm, 'ci', '--no-audit', '--no-fund'], cwd=work, env=env, check=True)
+    subprocess.run([npm, 'ci', '--prefer-offline', '--no-audit', '--no-fund'], cwd=work, env=env, check=True)
     subprocess.run([npm, 'run', 'build:h5'], cwd=work, env=env, check=True)
     return work / 'dist/build/h5'
 
@@ -52,7 +52,10 @@ def publish(source, dest, origin):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output',type=Path,default=ROOT/'output/preview/public')
     parser.add_argument('--origin', default='http://127.0.0.1:18618', help='Public origin for QR code')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        publish(build(Path(temp)), ROOT / 'output/preview/public', args.origin)
+        if args.origin not in ('https://liyunzp.ltd','http://127.0.0.1:18618'):
+            raise ValueError('Only the preview and the registered host are supported')
+        publish(build(Path(temp)), args.output, args.origin)

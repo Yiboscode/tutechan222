@@ -681,6 +681,13 @@ def live_commerce(browser, api):
         hit(p, "我的订单")
         visible(p, "ems · EX12345678")
         card = order_card(p, api, order)
+        for _ in range(2):
+            card.get_by_text("查看物流", exact=True).click()
+            visible(p, "模拟数据，仅展示订单履约进度")
+            visible(p, "邮政 EMS")
+            capture(p, "30-buyer-tracking")
+            hit(p, "关闭")
+            expect(p.get_by_text("物流进度", exact=True)).to_have_count(0)
         card.get_by_text("确认收货", exact=True).click()
         confirm(p)
         expect(card.get_by_text("评价订单", exact=True)).to_be_visible()

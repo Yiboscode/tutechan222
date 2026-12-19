@@ -135,7 +135,8 @@ class Art:
 
     def image(self, file, x, y, width):
         self.n += 1
-        code = (ART / (file + ".svg")).read_text(encoding="utf-8")
+        art = BASE / "liyun-miniapp/static/ly-map" if file in ("neighborhood", "courier") else ART
+        code = (art / (file + ".svg")).read_text(encoding="utf-8")
         sw, _height = map(int, re.search('viewBox="0 0 (\\d+) (\\d+)"', code).groups())
         code = code.split(">", 1)[1].split("</svg>")[0]
         wheel = re.search(r'<g id="wheel">(.+?)</g>', code, re.DOTALL)

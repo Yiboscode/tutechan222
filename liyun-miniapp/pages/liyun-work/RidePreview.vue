@@ -10,7 +10,7 @@
       </view>
       <view class="ride-art">
         <RouteSketch :trip="trip" :position="elapsed > 0 ? position : null" />
-        <view class="ride-meter"><view :style="{ width: position.percent + '%' }"></view></view>
+        <view class="ride-meter"><view class="ride-progress" :style="{ width: position.percent + '%' }"></view></view>
       </view>
       <view class="ride-state">
         <view class="ride-direction">
@@ -42,16 +42,16 @@
       </view>
       <text class="ride-note">路线和里程为模拟数据，不使用定位，不会自动签到。</text>
       <view class="ride-controls">
-        <button class="ride-exit" @tap="close">返回任务</button>
-        <button class="ride-play" @tap="toggle">{{ control }}</button>
+        <button class="ride-control ride-exit" @tap="close">返回任务</button>
+        <button class="ride-control ride-play" @tap="toggle">{{ control }}</button>
       </view>
     </view>
   </view>
 </template>
 <script setup>
   import { computed, onUnmounted, ref } from 'vue';
-  import { TRIP_MS, makeTrip, locationAt } from './trip.js';
-  import RouteSketch from './RouteSketch.vue';
+  import { TRIP_MS, makeTrip, locationAt } from '../liyun-shared/trip.js';
+  import RouteSketch from '../liyun-shared/RouteSketch.vue';
 
   const props = defineProps({ row: { type: Object, required: true } });
   const emit = defineEmits(['close']);
@@ -152,7 +152,7 @@
     font-weight: 700;
     font-size: 35rpx;
   }
-  .ride-controls button,
+  .ride-controls .ride-control,
   .ride-close {
     display: flex;
     align-items: center;
@@ -172,7 +172,7 @@
     height: 70rpx;
     border-radius: 100%;
   }
-  .ride-controls button:after,
+  .ride-controls .ride-control:after,
   .ride-close:after {
     border: 0;
   }
@@ -185,7 +185,7 @@
     height: 7rpx;
     background: #dbede6;
   }
-  .ride-meter view {
+  .ride-meter .ride-progress {
     height: 100%;
     background: #00967c;
     transition: width 0.1s linear;
@@ -281,7 +281,7 @@
     gap: 18rpx;
     margin-top: 24rpx;
   }
-  .ride-controls button {
+  .ride-controls .ride-control {
     min-height: 87rpx;
     flex: 1;
   }
@@ -290,7 +290,7 @@
     background: #047c68;
     flex: 1.55;
   }
-  .ride-controls button:active {
+  .ride-controls .ride-control:active {
     opacity: 0.78;
   }
 </style>

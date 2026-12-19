@@ -1,4 +1,4 @@
-"""Exercise our packaged storefront at its published IP with disposable browser data.
+"""Exercise our packaged storefront at a fixed preview address with disposable browser data.
 No user profile, real credentials, remote submissions, proxied page substitutions or domain redirects.
 """
 from collections import Counter
@@ -8,9 +8,15 @@ from http.server import ThreadingHTTPServer
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 import threading
+import os
 from ui_delta import entries
 
-PUBLIC = "http://192.0.2.10"
+PREVIEW_TARGETS = {
+    "ip": "http://192.0.2.10",
+    "domain": "https://liyunzp.ltd",
+    "www": "https://www.liyunzp.ltd",
+}
+PUBLIC = PREVIEW_TARGETS[os.environ.get("LY_PREVIEW_TARGET", "domain")]
 
 
 def utc():
@@ -19,7 +25,7 @@ def utc():
 
 @contextmanager
 def client_target(release, public=False):
-    """Keep existing tests local by default. The only external target is the approved preview IP."""
+    """Keep existing tests local by default. The only external target is the selected preview host."""
     with ZipFile(release) as archive:
         known = entries(archive)
         if public:
@@ -76,7 +82,7 @@ class BrowserProbe:
         path = urlsplit(response.url).path
         self.responses[str(response.status)] += 1
         if not response.url.startswith(self.site + "/"):
-            self.issues.append(("non-IP destination", path[:96]))
+            self.issues.append(("unapproved destination", path[:96]))
         if response.status >= 400:
             self.issues.append((response.status, path[:96]))
         if response.request.resource_type == "document":

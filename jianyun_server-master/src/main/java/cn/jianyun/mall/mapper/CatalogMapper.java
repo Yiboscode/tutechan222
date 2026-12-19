@@ -20,6 +20,10 @@ public interface CatalogMapper {
     List<Map<String, Object>> merchantNames(@Param("ids") Set<Object> ids);
     List<Map<String, Object>> mediaByIds(@Param("ids") Set<Object> ids);
 
+    boolean hasBrowseIndexes();
+    List<Map<String, Object>> browseGoods(@Param("city") String city, @Param("category") String category, @Param("limit") int limit,
+                                          @Param("offset") long offset);
+    long countVisibleGoods(@Param("city") String city, @Param("category") String category);
     Integer healthCheck();
 
     List<Map<String, Object>> publicStores(@Param("cityFilter") Object cityFilter,

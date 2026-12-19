@@ -1,10 +1,9 @@
 import { computed, ref } from 'vue';
-import { ACCOUNT_KEY, SELECTED_ADDRESS_KEY } from '@/mock/account.js';
+import { SELECTED_ADDRESS_KEY, waterCustomer } from '@/mock/account.js';
 import { water, waterCities, waterCommunities, waterStores } from '@/mock/water.js';
 
 const authKey = 'liyun.water.consent';
-const defaultCustomer = 'LYZP0108';
-export const waterCustomer = () => uni.getStorageSync(ACCOUNT_KEY)?.profile?.id || defaultCustomer;
+export { waterCustomer };
 export const isWaterAuthorized = () => uni.getStorageSync(authKey) === waterCustomer();
 export const grantWaterAuthorization = () => uni.setStorageSync(authKey, waterCustomer());
 export const savedWaterAddress = () => uni.getStorageSync(SELECTED_ADDRESS_KEY)?.detail || '';

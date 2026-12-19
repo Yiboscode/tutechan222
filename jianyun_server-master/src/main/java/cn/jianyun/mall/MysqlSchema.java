@@ -23,7 +23,7 @@ import java.util.Set;
 @ConditionalOnProperty(name = "mall.mysql-check-schema", havingValue = "true")
 class MysqlSchema {
     private static final Set<String> WORK_TABLES = Set.of("work_staff", "work_budgets", "work_applications",
-            "work_actions", "work_payment_drafts", "delivery_proofs", "work_attachments");
+            "work_actions", "work_payment_drafts", "delivery_proofs", "work_attachments", "work_files");
     private static final Logger LOGGER = LoggerFactory.getLogger(MysqlSchema.class);
     private static final List<String> EXTENSIONS = List.of("wechat_login_tickets", "ticket_holder_codes",
             "ticket_redemption_staff", "ticket_voids", "bank_cards", "payment_challenges", "payment_trades");
@@ -55,6 +55,17 @@ class MysqlSchema {
                         ScriptUtils.executeSqlScript(connection, new ClassPathResource("mall-db/001-schema.sql"));
                         tables.add("settings");
                         tables.addAll(EXTENSIONS);
+                    }
+                    // Only the guarded preview schema is migrated here. Other databases opt in explicitly.
+                    boolean needsBrowseIndexes;
+                    try (ResultSet result = statement.executeQuery("""
+                            SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE()
+                              AND table_name='products' AND column_name='ly_listed_good'
+                            """)) {
+                        needsBrowseIndexes = !result.next();
+                    }
+                    if (needsBrowseIndexes) {
+                        ScriptUtils.executeSqlScript(connection, new ClassPathResource("mall-db/004-catalog.sql"));
                     }
                 }
                 if (!tables.contains("settings")) throw uninitialized();

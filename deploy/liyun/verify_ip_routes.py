@@ -19,8 +19,9 @@ def verify(release):
             site.client.request("GET",path)
             r=site.client.getresponse()
             r.read()
-            assert r.status==302 and r.getheader("Location")==expected
-        print("PASS five documented aliases remain on the IP")
+            status = 308 if PUBLIC.startswith("https:") and path == "/mall" else 302
+            assert r.status == status and r.getheader("Location") in (expected, PUBLIC+expected), (path,r.status,r.getheader("Location"))
+        print("PASS five documented aliases stay on the selected host")
         paths=definitions()
         with ZipFile(release) as ar:
             home=ar.read(WEB+"index.html")
@@ -46,7 +47,11 @@ def verify(release):
                 try:
                     response=page.goto(PUBLIC+path,wait_until="domcontentloaded",timeout=25000)
                     item["status"]=response.status if response else None
-                    if response and response.status==200 and page.url==PUBLIC+path:
+                    item["landed"] = page.url
+                    allowed = [PUBLIC + path]
+                    if path == "/mall/":
+                        allowed.append(PUBLIC + path + "#/")
+                    if response and response.status==200 and page.url in allowed:
                         expect(page.locator(selector).first).to_be_visible(timeout=12000)
                         item["result"]="loaded"
                         if path.endswith("source"):
@@ -61,6 +66,8 @@ def verify(release):
                 observations.append(item)
             finally:
                 br.close()
+    if PUBLIC.startswith("https:"):
+        assert all(item["result"] == "loaded" for item in observations), observations
     return dict(started=started,origin=PUBLIC,completed=utc(),aliases=targets,deep_links=len(paths),fresh_chrome=observations)
 
 

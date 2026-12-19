@@ -76,7 +76,7 @@
     box-shadow: 0 -8rpx 36rpx rgba(23, 65, 58, 0.045);
     align-items: flex-end;
   }
-  button.crew-link {
+  .crew-link {
     color: #566f6e;
     position: relative;
     display: flex;
@@ -97,10 +97,10 @@
     padding: 0 0 2rpx;
     letter-spacing: 0;
   }
-  button.crew-link:after {
+  .crew-link:after {
     border: 0;
   }
-  button.crew-current {
+  .crew-current {
     color: #05725f;
     font-weight: 700;
   }
@@ -141,7 +141,7 @@
     white-space: nowrap;
     border: 2rpx solid white;
   }
-  button.crew-link:active {
+  .crew-link:active {
     opacity: 0.66;
   }
   @media (max-width: 345px) {
@@ -152,7 +152,7 @@
       width: 90rpx;
       height: 90rpx;
     }
-    button.crew-link {
+    .crew-link {
       font-size: 24rpx;
       min-height: 98rpx;
     }

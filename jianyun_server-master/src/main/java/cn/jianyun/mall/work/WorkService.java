@@ -8,11 +8,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.*;
+import java.util.function.Function;
 
 import static cn.jianyun.mall.dao.DataStore.now;
 import static cn.jianyun.mall.dao.DataStore.uid;
@@ -27,6 +29,7 @@ public class WorkService {
             SELECT a.*,u.name applicant FROM work_applications a JOIN users u ON u.id=a.applicant_id
             """;
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate transactions;
     private final DataStore db;
     private final WorkDirectory directory;
     private final OrderService orders;
@@ -198,8 +201,36 @@ public class WorkService {
         return (Map<String,Object>)body.get("form");
     }
 
-    @Transactional
+    private enum Hold { DEFER, WAIT_FOR_BUDGET, IN_CALLER_TRANSACTION }
+    private static final class AllocationLost extends RuntimeException {}
+
+    // Only a newly started transaction can be fully rolled back and retried here.
+    // A conditional UPDATE remains the authority for both initial and corrected requests.
+    private <T> T write(Function<Hold,T> change) {
+        try {
+            return transactions.execute(tx -> change.apply(
+                    tx.isNewTransaction() ? Hold.DEFER : Hold.IN_CALLER_TRANSACTION));
+        } catch (AllocationLost unavailable) {
+            // The competing spend won. The form, history and Flowable task rolled back
+            // together. Revalidate the actor, version and submit key on the budget route.
+            return transactions.execute(tx -> change.apply(Hold.WAIT_FOR_BUDGET));
+        }
+    }
+
+    private boolean planHold(Hold mode, Object city, Object dept, Object period, long cents) {
+        if (mode == Hold.WAIT_FOR_BUDGET) return false;
+        if (mode == Hold.IN_CALLER_TRANSACTION) return reserve(city, dept, period, cents);
+        return !jdbc.queryForList("""
+                SELECT 1 FROM work_budgets WHERE city_id=? AND department=? AND period=?
+                    AND limit_cents-used_cents-held_cents>=?
+                """, city, dept, period, cents).isEmpty();
+    }
+
     public Map<String,Object> submit(Map<String,Object> user,Map<String,Object> input) {
+        return write(mode -> submit(user, input, mode));
+    }
+
+    private Map<String,Object> submit(Map<String,Object> user,Map<String,Object> input,Hold mode) {
         allowed(input,"form","idempotency_key");
         Staff staff = requireMember(directory.lockStaff(user,true));
         var form = inputForm(input);
@@ -217,7 +248,7 @@ public class WorkService {
         var route = rule.route(plan);
         String id = uid("oa_");
         String period = plan.budget() ? YearMonth.now(ZoneId.of("Asia/Shanghai")).toString() : null;
-        boolean held = plan.budget() && reserve(staff.city(),staff.department(),period,plan.cents());
+        boolean held = plan.budget() && planHold(mode,staff.city(),staff.department(),period,plan.cents());
         String stage = plan.budget() && !held ? "budget" : "manager";
         jdbc.update("""
             INSERT INTO work_applications(id,applicant_id,city_id,department,kind,title,form,route,stage,step,status,
@@ -228,7 +259,11 @@ public class WorkService {
         attachments.application(staff.id(),id,attachmentIds(form),false);
         flows.start(id,stage,route,rule);
         record(id,1,staff,"submit","applicant","提交申请",form);
-        return withHistory(staff,row(id,false));
+        var result = withHistory(staff,row(id,false));
+        if (held && mode == Hold.DEFER && !reserve(staff.city(),staff.department(),period,plan.cents())) {
+            throw new AllocationLost();
+        }
+        return result;
     }
 
     private boolean reserve(Object city,Object dept,Object period,long cents) {
@@ -247,8 +282,11 @@ public class WorkService {
                 "BUDGET","预算占用发生变化",409);
     }
 
-    @Transactional
     public Map<String,Object> decide(Map<String,Object> user,String id,Map<String,Object> body) {
+        return write(mode -> decide(user, id, body, mode));
+    }
+
+    private Map<String,Object> decide(Map<String,Object> user,String id,Map<String,Object> body,Hold mode) {
         member(user);
         String action = string(body,"action",1,16);
         WorkPolicy.action(action);
@@ -286,15 +324,13 @@ public class WorkService {
             require(plan.kind().equals(row.get("kind")),"FORM","补件不能改变申请类别");
             amount = plan.cents();
             route = rule.route(plan);
-            if (plan.budget() && reserve(staff.city(),staff.department(),row.get("budget_period"),amount)) held = amount;
+            if (plan.budget() && planHold(mode,staff.city(),staff.department(),row.get("budget_period"),amount)) {
+                held = amount;
+            }
             step = plan.budget() && held == 0 ? -1 : 0;
             next = step < 0 ? "budget" : "manager";
         } else if ("approve".equals(action)) {
-            if (stage.equals("budget")) {
-                require(reserve(staff.city(),row.get("department"),row.get("budget_period"),amount),
-                        "BUDGET","预算余额不足，请先追加预算或退回调整",409);
-                held = amount;
-            }
+            if (stage.equals("budget")) held = amount;
             step++;
             if (step < route.size()) next = route.get(step).toString();
             else status = APPROVED;
@@ -302,8 +338,9 @@ public class WorkService {
         else if ("reject".equals(action)) status = REJECTED;
         else status = WITHDRAWN;
 
+        long releasing = 0;
         if (status != RUNNING || "revision".equals(next)) {
-            release(row,held,status==APPROVED);
+            releasing = held;
             if (status==APPROVED && row.get("budget_period")!=null) {
                 require(held==amount && amount>0,"BUDGET","预算尚未占用",409);
                 jdbc.update("INSERT INTO work_payment_drafts(application_id,amount_cents,payee,created_at) VALUES(?,?,?,?)",
@@ -319,6 +356,17 @@ public class WorkService {
         if (resubmit) attachments.application(staff.id(),id,attachmentIds(form),true);
         flows.transition(id,staff.id(),rule,stage,action,next,route);
         record(id,version+1,staff,action,stage,note.isBlank() ? "同意" : note,resubmit ? form : null);
-        return withHistory(staff,row(id,false));
+        var result = withHistory(staff,row(id,false));
+
+        // Keep the shared monthly budget out of the critical path of the workflow engine.
+        if ("budget".equals(stage) && "approve".equals(action)) {
+            require(reserve(staff.city(),row.get("department"),row.get("budget_period"),amount),
+                    "BUDGET","预算余额不足，请先追加预算或退回调整",409);
+        } else if (resubmit && mode == Hold.DEFER && held > 0 &&
+                !reserve(staff.city(),row.get("department"),row.get("budget_period"),held)) {
+            throw new AllocationLost();
+        }
+        release(row,releasing,status==APPROVED);
+        return result;
     }
 }

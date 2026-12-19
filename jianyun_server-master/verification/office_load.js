@@ -9,11 +9,18 @@ const port = Number(__ENV.LOCAL_MALL_PORT)
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Expected a loopback port')
 const endpoint = 'http://127.0.0.1:' + port + '/mall-api/work/applications'
 const staff = new SharedArray('office', () => JSON.parse(open(__ENV.LY_FIXTURE)))
-if (staff.length !== 48 || new Set(staff.map((record) => record.employee)).size !== 48)
-  throw Error('Expected 48 individual employees')
+const employees = Number(__ENV.LY_EMPLOYEES || 48)
+if (![48, 96, 192].includes(employees) || staff.length !== employees ||
+    new Set(staff.map((record) => record.employee)).size !== employees)
+  throw Error('Expected one distinct employee per active workflow')
 const smoke = __ENV.LY_SMOKE === '1'
 const paths = ['approved', 'returned', 'withdrawn', 'rejected']
 const completed = paths.map((label) => new Counter('case_' + label))
+const stages = Object.fromEntries([
+  'submit expense', 'idempotent replay', 'search pending', 'withdraw expense', 'reject expense',
+  'return expense', 'correct expense', 'approve revised or original', 'final review',
+  'pending after decision', 'verified final history',
+].map(label => [label, new Trend('case_latency_' + label.replace(/ /g, '_'), true)]))
 const early = new Trend('steady_early', true)
 const late = new Trend('steady_late', true)
 export const options = {
@@ -21,14 +28,14 @@ export const options = {
     ? { vus: 1, iterations: 4 }
     : {
         stages: [
-          { duration: '15s', target: 12 },
-          { duration: '15s', target: 48 },
-          { duration: '240s', target: 48 },
+          { duration: '15s', target: employees / 4 },
+          { duration: '15s', target: employees },
+          { duration: '240s', target: employees },
           { duration: '30s', target: 0 },
         ],
       }),
   maxRedirects: 0,
-  rps: 160,
+  rps: (160 * employees) / 48,
   summaryTrendStats: ['avg', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   thresholds: {
     checks: [{ threshold: 'rate==1', abortOnFail: true }],
@@ -45,6 +52,7 @@ export default function () {
     const options = { headers, tags: { name: label }, redirects: 0, timeout: '10s' }
     const response =
       body === null ? http.get(endpoint + path, options) : http.post(endpoint + path, JSON.stringify(body), options)
+    stages[label].add(response.timings.duration)
     const progress = exec.scenario.progress
     if (progress >= 0.12 && progress < 0.32) early.add(response.timings.duration)
     if (progress >= 0.68 && progress < 0.88) late.add(response.timings.duration)
@@ -147,6 +155,7 @@ export function handleSummary(data) {
   const counts = Object.fromEntries(paths.map((key) => [key, m['case_' + key]?.values.count || 0]))
   const result = {
     mode: smoke ? 'office-smoke' : 'office',
+    employees,
     seconds: data.state.testRunDurationMs / 1000,
     peak_vus: smoke ? 1 : m.vus.values.max,
     requests: m.http_reqs.values.count,
@@ -154,12 +163,17 @@ export function handleSummary(data) {
     checks: m.checks.values.passes,
     p95_ms: m.http_req_duration.values['p(95)'],
     p99_ms: m.http_req_duration.values['p(99)'],
+    max_ms: m.http_req_duration.values.max,
     early_ms: m.steady_early?.values['p(95)'] || 0,
     late_ms: m.steady_late?.values['p(95)'] || 0,
     failure_rate: m.http_req_failed.values.rate,
     check_rate: m.checks.values.rate,
     cycles: Object.values(counts).reduce((n, x) => n + x, 0),
     outcomes: counts,
+    stages_ms: Object.fromEntries(Object.keys(stages).map(label => {
+      const v = m['case_latency_' + label.replace(/ /g, '_')].values
+      return [label, { med: v.med, p95: v['p(95)'], p99: v['p(99)'], max: v.max }]
+    })),
   }
   return { stdout: JSON.stringify(result) + '\n', [__ENV.LY_REPORT]: JSON.stringify(result) }
 }

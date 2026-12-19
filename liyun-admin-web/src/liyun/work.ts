@@ -85,19 +85,22 @@ export function workApi(csrf: () => string, transport: typeof fetch = fetch): Wo
       throw new WorkFailure('业务路径无效')
     const token = csrf()
     const write = body !== undefined
+    const multipart = typeof FormData !== 'undefined' && body instanceof FormData
+    if (multipart && (method !== 'POST' || path !== '/work/files'))
+      throw new WorkFailure('文件上传路径无效')
     if (write && !token && path !== '/auth/login') throw new WorkFailure('请重新登录岗位账号', 'CSRF', 401)
     const response = await transport('/mall-api' + path, {
       method: write ? method : 'GET',
       headers: {
         Accept: 'application/json',
-        ...(write ? { 'Content-Type': 'application/json' } : {}),
+        ...(write && !multipart ? { 'Content-Type': 'application/json' } : {}),
         ...(write && token ? { 'X-CSRF-Token': token } : {}),
       },
       credentials: 'same-origin',
       redirect: 'error',
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
-      body: write ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(multipart ? 300000 : 15000),
+      body: multipart ? body : write ? JSON.stringify(body) : undefined,
     }).catch(() => {
       throw new WorkFailure('连接业务后台失败，请检查网络后刷新')
     })

@@ -17,9 +17,14 @@ import { sessionLabelKey } from '../mall-mode.js';
 import { quickActions } from './navigation.js';
 
 export const root = '/pages/liyun-work/';
-export const configured = String(import.meta.env.SHOPRO_WORK_API || '')
+const fixedApi = String(import.meta.env.SHOPRO_WORK_API || '')
   .trim()
   .replace(/\/$/, '');
+let wxApi = '';
+// #ifdef MP-WEIXIN
+wxApi = 'https://liyunzp.ltd/mall-api';
+// #endif
+export const configured = fixedApi || wxApi;
 const modeKey = 'liyun.work.endpoint.v1';
 const roleKey = 'liyun.work.actor.v1';
 const tokenKey = 'liyun.work.session.v1:' + (configured || 'same-origin');
@@ -27,9 +32,9 @@ let web = false;
 // #ifdef H5
 web = typeof window === 'undefined' || !window.__LIYUN_OFFLINE_PREVIEW__;
 // #endif
-export const preview = () => !configured && (!web || uni.getStorageSync(modeKey) !== 'server');
-export const canConnect = web && !configured;
-export const canChoose = () => !configured;
+export const canConnect = (web || !!wxApi) && !fixedApi;
+export const preview = () => !fixedApi && (!canConnect || uni.getStorageSync(modeKey) !== 'server');
+export const canChoose = () => !fixedApi;
 export const path = (id) => encodeURIComponent(id);
 export const toast = (title) => uni.showToast({ title, icon: 'none', duration: 2100 });
 export const confirm = (title, content, button = '确认') =>
@@ -123,6 +128,14 @@ export async function connect(enabled) {
   if (enabled) {
     const health = await request('/health', undefined, 'GET', true);
     if (health?.status !== 'ok') throw new Error('当前地址没有可用的业务后台');
+    // The public review gateway deliberately only serves catalog and media. Do not send credentials there.
+    try {
+      const boot = await request('/bootstrap', undefined, 'GET', true);
+      if (!boot || !boot.capabilities) throw new Error('服务未就绪');
+    } catch (error) {
+      if (error.status === 403 || error.status === 404) throw new Error('当前站点仅开放模拟操作');
+      throw error;
+    }
     uni.setStorageSync(modeKey, 'server');
   } else {
     await signOut();

@@ -14,7 +14,7 @@ import {
   personTitle,
 } from '../pages/liyun-work/navigation.js';
 import { currentStep, moveStop, stopOrder } from '../pages/liyun-work/stops.js';
-import { canSimulate, makeTrip, locationAt, TRIP_MS } from '../pages/liyun-work/trip.js';
+import { canSimulate, makeTrip, locationAt, TRIP_MS } from '../pages/liyun-shared/trip.js';
 
 const keys = (person) => workTabs(person).map((item) => item.key);
 const staff = actorById;

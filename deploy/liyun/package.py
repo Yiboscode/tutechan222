@@ -13,6 +13,8 @@ DEST = Path("liyun-1215")
 parser=argparse.ArgumentParser()
 parser.add_argument("jar",type=Path)
 parser.add_argument("output",type=Path)
+parser.add_argument("--ui",type=Path,help="Hash-router site from build_preview.py")
+parser.add_argument("--gallery",type=Path,help="Optional completed local screenshot gallery (view folder)")
 args=parser.parse_args()
 if not __debug__:
     raise RuntimeError("Run without -O")
@@ -55,6 +57,25 @@ for asset in ("desktop.js", "desktop.css"):
     target = Path("public")/asset
     assert target not in contents
     contents[target]=HERE/asset
+if args.ui:
+    assert (args.ui/"ui/index.html").is_file() and (args.ui/"ui/phone.png").is_file()
+    for source in args.ui.rglob("*"):
+        rel=source.relative_to(args.ui)
+        if not source.is_file() or rel.as_posix()=="index.html" or rel.parts[0]=="view": continue
+        assert source.resolve().is_relative_to(args.ui.resolve()) and not any(n.startswith(".") for n in rel.parts)
+        target=Path("public")/rel
+        if target in contents:
+            assert source.read_bytes()==contents[target].read_bytes(), "Inconsistent shared resource: "+str(rel)
+        else:
+            assert (rel.parts[0]=="assets" and source.suffix in {".js",".css",".woff2",".ttf",".woff",".svg"}) or rel.as_posix() in {"ui/index.html","ui/phone.png"},rel
+            contents[target]=source
+if args.gallery:
+    assert (args.gallery/"index.html").is_file()
+    from gallery_bundle import entries as gallery_entries
+    rows=gallery_entries((args.gallery/'index.html').read_bytes())
+    for source in [args.gallery/'index.html',*(args.gallery/k for k in sorted({r[4] for r in rows}))]:
+        assert source.resolve().is_relative_to(args.gallery.resolve())
+        contents[Path("public/view")/source.relative_to(args.gallery)]=source
 manifest=[]
 args.output.parent.mkdir(parents=True,exist_ok=True)
 with ZipFile(args.output,"w",compression=ZIP_DEFLATED,compresslevel=6) as archive:
@@ -62,7 +83,7 @@ with ZipFile(args.output,"w",compression=ZIP_DEFLATED,compresslevel=6) as archiv
         info=ZipInfo.from_file(file,(DEST/name).as_posix())
         info.create_system=3
         info.external_attr=0o100644 << 16
-        data = decorate(name, file.read_bytes())
+        data = decorate(name, file.read_bytes(), file.parent)
         archive.writestr(info,data,compress_type=ZIP_STORED if name.suffix==".jar" else ZIP_DEFLATED)
         manifest.append(hashlib.sha256(data).hexdigest()+"  "+name.as_posix())
     info=ZipInfo((DEST/"SHA256SUMS").as_posix(),info.date_time)

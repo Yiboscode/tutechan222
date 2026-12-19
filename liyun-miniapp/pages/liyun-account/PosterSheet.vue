@@ -21,7 +21,7 @@
         @success="file = $event"
         @fail="failed = true"
       />
-      <button class="poster-save" :disabled="!file" @tap="save">保存海报图片</button>
+      <button class="poster-save" :class="{ 'is-pending': !file }" :disabled="!file" @tap="save">保存海报图片</button>
     </view>
   </AccountSheet>
 </template>
@@ -150,7 +150,7 @@
     color: #fff;
     font-size: 27rpx;
   }
-  .poster-save[disabled] {
+  .poster-save.is-pending {
     background: #eaf5f0;
     color: #466661;
   }

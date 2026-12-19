@@ -19,6 +19,8 @@ import cn.jianyun.mall.vo.CartVo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
@@ -96,39 +98,43 @@ public class CustomerService {
         return data(new CartVo(responseMapper.toViews(items, ProductVo.class), total));
     }
 
-    public ApiResponse<CartVo> addCart(CartAddRequest body, HttpServletRequest request, HttpServletResponse response) {
+    // Serialize only changes to one owner's basket. The owner lock precedes the product lock.
+    // READ_COMMITTED also makes each addition observe the previous committed quantity after a wait.
+    private Object cartOwner(HttpServletRequest request, HttpServletResponse response) {
         Object user = auth.current(request, response).get("id");
-        long quantity = body.quantity();
-        String product = body.productId();
-        return db.transaction(() -> {
-            Object stock = mapper.availableStock(product);
-            require(stock != null, "PRODUCT_UNAVAILABLE", "商品当前不可购买", 409);
-            Object old = mapper.findQuantity(user, product);
-            long total = quantity + (old == null ? 0 : number(old));
-            require(total <= Math.min(number(stock), 10000), "OUT_OF_STOCK", "库存不足或商品数量超限", 409);
-            mapper.saveQuantity(user, product, total);
-            return cartView(user);
-        });
+        require(mapper.lockOwner(user) != null, "UNAUTHENTICATED", "请重新登录", 401);
+        return user;
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ApiResponse<CartVo> addCart(CartAddRequest body, HttpServletRequest request, HttpServletResponse response) {
+        Object user = cartOwner(request, response);
+        String product = body.productId();
+        Object stock = mapper.availableStock(product);
+        require(stock != null, "PRODUCT_UNAVAILABLE", "商品当前不可购买", 409);
+        Long old = mapper.findQuantity(user, product);
+        long total = body.quantity() + (old == null ? 0 : old);
+        require(total <= Math.min(number(stock), 10000), "OUT_OF_STOCK", "库存不足或商品数量超限", 409);
+        mapper.saveQuantity(user, product, total);
+        return cartView(user);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApiResponse<CartVo> patchCart(String id, CartQuantityRequest body,
                      HttpServletRequest request, HttpServletResponse response) {
-        Object user = auth.current(request, response).get("id");
+        Object user = cartOwner(request, response);
         long quantity = body.quantity();
-        return db.transaction(() -> {
-            Object stock = mapper.availableStock(id);
-            require(stock != null && number(stock) >= quantity, "OUT_OF_STOCK", "商品不可用或库存不足", 409);
-            require(mapper.updateQuantity(quantity, user, id) != 0,
-                    "NOT_FOUND", "购物车项目不存在", 404);
-            return cartView(user);
-        });
+        Object stock = mapper.availableStock(id);
+        require(stock != null && number(stock) >= quantity, "OUT_OF_STOCK", "商品不可用或库存不足", 409);
+        require(mapper.updateQuantity(quantity, user, id) != 0,
+                "NOT_FOUND", "购物车项目不存在", 404);
+        return cartView(user);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApiResponse<CartVo> deleteCart(String id, HttpServletRequest request, HttpServletResponse response) {
-        Object user = auth.current(request, response).get("id");
-        return db.transaction(() -> {
-            mapper.removeItem(user, id);
-            return cartView(user);
-        });
+        Object user = cartOwner(request, response);
+        mapper.removeItem(user, id);
+        return cartView(user);
     }
 }

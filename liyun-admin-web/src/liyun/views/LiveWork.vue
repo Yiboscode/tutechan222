@@ -17,6 +17,7 @@ import DispatchBoard from './work/DispatchBoard.vue'
 import StaffDesk from './work/StaffDesk.vue'
 import PaperDesk from './work/PaperDesk.vue'
 import FlowSettings from './work/FlowSettings.vue'
+import PrivateFiles from './work/PrivateFiles.vue'
 
 const privateLogin = window.isSecureContext && !document.querySelector('meta[name="liyun-sample"]')
 const person = shallowRef<WorkPerson>()
@@ -41,6 +42,7 @@ const access = computed(() => {
   if (user?.role === 'admin') entries.push({ value: 'admin', label: '岗位与预算' })
   if (user?.role === 'admin') entries.push({ value: 'flows', label: '审批流程' })
   if (user?.role === 'admin') entries.push({ value: 'paper', label: '纸票管理' })
+  if (user && (roles.length || user.role === 'admin')) entries.push({ value: 'files', label: '我的文件' })
   return entries
 })
 function clear() {
@@ -128,7 +130,7 @@ onMounted(() => {
         <el-tag effect="light" round type="success">模拟数据</el-tag>
         <h2>移动岗位工作台</h2>
         <p>在工作台里切换员工、部门主管、财务或骑手等岗位，查看相应的常用操作。</p>
-        <p>此 IP 预览不需要账号密码。正式岗位登录需使用 HTTPS。</p>
+        <p>公开预览使用模拟数据。岗位登录和个人文件区仅在已连接的业务站点开放。</p>
         <a href="/pages/liyun-work/index" target="_blank" rel="noopener">在新窗口打开工作台 ↗</a>
       </div>
     </div>
@@ -154,6 +156,7 @@ onMounted(() => {
       <StaffDesk v-else-if="tab === 'admin'" :api="api" :person="person" />
       <FlowSettings v-else-if="tab === 'flows'" :api="api" />
       <PaperDesk v-else-if="tab === 'paper'" :api="api" />
+      <PrivateFiles v-else-if="tab === 'files'" :api="api" />
       <el-empty v-else description="该账号尚未开通办公岗位。骑手、门店和商家请从小程序办理业务。" />
     </template>
     <form v-else class="sign-in" @submit.prevent="signIn(false)">

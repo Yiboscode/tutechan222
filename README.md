@@ -2,6 +2,12 @@
 
 社区订水、土特产商城与企业协同系统。当前项目包含小程序与 H5、运营管理后台、Java 服务、数据库建表脚本、部署配置和测试。预览场景使用模拟数据，支付、分账与核销结果不能作为真实交易凭证。
 
+## 2026-12-19 客户预览版
+
+[手机预览](https://liyunzp.ltd/) · [电脑导航](https://liyunzp.ltd/ui/) · [管理端](https://liyunzp.ltd/mall/) · [交互图册](https://liyunzp.ltd/view/) · [已测范围与上线限制](deploy/liyun/联调与容量验收.md)
+
+**只用模拟资料体验。** 公网开放样例读取和本机交互，真实收付款、商户结算和快递履约仍关闭。支付宝、微信支付的协议回归使用本地测试数据，尚未完成官方联调。高并发审批有未达标批次，压测数字不能用作全国容量承诺。
+
 ## 项目目录
 
 | 路径 | 内容 |
@@ -33,6 +39,8 @@ npm run build:mp-weixin --prefix liyun-miniapp
 ```
 
 生成的测试服务位于 `jianyun_server-master/target`。管理端、H5 和微信小程序产物分别位于 `liyun-admin-web/dist`、`liyun-miniapp/dist/build/h5` 和 `liyun-miniapp/dist/build/mp-weixin`。
+
+微信正式构建只在本机通过 `LIYUN_WX_APPID` 或本地旧项目的 `miniprogram/project.config.json` 取 AppID。两者均未设置时输出游客包，用于构建检查。不要把真实 AppID、商户配置和私钥写入仓库。微信端的公开图片、视频使用已配置的 HTTPS 主机，迁移到自有环境时需同步静态资源与合法域名。
 
 本机联调需要可用的 MySQL 8 服务端程序及验证依赖。按[联调手册](jianyun_server-master/verification/README.md)准备好环境后，运行 [启动本机联调.cmd](启动本机联调.cmd)。脚本使用临时数据库，登录信息由本次运行生成。
 

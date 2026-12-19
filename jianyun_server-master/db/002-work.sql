@@ -93,6 +93,19 @@ CREATE TABLE IF NOT EXISTS delivery_proofs (
     FOREIGN KEY (rider_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
+-- File content stays under MALL_MEDIA_ROOT/office-files. No client path is stored.
+CREATE TABLE IF NOT EXISTS work_files (
+    id VARCHAR(40) PRIMARY KEY,
+    owner_id VARCHAR(96) NOT NULL,
+    filename VARCHAR(160) NOT NULL,
+    file_size BIGINT NOT NULL,
+    sha256 CHAR(64) NOT NULL,
+    created_at BIGINT NOT NULL,
+    UNIQUE KEY office_file_content (owner_id,sha256),
+    KEY office_file_owner (owner_id,created_at),
+    FOREIGN KEY (owner_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
+
 -- File bytes stay in the existing media store. One upload can belong to only one document.
 CREATE TABLE IF NOT EXISTS work_attachments (
     media_id VARCHAR(96) PRIMARY KEY,

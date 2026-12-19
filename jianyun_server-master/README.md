@@ -6,7 +6,7 @@ Java 17、Spring Boot、MyBatis-Plus、MySQL 和 Redis。小程序接口位于 `
 
 ## 宝塔预览部署
 
-本次 IP 站点由宝塔反向代理和三组 Docker 编排管理。参见[部署与回退说明](../deploy/liyun/README.md)和[联调方法](verification/README.md)。下文单独运行 Java 的命令适用于本机开发或传统进程部署，当前宝塔站点已由容器管理，勿重复启动后端或定时任务。
+[HTTPS 预览站](https://liyunzp.ltd/)由宝塔反向代理和 Docker 编排管理。参见[部署与回退说明](../deploy/liyun/联调与容量验收.md)和[联调方法](verification/README.md)。下文单独运行 Java 的命令适用于本机开发或传统进程部署，当前宝塔站点已由容器管理，勿重复启动后端或定时任务。
 
 - `platform` 包提供 RabbitMQ 业务消息与重试、Elasticsearch 商品索引、Sentinel 搜索限流、Flowable 流程、运行指标和维护任务。Spring Boot 仍为模块化单体。服务发现可选，本次没有启动注册中心。
 - `PreviewBootstrap` 只允许在独立测试库里生成模拟数据，公网仅开放样例查询。登录、审批发布、订单写入与票务操作在本机临时库中联调。
@@ -18,7 +18,7 @@ Java 17、Spring Boot、MyBatis-Plus、MySQL 和 Redis。小程序接口位于 `
 
 [联调手册](verification/README.md) 中的 `python verification/verify.py` 执行单元测试、Spring 路由对照、前端构建、HTTP 集成、百人争抢同一笔业务、k6 并发和跨端用例。添加 `--endurance --wechat --legacy` 可同时覆盖 5 分钟审批并发、微信开发者工具和旧服务回归。临时环境按独立目录、端口和随机密码启动，不需要借用业务数据库。
 
-手机端与 Web 端通过同一账号对应的基础角色、岗位、城市和部门确定工作范围。部门主管和城市负责人共用审批节点，业务查阅员只获汇总权限。详情见 [验收记录](../澧沄臻品-新版骑手与移动办公验收.html) 及 [按岗位查找手机页面和视频](../澧沄臻品-新版骑手与移动办公验收.html#limits)。
+手机端与 Web 端通过同一账号对应的基础角色、岗位、城市和部门确定工作范围。部门主管和城市负责人共用审批节点，业务查阅员只获汇总权限。详情见 [验收记录](../deploy/liyun/联调与容量验收.md)及[账号与岗位对照](verification/README.md#从原后台角色进入手机端)。
 
 ## 本地启动
 

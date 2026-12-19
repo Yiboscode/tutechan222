@@ -327,6 +327,18 @@ export function simulate(db, user, url, body, method = body === undefined ? 'GET
   if (path.startsWith('/orders/')) {
     const [, , key, action] = path.split('/');
     const order = required(db.orders.find((x) => x.id === key && x.user_id === user.id));
+    if (action === 'tracking') {
+      const community = order.carrier_code === 'community' || ['water', 'gift'].includes(order.kind);
+      const events = [{ note: '订单已提交', created_at: order.created_at }];
+      if (order.tracking_no || community) events.push({
+        note: community ? '已安排社区配送' : '商家已填写发货信息',
+        created_at: Math.min(clock(), order.created_at + 60),
+      });
+      if (order.signed_at || order.received_at) events.push({
+        note: '已签收', created_at: order.received_at || Math.floor(order.signed_at / 1000),
+      });
+      return { source: 'sandbox/mock', simulated: true, status: order.status, events };
+    }
     if (action === 'pay-sample' && order.status === 'pending_payment') {
       order.paid_at = clock();
       order.status = 'paid';

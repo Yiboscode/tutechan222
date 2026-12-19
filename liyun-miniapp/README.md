@@ -2,9 +2,9 @@
 
 以芋道商城 Vue 3 UniApp 为工程主体。天源森泉首页展示瓶装水、桶装水、会员权益，提供社区订水和水票水卡入口。首页的土特产商城栏目可进入独立商城，选购张家界莓茶、蜂蜜、腊味和山珍干货。底栏提供首页、全部商品、探秘水源、会员中心和我的，购物车从页面快捷入口打开。
 
-## IP 体验版
+## HTTPS 体验版
 
-手机浏览器可打开[原订水首页](http://192.0.2.10/)、[特产商城](http://192.0.2.10/pages/liyun-shop/flow/specialties)或[岗位工作台](http://192.0.2.10/pages/liyun-work/index)。宽屏浏览器在三个入口间切换，商品检索读取独立样例库。手机端的业务操作主要保存在当前设备，模拟支付不会实际扣款。管理员联调、程序包和核验范围见[宝塔部署说明](../deploy/liyun/README.md)。此站点提供 H5 体验，微信小程序尚未发布。
+手机浏览器可打开[订水首页](https://liyunzp.ltd/)、[特产商城](https://liyunzp.ltd/pages/liyun-shop/flow/specialties)或[岗位工作台](https://liyunzp.ltd/pages/liyun-work/index)。宽屏可切换入口，商品检索读取独立样例库。公网仅开放样例读取，操作保存在当前设备，模拟支付不会扣款。微信小程序尚未提交审核。详情见[联调与容量验收](../deploy/liyun/联调与容量验收.md)。
 
 ## 推广码与客户预览
 
@@ -18,7 +18,7 @@
 
 三种图码只包含带有 `LYZP-MOCK` 前缀的测试文本。手机相机识别后不会自动打开小程序，体验扫码请点页面内的「模拟扫码」。本机交易与团队变化独立存放，不提交到后台，不会改变真实业绩。切换回原码再点「模拟扫码」可以单独重置。推广明细支持按月筛选订单，按姓名或手机尾号查找客户和直属成员。
 
-用默认离线配置运行 `npm run preview:customer`，可生成[小程序交互预览](../澧沄臻品-小程序交互预览.html)。在 Chrome 或 Edge 里直接打开文件，有 12 个快捷入口，共用本次预览的模拟记录。重新打开或刷新整个预览会从初始数据开始。文件只用于本地评审，请勿输入真实员工或客户信息。小程序本身仍用原有本机存储。
+用默认离线配置运行 `npm run preview:customer`，可生成`澧沄臻品-小程序交互预览.html`。在 Chrome 或 Edge 里直接打开文件，有 12 个快捷入口，共用本次预览的模拟记录。重新打开或刷新整个预览会从初始数据开始。文件只用于本地评审，请勿输入真实员工或客户信息。小程序本身仍用原有本机存储。
 
 如需复查，执行 `npm test`。生成预览后，还可用已安装 Playwright、OpenCV、NumPy、zxing-cpp 的 Python 运行 `python scripts/check-customer-preview.py`，检查桌面和手机尺寸的入口、下载图片、海报识别以及模拟扫码流程。加 `--channel msedge` 切换到 Edge。
 
@@ -37,7 +37,7 @@
 
 默认不指定 `SHOPRO_WORK_API`，保留离线模拟数据。H5 在同源服务上可点「登录同站业务后台」。微信联调时，构建前把 `SHOPRO_WORK_API` 设为已配置的 HTTPS 接口地址，包含 `/mall-api`。连接失败时保持错误状态，不向本机模拟库写入交易。启动两端、部署前检查和自动化测试见 [联调手册](../jianyun_server-master/verification/README.md)。
 
-[交互设计与实测对照](../澧沄臻品-骑手与移动审批设计稿.html) 收录十个画面。选择「显示可点区域」可以预览跳转。[验收记录](../澧沄臻品-新版骑手与移动办公验收.html#limits) 可按账号播放手机操作，录像使用本机模拟数据。
+[交互设计与实测对照](../澧沄臻品-骑手与移动审批设计稿.html) 收录十个画面。选择「显示可点区域」可以预览跳转。[联调手册](../jianyun_server-master/verification/README.md)说明如何在本机生成按账号播放的录像。可直接查看[交互图册](https://liyunzp.ltd/view/)。
 
 ## 运行
 
@@ -48,7 +48,7 @@ npm test
 npm run build:mp-weixin
 ```
 
-H5 是小程序页面的浏览器预览。微信开发者工具导入 `dist/build/mp-weixin`，使用测试号或在正式联调时填写你的 AppID。构建和验收使用 Node 24。H5 静态产物由 `npm run build:h5` 生成至 `dist/build/h5`。
+构建和验收使用 Node 24。`npm run build:h5` 生成 `dist/build/h5`，`npm run build:mp-weixin` 生成可导入微信开发者工具的 `dist/build/mp-weixin`。小程序构建依次读取 `LIYUN_WX_APPID`、本机旧版 `miniprogram/project.config.json`。都未设置时为游客包。小程序的公开图片和视频指向 `https://liyunzp.ltd`。在小程序管理平台配置合法域名后还需真机验证。自动化检查使用临时副本，见[联调手册](../jianyun_server-master/verification/README.md)。
 
 ## 可体验的流程
 

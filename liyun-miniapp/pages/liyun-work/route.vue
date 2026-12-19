@@ -105,8 +105,8 @@
   import { useWork, listTasks, openPage, root, path, toast, configured, preview } from './work.js';
   import { moveStop, stopOrder, currentStep } from './stops.js';
   import WorkNav from './WorkNav.vue';
-  import RouteSketch from './RouteSketch.vue';
-  import { makeTrip } from './trip.js';
+  import RouteSketch from '../liyun-shared/RouteSketch.vue';
+  import { makeTrip } from '../liyun-shared/trip.js';
   import WorkState from './WorkState.vue';
   import WorkHero from './WorkHero.vue';
   import StopActions from './StopActions.vue';

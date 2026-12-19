@@ -8,7 +8,10 @@
     <view class="billboard">
       <swiper class="home-hero" circular autoplay :interval="4800" :current="slide" @change="slide = $event.detail.current">
         <swiper-item v-for="entry in slides" :key="entry.image">
-          <image :src="entry.image" mode="aspectFill" class="billboard-image" :aria-label="entry.title" @tap="go(entry.target, entry.params)" />
+          <image v-if="!failed[entry.image]" :src="entry.image" mode="aspectFill" class="billboard-image" :aria-label="entry.title" @error="fail(entry.image)" @tap="go(entry.target, entry.params)" />
+          <view v-else class="billboard-image home-fallback" @tap="go(entry.target, entry.params)">
+            <text>{{ entry.title }}</text><text class="fallback-link">点击查看 ›</text>
+          </view>
         </swiper-item>
       </swiper>
       <view class="hero-indicators">
@@ -30,7 +33,8 @@
           <text class="category-copy">天源森泉 天生带甜</text>
           <text class="category-note">随身喝更方便</text>
         </view>
-        <image class="category-product" :src="art + 'bottle-entry.jpg'" mode="aspectFit" />
+        <image v-if="!failed['bottle-entry.jpg']" class="category-product" :src="art + 'bottle-entry.jpg'" mode="aspectFit" @error="fail('bottle-entry.jpg')" />
+        <uni-icons v-else type="right" color="#0d8173" size="18" />
       </view>
       <view class="category-tile" @tap="go(paths.catalog, { category: '桶装水', resetFilters: true })">
         <view>
@@ -38,7 +42,8 @@
           <text class="category-copy">森林岩隙水 品质更好</text>
           <text class="category-note">家庭／办公优选</text>
         </view>
-        <image class="category-product" :src="art + 'barrel-entry.jpg'" mode="aspectFit" />
+        <image v-if="!failed['barrel-entry.jpg']" class="category-product" :src="art + 'barrel-entry.jpg'" mode="aspectFit" @error="fail('barrel-entry.jpg')" />
+        <uni-icons v-else type="right" color="#0d8173" size="18" />
       </view>
     </view>
 
@@ -80,11 +85,15 @@
       </view>
       <view class="featured-card" v-if="group.product">
         <image
+          v-if="!failed[group.featured]"
           class="featured-image"
+          lazy-load
+          @error="fail(group.featured)"
           :src="art + group.featured"
           mode="widthFix"
           @tap="openProduct(group.product)"
         />
+        <view v-else class="home-fallback featured-fallback" @tap="openProduct(group.product)">{{ group.label }}</view>
         <view class="featured-summary">
           <text class="featured-title" @tap="openProduct(group.product)">{{ group.product.name }}</text>
           <text class="featured-vip">VIP</text>
@@ -109,7 +118,7 @@
       </view>
     </view>
 
-    <image class="brand-footer" :src="art + 'brand-footer.jpg'" mode="widthFix" aria-label="探秘水源" @tap="go(paths.source)" />
+    <image v-if="!failed.footer" class="brand-footer" lazy-load @error="fail('footer')" :src="art + 'brand-footer.jpg'" mode="widthFix" aria-label="探秘水源" @tap="go(paths.source)" />
     <view class="brand-footnote">天源森泉 · 澧沄臻品</view>
 
     <view class="fixed-actions">
@@ -139,6 +148,8 @@ const slides = [
   { image: art + 'badagongshan.jpg', title: '探秘八大公山', target: paths.source },
 ];
 const slide = ref(0);
+const failed = ref({});
+function fail(key) { failed.value = { ...failed.value, [key]: true }; }
 const selected = ref(null);
 const skuOpen = ref(false);
 const initialSpec = ref('');
@@ -193,6 +204,9 @@ onShareAppMessage(() => ({ title: '天源森泉 · 澧沄臻品', path: paths.ho
 .billboard { position: relative; }
 .home-hero { width: 100%; height: 500rpx; }
 .billboard-image { width: 100%; height: 100%; }
+.home-fallback { display:flex; flex-direction:column; align-items:center; justify-content:center; color:#00584e; font-size:42rpx; font-weight:700; background:linear-gradient(135deg,#d6f5ff,#b3eddb); }
+.fallback-link { font-size:26rpx; font-weight:400; margin-top:18rpx; }
+.featured-fallback { height:260rpx; }
 .hero-indicators { position: absolute; bottom: 13rpx; left: 50%; transform: translateX(-50%); display: flex; gap: 9rpx; }
 .hero-dot { margin: 0; padding: 0; width: 17rpx; height: 4rpx; border-radius: 5rpx; background: #ffffff88; }
 .hero-dot::after, .home-water-entry button::after, .fixed-actions button::after, .specialty-entry::after { border: 0; }

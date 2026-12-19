@@ -26,12 +26,12 @@
       >
       <view class="service-pair">
         <view class="scene-link" @tap="go('customer?tab=water')" role="button"
-          ><image src="/static/liyun/spring.jpg" mode="aspectFill" aria-hidden="true" /><text
+          ><image class="scene-picture" src="/static/liyun/spring.jpg" mode="aspectFill" aria-hidden="true" /><text class="scene-title"
             >社区订水</text
           ></view
         >
         <view class="scene-link" @tap="go('customer?tab=goods')" role="button"
-          ><image src="/static/liyun/tea-product.jpg" mode="aspectFill" aria-hidden="true" /><text
+          ><image class="scene-picture" src="/static/liyun/tea-product.jpg" mode="aspectFill" aria-hidden="true" /><text class="scene-title"
             >土特产</text
           ></view
         >
@@ -58,7 +58,7 @@
           <view :class="['duty-mark', entry.color]"
             ><uni-icons :type="entry.icon" :color="entry.ink" size="21"
           /></view>
-          <text>{{ entry.title }}</text>
+          <text class="metric-name">{{ entry.title }}</text>
         </view>
       </view>
     </view>
@@ -69,19 +69,19 @@
       <view class="metric-line">
         <view class="metric"
           ><text class="duty-value">{{ report.total }}</text
-          ><text>申请总数</text></view
+          ><text class="metric-name">申请总数</text></view
         >
         <view class="metric"
           ><text class="duty-value gold">{{ report.running }}</text
-          ><text>待审批</text></view
+          ><text class="metric-name">待审批</text></view
         >
         <view class="metric"
           ><text class="duty-value">{{ report.approved }}</text
-          ><text>已通过</text></view
+          ><text class="metric-name">已通过</text></view
         >
       </view>
       <view class="dealt"
-        ><view
+        ><view class="dealt-progress"
           :style="{ width: report.total ? (report.approved * 100) / report.total + '%' : '0%' }"
         ></view
       ></view>
@@ -148,16 +148,16 @@
       <view class="metric-line">
         <view class="metric"
           ><text class="duty-value">{{ channel.recruits }}</text
-          ><text>有效招募</text></view
+          ><text class="metric-name">有效招募</text></view
         >
         <template v-if="channel.self">
           <view class="metric"
             ><text class="duty-value">{{ channel.buyers }}</text
-            ><text>成交客户</text></view
+            ><text class="metric-name">成交客户</text></view
           >
           <view class="metric"
             ><text class="duty-value">{{ channel.month }}</text
-            ><text>本月订单</text></view
+            ><text class="metric-name">本月订单</text></view
           >
         </template>
       </view>
@@ -252,8 +252,12 @@
 <style scoped>
   /* UniApp can isolate styles across component boundaries. Keep this card self-contained. */
   .duty-panel,
-  .duty-panel view,
-  .duty-panel button {
+  .duty-panel .block,
+  .duty-panel .duty-link,
+  .duty-panel .metric,
+  .duty-panel .scene-link,
+  .duty-panel .order-count,
+  .duty-panel .desk-pair {
     box-sizing: border-box;
   }
   .duty-panel .block {
@@ -311,7 +315,7 @@
   .metric,
   .duty-mark,
   .order-count,
-  button.duty-link {
+  .duty-link {
     display: flex;
     align-items: center;
   }
@@ -322,7 +326,7 @@
     border-top: 1rpx solid #edf3f1;
   }
   .duty-title,
-  .metric text,
+  .metric .metric-name,
   .muted,
   .duty-value {
     display: block;
@@ -388,7 +392,7 @@
     height: 12rpx;
     margin: 25rpx 0 14rpx;
   }
-  .dealt view {
+  .dealt .dealt-progress {
     height: 100%;
     background: linear-gradient(100deg, #067962, #2ac197);
   }
@@ -415,12 +419,12 @@
     border-radius: 18rpx;
     flex: 1;
   }
-  .scene-link image {
+  .scene-link .scene-picture {
     width: 100%;
     height: 100%;
     display: block;
   }
-  .scene-link text {
+  .scene-link .scene-title {
     position: absolute;
     left: 0;
     right: 0;
@@ -430,7 +434,7 @@
     color: #fff;
     font-weight: 650;
   }
-  button.duty-link {
+  .duty-link {
     color: #096553;
     background: #e9f7f2;
     font-size: 26rpx;
@@ -444,7 +448,7 @@
     padding: 10rpx 0;
     flex: 1;
   }
-  button.duty-link:after {
+  .duty-link:after {
     border: 0;
   }
   @media (max-width: 345px) {

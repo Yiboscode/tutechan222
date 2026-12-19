@@ -17,7 +17,8 @@
   };
 </script>
 <style scoped lang="scss">
-  @import './work.scss';
+  $work-component: true;
+  @import '../liyun-work/work.scss';
   .work.veil {
     position: fixed;
     inset: 0;

@@ -9,7 +9,7 @@
     />
     <template v-else>
       <view class="cover-paper"
-        ><image
+        ><image class="cover-tile"
           v-for="index in 6"
           :key="index"
           :src="waterReferenceImage('gold-paper')"
@@ -51,7 +51,7 @@
     inset: 0;
     opacity: 0.77;
   }
-  .cover-paper image {
+  .cover-paper .cover-tile {
     display: block;
     width: 100%;
     height: 16.67%;

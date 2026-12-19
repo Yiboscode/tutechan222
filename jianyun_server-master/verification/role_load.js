@@ -16,6 +16,7 @@ const activeTeams = new Gauge('active_teams')
 const vus = smoke ? 1 : 16
 const iterations = smoke ? 1 : 4
 export const options = {
+  summaryTrendStats: ['avg', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: { teams: { executor: 'per-vu-iterations', vus, iterations, maxDuration: '70s' } },
   thresholds: {
     checks: [{ threshold: 'rate==1', abortOnFail: true }],
@@ -146,6 +147,8 @@ export function handleSummary(data) {
     requests: m.http_reqs.values.count,
     rps: m.http_reqs.values.rate,
     p95_ms: m.http_req_duration.values['p(95)'],
+    p99_ms: m.http_req_duration.values['p(99)'],
+    max_ms: m.http_req_duration.values.max,
     p90_ms: m.http_req_duration.values['p(90)'],
     failure_rate: m.http_req_failed.values.rate,
     check_rate: m.checks.values.rate,

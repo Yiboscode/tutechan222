@@ -8,6 +8,8 @@ import java.util.Map;
 
 @Mapper
 public interface CartMapper {
+    String lockOwner(@Param("userId") Object userId);
+
     Long availableStock(@Param("id") String id);
 
     List<Map<String, Object>> cartItems(@Param("user") Object user);

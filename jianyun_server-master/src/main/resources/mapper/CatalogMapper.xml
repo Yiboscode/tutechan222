@@ -16,6 +16,45 @@
         <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
         ORDER BY p.created_at DESC, p.id
     </select>
+    <!-- When browsing without keywords read in display order. The two joins still exclude a hidden seller or city. -->
+    <select id="hasBrowseIndexes" resultType="boolean">
+        SELECT COUNT(DISTINCT INDEX_NAME)=4
+        FROM information_schema.statistics
+        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='products' AND IS_VISIBLE='YES'
+          AND SEQ_IN_INDEX=1 AND COLUMN_NAME='ly_listed_good'
+          AND INDEX_NAME IN ('ly_goods_count', 'ly_goods_newest', 'ly_goods_city', 'ly_goods_type')
+    </select>
+    <select id="browseGoods" resultType="map">
+        SELECT p.* FROM products p
+        <choose>
+            <when test="city != null and city != ''">FORCE INDEX (ly_goods_city)</when>
+            <when test="category != null and category != ''">FORCE INDEX (ly_goods_type)</when>
+            <otherwise>FORCE INDEX (ly_goods_newest)</otherwise>
+        </choose>
+        STRAIGHT_JOIN merchants m ON m.id=p.merchant_id
+        STRAIGHT_JOIN cities c ON c.id=p.city_id
+        WHERE p.ly_listed_good=1 AND m.status='approved' AND c.active=1
+        <if test="city != null and city != ''">AND p.city_id=#{city}</if>
+        <if test="category != null and category != ''">AND p.ly_short_category=#{category}</if>
+        ORDER BY p.created_at DESC,p.id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <!-- Aggregate just the covering index. The merchant and city checks run once per group. -->
+    <select id="countVisibleGoods" resultType="long">
+        SELECT COALESCE(SUM(g.n),0) FROM (
+            SELECT p.city_id,p.merchant_id,COUNT(*) AS n
+            FROM products p
+            <choose>
+                <when test="category != null and category != '' and city == ''">FORCE INDEX (ly_goods_type)</when>
+                <otherwise>FORCE INDEX (ly_goods_count)</otherwise>
+            </choose>
+            WHERE p.ly_listed_good=1
+            <if test="category != null and category != ''">AND p.ly_short_category=#{category}</if>
+            <if test="city != null and city != ''">AND p.city_id=#{city}</if>
+            GROUP BY p.city_id,p.merchant_id
+        ) g
+        JOIN merchants m ON m.id=g.merchant_id JOIN cities c ON c.id=g.city_id
+        WHERE m.status='approved' AND c.active=1
+    </select>
     <select id="countGoods" resultType="long">
         SELECT COUNT(*) <include refid="goodsFilter"/>
     </select>

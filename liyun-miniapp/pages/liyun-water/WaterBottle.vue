@@ -4,7 +4,7 @@
     <view class="bottle-body">
       <view class="bottle-shine" />
       <view class="bottle-label"
-        ><text>澧沄</text><text>{{ volume }}</text></view
+        ><text>澧沄</text><text class="bottle-volume">{{ volume }}</text></view
       >
       <view class="bottle-foot" />
     </view>
@@ -77,7 +77,7 @@
     font-weight: 700;
     font-size: 27rpx;
   }
-  .bottle-label text + text {
+  .bottle-label .bottle-volume {
     font-size: 17rpx;
     font-weight: 500;
     margin-top: 4rpx;

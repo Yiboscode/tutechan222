@@ -115,6 +115,7 @@ def issue_two(page, site, shot):
 def verify(browser, site, out):
     from ip_harness import BrowserProbe
     probe = BrowserProbe(site, out)
+    expect.set_options(timeout=14000 if probe.public else 5000)
     total = 100 if probe.public else 20
 
     def open_at(route, width=1440, height=922, phone=False):
@@ -177,6 +178,8 @@ def verify(browser, site, out):
     expect(page.get_by_text("经营工作台", exact=True).first).to_be_visible()
     shot(page,"admin")
     page.goto(site+"/mall/#/work", wait_until="networkidle")
+    assert page.locator('meta[name="liyun-sample"][content="true"]').count() == 1
+    expect(page.locator(".office-preview iframe")).to_be_visible()
     expect(page.frame_locator(".office-preview iframe").get_by_text("切换身份")).to_be_visible()
     expect(page.locator('input[type=password]')).to_have_count(0)
     shot(page,"office")

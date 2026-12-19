@@ -25,26 +25,36 @@ public class TradeProductSkuOrderHandler {
     private final ProductMapper products;
     private final OrderWorkflowMapper orders;
 
-    public void beforeOrderCreate(Order order, List<Map<String, Object>> items) {
-        change(order, items, -1, "订单预占库存");
+    /** The caller already acquired FOR UPDATE on every SKU in ID order inside this transaction. */
+    public void beforeOrderCreate(Order order, List<Map<String, Object>> items, Map<String,Long> lockedStocks) {
+        for (var line : items) {
+            String product = (String) line.get("product_id");
+            Long before = lockedStocks.get(product);
+            require(before != null, "STOCK_SNAPSHOT", "缺少订单库存记录", 409);
+            adjust(product, -number(line.get("quantity")), "订单预占库存", order.getUserId(), order.getId(), before);
+        }
     }
 
     public void afterCancelOrder(Order order, List<Map<String, Object>> items) {
-        // Only the unpaid / unsent gift cancellation transitions enter this handler.
-        // RefundDecisionService restores only actual voided tickets and returned goods.
-        change(order, items, 1, "订单取消/退款恢复库存");
-    }
-
-    private void change(Order order, List<Map<String, Object>> items, int sign, String reason) {
         items.stream().sorted(Comparator.comparing(item -> (String) item.get("product_id")))
-                .forEach(item -> updateSkuStock((String) item.get("product_id"), sign * number(item.get("quantity")),
-                        reason, order.getUserId(), order.getId()));
+                .forEach(item -> updateSkuStock((String) item.get("product_id"), number(item.get("quantity")),
+                        "订单取消/退款恢复库存", order.getUserId(), order.getId()));
     }
 
     public void updateSkuStock(String product, long delta, String reason, Object actor, Object order) {
-        require(delta != 0 && delta >= -1_000_000 && delta <= 1_000_000, "QUANTITY", "库存变更数量无效");
+        // The inventory.actor_id foreign key would otherwise acquire its user lock after the
+        // product lock, inverting the order of a concurrent cart edit. Checkout already holds
+        // that shared user lock through the order's foreign key.
+        if (actor != null) {
+            require(orders.lockInventoryActor(actor) != null, "NOT_FOUND", "库存操作人不存在", 404);
+        }
         Long before = orders.lockProductStock(product);
         require(before != null, "NOT_FOUND", "商品不存在", 404);
+        adjust(product, delta, reason, actor, order, before);
+    }
+
+    private void adjust(String product, long delta, String reason, Object actor, Object order, long before) {
+        require(delta != 0 && delta >= -1_000_000 && delta <= 1_000_000, "QUANTITY", "库存变更数量无效");
         long timestamp = now();
         if (delta < 0) {
             require(products.updateStockDecr(product, -delta, timestamp) == 1,

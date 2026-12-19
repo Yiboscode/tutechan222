@@ -1,8 +1,7 @@
-"""Build a separate touristappid local package. No upload, preview link or change to the source manifest."""
+"""Build a disposable local simulator package. No upload, preview link or change to the source manifest."""
 
 import argparse
 import datetime
-import hashlib
 import ipaddress
 import json
 import os
@@ -13,7 +12,6 @@ import subprocess
 import tempfile
 import threading
 import time
-from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -29,6 +27,7 @@ from localdb import free_port, test_env
 from materials import read_image
 from packages import SOURCE, WECHAT, verify
 from preview import LocalPortal, populate
+from wxcopy import prepare_copy
 
 
 def certificate(directory):
@@ -64,9 +63,14 @@ def cli(action, folder, *args):
     tool = os.environ.get("WECHAT_DEVTOOLS_CLI", r"C:\Program Files (x86)\Tencent\微信web开发者工具\cli.bat")
     invocation = [tool, action, "--project", str(folder), *map(str, args)]
     result = subprocess.run(invocation, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=70, check=False)
-    output = result.stdout.decode("utf8", errors="replace")
+    output = re.sub(r"wx[0-9a-f]{16}", "[local ID]", result.stdout.decode("utf8", errors="replace"))
     if result.returncode or "[error]" in output.lower():
-        raise RuntimeError(output[-1000:])
+        # Recent IDE versions append a multi-line JS stack to short CLI diagnostics.
+        # Preserve the project-level reason, without printing any configuration values.
+        reason = [line.strip()[:260] for line in output.splitlines()
+                  if any(marker in line.lower() for marker in ("[error]", "error:", "errmsg", "message:", "错误", "信任"))
+                  and not re.search(r"token|cookie|authorization|password|private.key",line,re.I)]
+        raise RuntimeError(f"IDE {action} failed: " + (" ".join(reason[:4]) or "no diagnostic from the developer tools"))
     print("IDE", action, "OK", output.strip().splitlines()[-1][-60:] if output.strip() else "", flush=True)
 
 
@@ -84,6 +88,8 @@ def build(folder, endpoint):
     )
     if result.returncode:
         raise RuntimeError(result.stdout.decode("utf8", errors="replace")[-1300:])
+    subprocess.run(["node", str(SOURCE / "scripts/wechat-assets.cjs"), str(folder), endpoint.removesuffix("/mall-api")],
+                   cwd=SOURCE, check=True, timeout=30)
     config = folder / "project.config.json"
     meta = json.loads(config.read_text(encoding="utf-8"))
     if meta.get("appid") != "touristappid" or meta.get("setting", {}).get("urlCheck") is not False:
@@ -144,52 +150,15 @@ def ready(folder, port):
     raise RuntimeError("No local WeChat automation socket")
 
 
-@contextmanager
-def temporary_assets(home, compiled, reuse):
-    """Run on a known local tourist project, restoring changed build artifacts on exit."""
-    if not reuse:
-        yield compiled
-        return
-    verify(WECHAT, False)
-    assert json.loads((WECHAT / "project.config.json").read_text(encoding="utf8"))["appid"] == "touristappid"
-    originals = home / "originals"
-    staged = {}
-    for file in compiled.rglob("*.js"):
-        rel = file.relative_to(compiled)
-        dest = WECHAT / rel
-        assert dest.is_file() and dest.resolve().is_relative_to(WECHAT.resolve())
-        previous = dest.read_bytes()
-        if file.read_bytes() != previous:
-            backup = originals / rel
-            backup.parent.mkdir(parents=True, exist_ok=True)
-            backup.write_bytes(previous)
-            staged[rel] = file.read_bytes()
-    assert Path("pages/liyun-work/work.js") in staged
-    print("Temporarily testing", len(staged), "compiled JS assets", flush=True)
-    changed = []
-    try:
-        for rel, data in staged.items():
-            (WECHAT / rel).write_bytes(data)
-            changed.append(rel)
-        yield WECHAT
-    finally:
-        for rel in changed:
-            original = originals / rel
-            dest = WECHAT / rel
-            if dest.read_bytes() == staged[rel]:
-                dest.write_bytes(original.read_bytes())
-                assert hashlib.sha256(dest.read_bytes()).digest() == hashlib.sha256(original.read_bytes()).digest()
-            else:
-                recovered = ROOT / "target" / "wechat-recovery" / rel
-                recovered.parent.mkdir(exist_ok=True, parents=True)
-                recovered.write_bytes(original.read_bytes())
-                print("Externally changed asset preserved. Original copied to", recovered)
-        for name in ("delivery.js", "approval.js"):
-            assert b"testWorkEvent" not in (WECHAT / "pages/liyun-work" / name).read_bytes()
-        print("Verified local JS restoration", flush=True)
+def prepare_simulator(folder):
+    choice = os.environ.get("LY_WECHAT_USE_PROJECT_ID", "0")
+    if choice not in ("0", "1"):
+        raise ValueError("Choose tourist mode (0) or use the local application ID (1)")
+    prepare_copy(ROOT, WECHAT, folder, choice == "1")
+    print("Verified disposable simulator build and isolated storage", flush=True)
 
 
-def run(reuse=False):
+def run():
     with (
         tempfile.TemporaryDirectory(dir=ROOT / "target", prefix="liyun-wx-", ignore_cleanup_errors=True) as tmp,
         ThreadingHTTPServer(("127.0.0.1", 0), LocalPortal) as proxy,
@@ -199,7 +168,8 @@ def run(reuse=False):
         endpoint = f"https://127.0.0.1:{proxy.server_port}/mall-api"
         proxy.socket = certificate(home).wrap_socket(proxy.socket, server_side=True)
         build(folder, endpoint)
-        with application() as api, temporary_assets(home, folder, reuse) as folder:
+        prepare_simulator(folder)
+        with application() as api:
             proxy.backend_port = api.port
             http = threading.Thread(target=proxy.serve_forever, daemon=True)
             http.start()
@@ -280,32 +250,67 @@ def run(reuse=False):
                 time.sleep(1.5)
 
 
-def walk():
-    verify(WECHAT, False)
-    assert json.loads((WECHAT / "project.config.json").read_text(encoding="utf8"))["appid"] == "touristappid"
-    assert "https://127.0.0.1:" not in (WECHAT / "pages/liyun-work/work.js").read_text(encoding="utf8")
+def walk_project(folder):
+    verify(folder, False)
+    assert json.loads((folder / "project.config.json").read_text(encoding="utf8"))["appid"] == "touristappid"
+    assert "https://127.0.0.1:" not in (folder / "pages/liyun-work/work.js").read_text(encoding="utf8")
+    prepare_simulator(folder)
     port = free_port()
     try:
-        ready(WECHAT, port)
+        ready(folder, port)
         subprocess.run(
             ["node", str(ROOT / "verification/wechat.cjs")],
-            cwd=WECHAT,
+            cwd=folder,
             check=True,
             timeout=310,
             env={**test_env(), "LOCAL_AUTO_PORT": str(port)},
         )
     finally:
-        cli("close", WECHAT)
+        cli("close", folder)
+
+
+def walk():
+    # The installed release files are read only. All endpoint changes are in a new directory.
+    import shutil
+    with tempfile.TemporaryDirectory(dir=ROOT / "target", prefix="walk-", ignore_cleanup_errors=True) as tmp, \
+            ThreadingHTTPServer(("127.0.0.1", 0), LocalPortal) as proxy:
+        home = Path(tmp)
+        verify(WECHAT, False)
+        folder = home / "mp-weixin"
+        shutil.copytree(WECHAT, folder, ignore=shutil.ignore_patterns("project.private.config.json"))
+        config = folder / "project.config.json"
+        meta = json.loads(config.read_text(encoding="utf8"))
+        meta["appid"] = "touristappid"
+        meta["setting"]["urlCheck"] = False
+        meta["libVersion"] = os.environ.get("LY_WECHAT_SDK", "3.18.1")
+        meta["projectname"] = "澧沄臻品-本机巡检"
+        config.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf8")
+        manifest = json.loads((WECHAT.parent / "mp-media.json").read_text(encoding="utf8"))
+        base = f"https://127.0.0.1:{proxy.server_port}"
+        for file in folder.rglob("*"):
+            if file.suffix not in (".js", ".wxss", ".wxml", ".wxs"):
+                continue
+            text = file.read_text(encoding="utf8")
+            updated = re.sub(re.escape(manifest["origin"]) + r"(?=/(?:static/|pages/))", base, text)
+            if updated != text:
+                file.write_text(updated, encoding="utf8")
+        manifest["origin"] = base
+        (home / "mp-media.json").write_text(json.dumps(manifest), encoding="utf8")
+        proxy.socket = certificate(home).wrap_socket(proxy.socket, server_side=True)
+        http = threading.Thread(target=proxy.serve_forever, daemon=True)
+        http.start()
+        try:
+            walk_project(folder)
+        finally:
+            proxy.shutdown()
+            http.join()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--built-project", action="store_true", help="Use the existing tourist build with temporary JS files"
-    )
     parser.add_argument("--walk", action="store_true", help="Run the default offline app only")
     args = parser.parse_args()
     if args.walk:
         walk()
     else:
-        run(args.built_project)
+        run()

@@ -1,6 +1,6 @@
 import { createShop } from './shop.js';
 import { water, waterStores } from './water.js';
-import { waterCustomer } from '@/pages/liyun-water/waterUi.js';
+import { waterCustomer } from './account.js';
 
 export { waterStores };
 

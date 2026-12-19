@@ -1,6 +1,8 @@
 package cn.jianyun.mall.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
@@ -30,7 +32,11 @@ public final class TrackingResponses {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonNaming(SnakeCaseStrategy.class)
-    public record ExpressEvent(String time, String ftime, String context, String areaCode, String areaName,
-                               String status, String statusCode, String location, String areaCenter,
-                               String areaPinYin, String number, String courierName, String courierMobile) {}
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ExpressEvent(String time, String ftime, String context,
+                               @JsonAlias("areaCode") String areaCode, @JsonAlias("areaName") String areaName,
+                               String status, @JsonAlias("statusCode") String statusCode, String location,
+                               @JsonAlias("areaCenter") String areaCenter, @JsonAlias("areaPinYin") String areaPinYin,
+                               String number, @JsonAlias("courierName") String courierName,
+                               @JsonAlias("courierMobile") String courierMobile) {}
 }

@@ -15,4 +15,7 @@ const result = spawnSync(process.execPath, args, {
 if (result.error) {
   process.stderr.write(result.error.message + '\n');
 }
+if (result.status === 0 && build && platform === 'mp-weixin') {
+  require('./wechat-assets.cjs').finish(path.join(root, 'dist/build/mp-weixin'));
+}
 process.exit(result.status ?? 1);

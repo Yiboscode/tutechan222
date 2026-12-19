@@ -1,14 +1,13 @@
 /**
  * Read rendered data and layout from the local WeChat project opened with the CLI auto port.
- * For the isolated touristappid simulator only. No upload or backend access.
+ * For the isolated simulator copy only. No upload or backend access.
  */
 const automator = require('miniprogram-automator')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const config = require('../../liyun-miniapp/dist/build/mp-weixin/project.config.json')
-assert.equal(config.appid, 'touristappid', 'Use the local simulator package')
+const { key: scoped, cleanup } = require('./simulator-guard.cjs')
 const t = setTimeout(() => {
   console.error('WeChat simulator timed out')
   process.exit(3)
@@ -58,9 +57,9 @@ async function makeShopFixture() {
 async function checkFilledShop(mp, navigate, loaded, inspect, reports) {
   const { id, product, snapshot } = await makeShopFixture()
   const usesSnapshot = () =>
-    mp.evaluate(function (expected) {
-      return wx.getStorageSync('liyun:weapp-qa-marker') === expected
-    }, id)
+    mp.evaluate(function (expected, marker) {
+      return wx.getStorageSync(marker) === expected
+    }, id, scoped('liyun:weapp-qa-marker'))
   assert.equal(await usesSnapshot(), false)
   try {
     await mp.mockWxMethod(
@@ -68,7 +67,7 @@ async function checkFilledShop(mp, navigate, loaded, inspect, reports) {
       function (key, values) {
         return values && Object.prototype.hasOwnProperty.call(values, key) ? values[key] : ''
       },
-      snapshot
+      Object.fromEntries(Object.entries(snapshot).map(([k, val]) => [scoped(k), val]))
     )
     assert.equal(await usesSnapshot(), true, 'Temporary shop fixture was not bound to the simulator')
     const pages = [
@@ -149,9 +148,9 @@ async function check(mp) {
   const first = await navigate('/pages/liyun-work/index')
   assert.equal(first, 'reLaunch:ok')
   await loaded('pages/liyun-work/index', ['骑手配送'])
-  const previous = await mp.evaluate(function () {
-    return wx.getStorageSync('liyun.work.actor.v1') || ''
-  })
+  const previous = await mp.evaluate(function (key) {
+    return wx.getStorageSync(key) || ''
+  }, scoped('liyun.work.actor.v1'))
   try {
     const entries = [
       ['', 'pages/liyun-work/index', '.tile', ['骑手配送']],
@@ -207,7 +206,17 @@ async function check(mp) {
     // The three other legacy routes (channel, store and merchant) were already opened above.
     // Order detail and checkout use explicit nonexistent keys for the empty state, never overwriting
     // a user's local order or cart. No user session, orders or address values leave the simulator.
+    // The Mini Program selector engine uses classes for custom components, not tag names.
+    const deskWxml = fs.readFileSync('pages/liyun-account/extra/promotion.wxml', 'utf8')
+    const deskClass = deskWxml.match(/<promo-desk [^>]*?class="([\w-]+)/)
+    assert.ok(deskClass, 'Missing promotion desk component')
+    const codeFrame = '.' + deskClass[1] + ' >>> .code-frame'
     const screens = [
+      ['work/mine', '.personal'],
+      ['work/manage', '.headline'],
+      ['work/customer', '.account-bar'],
+      ['work/orders', '.headline', '?kind=channel'],
+      ['account/extra/promo-report', '.report-banner'],
       ['shop/home', '.reference-search'],
       ['shop/catalog', '.ly-catalog'],
       ['shop/source', '.source-page'],
@@ -224,7 +233,11 @@ async function check(mp) {
       ['account/membership', '.member-reference'],
       ['account/extra/addresses', '.addresses-reference'],
       ['account/extra/assets', '.assets-reference'],
-      ['account/extra/promotion', '.promotion-reference'],
+      ['account/extra/promotion', '.promotion-reference', '?view=recruit'],
+      ['account/extra/promotion', '.promotion-reference', '?view=referrals'],
+      ['account/extra/promotion', codeFrame],
+      ['account/extra/promotion', codeFrame, '?type=referral'],
+      ['account/extra/promotion', codeFrame, '?type=company'],
       ['account/extra/rewards', '.rewards-reference'],
       ['account/extra/settings', '.settings-reference'],
       ['water/tickets', '.reference-nav'],
@@ -251,20 +264,24 @@ async function check(mp) {
       } while (Date.now() < end)
       const ok = !!(box?.width > 0 && box?.height > 0)
       console.log(ok ? 'PASS' : 'NO BOX', entry, selector, ok ? Math.round(box.width) : 0)
-      reports.push({ key: entry, path: route, ok, rect: box, empty: suffix.startsWith('?id=qa-missing-') })
+      reports.push({ key: entry + suffix, path: route, ok, rect: box, empty: suffix.startsWith('?id=qa-missing-') })
     }
     assert.equal(reports.filter((r) => r.ok).length, entries.length + screens.length)
+    const app = JSON.parse(fs.readFileSync('app.json', 'utf8'))
+    const registered = [...app.pages, ...app.subPackages.flatMap(group => group.pages.map(route => group.root + '/' + route))]
+    assert.deepEqual([...new Set(reports.map(row => row.path))].sort(), registered.sort())
+    console.log('PASS All', registered.length, 'registered routes have visible content')
     await checkFilledShop(mp, navigate, loaded, inspect, reports)
     assert.equal(reports.filter((r) => r.populated && r.ok).length, 4)
     const target = path.resolve(__dirname, '../target')
     fs.mkdirSync(target, { recursive: true })
     fs.writeFileSync(path.join(target, 'wechat-walk.json'), JSON.stringify(reports, null, 2))
   } finally {
-    await mp.evaluate(function (actor) {
-      if (actor) wx.setStorageSync('liyun.work.actor.v1', actor)
-      else wx.removeStorageSync('liyun.work.actor.v1')
+    await mp.evaluate(function (actor, key) {
+      if (actor) wx.setStorageSync(key, actor)
+      else wx.removeStorageSync(key)
       return 'restored'
-    }, previous)
+    }, previous, scoped('liyun.work.actor.v1'))
   }
 }
 async function main() {
@@ -276,16 +293,31 @@ async function main() {
     exceptions++
   })
   try {
+    // The auto socket can be available before the first page has finished attaching.
+    const until = Date.now() + 40000
+    let ready = false
+    while (!ready && Date.now() < until) {
+      try {
+        ready = await mp.evaluate(function () {
+          const pages = getCurrentPages()
+          return !!(getApp() && pages.length && pages[pages.length - 1].route)
+        })
+      } catch (e) {
+        console.log('IDE waiting for first page', String(e.message).slice(0, 90))
+      }
+      if (!ready) await new Promise(resolve => setTimeout(resolve, 600))
+    }
+    assert.ok(ready, 'Simulator could not attach to the first page')
+    console.log('IDE first page ready')
     await check(mp)
     assert.equal(exceptions, 0, 'Unexpected page exceptions')
   } finally {
-    mp.disconnect()
-    clearTimeout(t)
+    try { await cleanup(mp) } finally { mp.disconnect(); clearTimeout(t) }
   }
 }
 main()
   .then(() => process.exit(0))
   .catch((e) => {
-    console.error(e.message)
+    console.error(String(e.stack || e.message).slice(0, 850))
     process.exit(1)
   })

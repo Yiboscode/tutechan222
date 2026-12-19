@@ -55,7 +55,7 @@ def inspect(name, log):
         assert re.search(
             r"Tests run: 2, Failures: 0, Errors: 0, Skipped: 0,.*cn\.jianyun\.mall\.ApiRoutesTest", log
         ), "Spring route compatibility tests did not run"
-        return {"pass": count, "legacy_routes": 156, "additional_routes": 19}
+        return {"pass": count, "legacy_routes": 156, "additional_routes": 23}
     if name in ("reference", "reference-mysql"):
         count = re.search(r"(\d+) passed", log)
         assert count and not re.search(r"\d+ (failed|skipped|xfailed|xpassed|errors?)", log)
@@ -83,12 +83,24 @@ def inspect(name, log):
             "Local preview proxy",
         ),
         "roles": ("All 19 H5 desks", "Small screens keep the desk cards aligned"),
-        "walk": ("Populated offline shop checkout", "Populated offline shop order-detail"),
+        "walk": ("registered routes have visible content", "Populated offline shop checkout", "Populated offline shop order-detail"),
         "wx-live": ("WeChat touch signature", "WeChat manager and HR decisions"),
         "package": (),
+        "wechat-payments": ("JSAPI prepay", "12 signed WeChat payment", "12 signed WeChat refund"),
+        "capacity": ("1000 independent users",),
+        "limits": ("Capacity characterization recorded",),
+        "cities": ("Cross-city catalog",),
+        "combined": ("Cross-city catalog", "office k6 same departmental budgets", "One shared Java and MySQL fixture"),
+        "regional": ("Regional visibility", "Regional catalog responses inspected"),
+        "contention": ("concurrent_catalog", "independent_carts", "stalled_cart", "consistent_destination", "cancellation_against_cart", "mixed_carts"),
+        "spikes": ("Synchronized waves up to 1000 local callers",),
+        "files": ("Office files:", "12 simultaneous uploads", "Admin web can reopen owner files"),
+        "payments": ("signed merchant checkout", "rejected wrong recipient", "12 signed late notifications"),
         "burst": ("100 riders", "100 distinct operators", "100 managers", "100 buyers"),
         "teams": ("64 approval and delivery pairs",),
         "office": ("office-smoke k6", "office k6 same departmental budgets"),
+        "budget": ("Contended reservation rolls back", "one draft and zero orphan tasks"),
+        "inbox": ("Pending counts and inbox agree", "skip 9992 historical applications"),
         "profiles": ("Independent Maven prod profile", "disabled sandbox payments"),
         "flow-rules": ("7 approval types", "retain the original chain", "no residual Flowable tasks"),
         "preview-stack": (
@@ -97,6 +109,8 @@ def inspect(name, log):
             "Metrics isolated", "Preview restart", "Sentinel limits keyword searches",
         ),
     }
+    if name in ("office96", "office192"):
+        required[name] = required["office"]
     if name in required:
         assert passed, "no checks reported"
         for label in required[name]:
@@ -130,6 +144,8 @@ def run(name, folder, *command):
                         "PASS ",
                         "Temporary MySQL",
                         "Local Java",
+                        "InnoDB ",
+                        "Pool ",
                         '{"mode"',
                         "IDE ",
                         "Verified ",
@@ -161,9 +177,9 @@ def main():
         "--legacy", action="store_true", help="Include original web, WeChat and Python regression checks"
     )
     cli.add_argument(
-        "--endurance", action="store_true", help="Include the 5-minute, 48-user approval concurrency check"
+        "--endurance", action="store_true", help="Include the 5-minute approval load test and 50 to 1000 shopper cohorts and synchronized waves"
     )
-    cli.add_argument("--wechat", action="store_true", help="Run the local touristappid developer tools checks")
+    cli.add_argument("--wechat", action="store_true", help="Run the local disposable developer tools checks")
     cli.add_argument(
         "--only",
         choices=[
@@ -171,6 +187,15 @@ def main():
             "mobile",
             "java",
             "business",
+            "payments",
+            "capacity",
+            "regional",
+            "cities",
+            "combined",
+            "limits",
+            "contention",
+            "spikes",
+            "files",
             "teams",
             "burst",
             "ui",
@@ -180,6 +205,10 @@ def main():
             "profiles",
             "platform",
             "office",
+            "budget",
+            "inbox",
+            "office96",
+            "office192",
             "preview",
             "walk",
         ],
@@ -201,14 +230,39 @@ def main():
     if args.only in (None, "platform"):
         run("flow-rules", JAVA, python, "-u", BASE / "flow_rules.py")
         run("preview-stack", JAVA, python, "-u", BASE / "preview_stack.py")
+    if args.only in (None, "payments"):
+        run("payments", JAVA, python, "-u", BASE / "checkout_payments.py")
+        run("wechat-payments", JAVA, python, "-u", BASE / "wechat_payments.py")
+    if args.only == "combined":
+        run("combined", JAVA, python, "-u", BASE / "combined_load.py")
+    if args.only == "cities":
+        run("cities", JAVA, python, "-u", BASE / "city_load.py")
+    if args.only == "regional":
+        run("regional", JAVA, python, "-u", BASE / "regional_catalog.py")
+    if args.only == "limits":
+        run("limits", JAVA, python, "-u", BASE / "capacity.py", "--limits")
+    if args.only in (None, "contention"):
+        run("contention", JAVA, python, "-u", BASE / "contention.py")
+    if args.only == "spikes" or (not args.only and args.endurance):
+        run("spikes", JAVA, python, "-u", BASE / "capacity.py", "--spikes")
+    if args.only == "capacity" or (not args.only and args.endurance):
+        run("capacity", JAVA, python, "-u", BASE / "capacity.py")
     if args.only in (None, "business"):
         run("business", JAVA, python, "-u", BASE / "business.py", "--load")
     if args.only in (None, "burst"):
         run("burst", JAVA, python, "-u", BASE / "burst.py")
     if args.only in (None, "teams"):
         run("teams", JAVA, python, "-u", BASE / "role_load.py")
+    if args.only in (None, "budget"):
+        run("budget", JAVA, python, "-u", BASE / "office_budget.py")
+    if args.only in (None, "inbox"):
+        run("inbox", JAVA, python, "-u", BASE / "office_history.py")
     if args.only == "office" or (not args.only and args.endurance):
         run("office", JAVA, python, "-u", BASE / "office_load.py")
+    if args.only in ("office96", "office192"):
+        run(args.only, JAVA, python, "-u", BASE / "office_load.py", "--employees", args.only[6:])
+    if args.only in (None, "files", "ui"):
+        run("files", JAVA, python, "-u", BASE / "office_files.py")
     if args.only in (None, "ui"):
         run("journeys", JAVA, python, "-u", BASE / "mobile.py")
     if args.only in (None, "ui", "roles"):
@@ -219,7 +273,7 @@ def main():
         else:
             run("preview", JAVA, python, "-u", BASE / "preview.py", "--smoke")
     if args.only == "wechat" or (not args.only and args.wechat):
-        run("wx-live", JAVA, python, "-u", BASE / "wxlocal.py", "--built-project")
+        run("wx-live", JAVA, python, "-u", BASE / "wxlocal.py")
     if args.only in ("wechat", "walk") or (not args.only and args.wechat):
         run("walk", JAVA, python, "-u", BASE / "wxlocal.py", "--walk")
     if args.only == "legacy" or (not args.only and args.legacy):

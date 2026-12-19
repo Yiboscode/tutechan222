@@ -26,7 +26,7 @@ with Flow('issue') as s:
  s.c('确认交付并核销');s.confirm('确认核销电子水票');s.notice('核销成功')
  s.snap('核销明细与操作时间','结果','核销记录')
  query(qr);s.snap('再次查询剩余十桶额度','结果','电子与纸质水票核销')
- s.go('water/tickets?tab=mine',None,'核销后剩余水票')
+ s.go('water/tickets?tab=mine');s.see('10 桶');s.snap('核销后剩余水票')
  s.go(issue,'纸质水票发放');s.click('纸质水票','纸票发行与绑定门店',at='发放水票')
  s.field('发放张数','2');s.snap('填写生成张数','表单');s.c('生成纸票及二维码');s.confirm('生成纸票及二维码')
  s.notice('双联水票已生成')

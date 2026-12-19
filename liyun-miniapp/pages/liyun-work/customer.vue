@@ -241,6 +241,7 @@
           <text class="notice">{{ holder.note }}</text>
           <button class="btn soft gap" :disabled="busy" @tap="showCode(true)">更换核销码</button>
         </ShopSheet>
+        <TrackingSheet v-if="drawer === 'tracking'" :row="order" @close="close" />
         <ShopSheet v-if="drawer === 'review'" title="评价订单" :busy="busy" @close="close">
           <view class="line gap"
             ><text class="muted">评分</text>
@@ -268,10 +269,11 @@
   import { allowedPayments, retryPayments, browserKind, shoppingTabs, checkoutPath, purchaseBody, cover } from './shopping.js';
   import { payOrder, refreshPayment, resumePayment, clearPayment } from './payments.js';
   import WorkState from './WorkState.vue';
-  import ShopSheet from './ShopSheet.vue';
+  import ShopSheet from '../liyun-shared/ShopSheet.vue';
+  import TrackingSheet from './TrackingSheet.vue';
   import BuyerOrders from './BuyerOrders.vue';
   import DeliveryAddress from './DeliveryAddress.vue';
-  import WaterQr from '../liyun-water/WaterQr.vue';
+  import WaterQr from '../liyun-shared/WaterQr.vue';
 
   const tabKeys = Object.keys(shoppingTabs),
     tab = ref('water');
@@ -558,6 +560,12 @@
   }
 
   function orderAction(row, action) {
+    if (action === 'tracking') {
+      if (busy.value || drawer.value) return;
+      order.value = row;
+      drawer.value = 'tracking';
+      return;
+    }
     if (action === 'ticket') {
       switchTab('ticket');
       return;

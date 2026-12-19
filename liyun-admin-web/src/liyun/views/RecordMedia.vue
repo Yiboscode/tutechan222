@@ -113,7 +113,7 @@ async function add(event: Event) {
     if (current !== request) return
     if (successes) {
       emit('changed', id)
-      ElMessage.success(`已上传 ${successes} 个附件`)
+      ElMessage.success(`已添加 ${successes} 个模拟附件`)
     }
     if (errors.length) ElMessage.error(errors.join('；'))
   } finally {
@@ -167,11 +167,11 @@ async function remove(item: MediaItem) {
       <h3 id="record-media-heading">图片与附件</h3>
       <div v-if="writable">
         <input ref="input" type="file" :accept="mediaAccept" multiple hidden data-testid="record-media-input" @change="add" />
-        <el-button size="small" :icon="Upload" :loading="busy" :disabled="!loaded" data-testid="record-media-upload" @click="input?.click()">上传附件</el-button>
+        <el-button size="small" :icon="Upload" :loading="busy" :disabled="!loaded" data-testid="record-media-upload" @click="input?.click()">添加附件</el-button>
       </div>
     </header>
-    <p v-if="writable" class="media-hint">支持图片、PDF、Word、Excel、TXT 和 CSV。单个最多 {{ maximumMegabytes }} MB，每条记录可上传 {{ maximumRecordFiles }} 个。</p>
-    <p v-if="failed" class="media-hint" role="alert">本机附件读取失败 <el-button text size="small" type="primary" @click="load">重试</el-button></p>
+    <p v-if="writable" class="media-hint">模拟记录的附件仅在当前页面暂存，刷新后清除。请勿添加真实资料。支持图片、PDF、Word、Excel、TXT 和 CSV。单个最多 {{ maximumMegabytes }} MB，每条记录可上传 {{ maximumRecordFiles }} 个。</p>
+    <p v-if="failed" class="media-hint" role="alert">附件读取失败 <el-button text size="small" type="primary" @click="load">重试</el-button></p>
     <p v-else-if="!media.length" class="media-hint" role="status">{{ loaded ? '暂无图片或附件' : '正在读取附件' }}</p>
     <ul v-if="media.length" class="media-list">
       <li v-for="item in media" :key="`${item.uploaded ? 'upload' : 'sample'}-${item.id}`" class="media-file" data-testid="record-media-item">

@@ -1,6 +1,6 @@
 <template>
   <view class="ly-product-card" :class="{ 'ly-product-grid': grid, 'ly-product-reference': reference }" @tap="$emit('open', product)">
-    <image v-if="image" class="ly-product-image" :src="image" mode="aspectFill" />
+    <image v-if="image && image !== failed" class="ly-product-image" :src="image" mode="aspectFill" lazy-load @error="failed = image" />
     <view v-else class="ly-product-image ly-product-placeholder"><text>{{ product.category }}</text></view>
     <view class="ly-product-info">
       <text class="ly-product-name ly-clip">{{ product.name }}</text>
@@ -19,11 +19,12 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { priceText, productImage } from '@/mock/shop.js';
 
 const props = defineProps({ product: { type: Object, required: true }, grid: Boolean, reference: Boolean });
 defineEmits(['open', 'sku']);
+const failed = ref('');
 const image = computed(() => productImage(props.product));
 const memberPrice = computed(() => {
   const value = props.product.originalPrice || props.product.marketPrice;

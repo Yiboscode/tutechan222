@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.util.*;
 
@@ -246,6 +247,9 @@ public class OrderService {
             // A batch can touch several merchants. Match checkout's lock order across the
             // entire batch, even when the expiry order of two baskets is reversed.
             if (rows.size() > 1) {
+                // Take every inventory actor lock before the first product in the batch.
+                rows.stream().map(row -> (String) row.get("user_id")).distinct().sorted()
+                        .forEach(mapper::lockInventoryActor);
                 rows.stream().flatMap(row -> items(row.get("items")).stream())
                         .map(item -> (String) item.get("product_id")).distinct().sorted()
                         .forEach(mapper::lockProductStock);
@@ -491,7 +495,15 @@ public class OrderService {
     }
 
     private record SellerCart(String merchant, List<Map<String,Object>> items, MallPricing.Price price) {}
-    private record Settlement(Map<String,Object> address, String store, String referrer, List<SellerCart> carts) {}
+    private record Terms(String name, String kind, String merchant, String city, long price) {
+        static Terms of(Map<String,Object> row) {
+            return new Terms((String)row.get("name"), (String)row.get("kind"), (String)row.get("merchant_id"),
+                    (String)row.get("city_id"), number(row.get("price_cents")));
+        }
+    }
+    private record Settlement(Map<String,Object> address, String store, String referrer, List<SellerCart> carts,
+                              Map<String,Terms> products) {}
+    private record Allocation(Order order, List<Map<String,Object>> items) {}
 
     private String quoteHash(Settlement plan, String kind) {
         return payloadHash(map("kind", kind, "address", plan.address(), "store", plan.store(),
@@ -500,7 +512,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public Map<String,Object> settlement(Map<String,Object> user, Map<String,Object> payload, String kind) {
-        var plan = calculate(user.get("id"),payload,kind,false);
+        var plan = calculate(user.get("id"),payload,kind);
         var groups = plan.carts().stream().map(cart -> map("merchant_id",cart.merchant(),
                 "items",cart.items(),"quantity",cart.price().quantity(), "subtotal_cents",cart.price().subtotal(),
                 "total_cents",cart.price().payable())).toList();
@@ -509,7 +521,7 @@ public class OrderService {
                 "total_cents",plan.carts().stream().mapToLong(c -> c.price().payable()).sum());
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> checkout(Map<String, Object> user, Map<String, Object> payload, String kind) {
         Object userId = user.get("id");
         Object key = payload.get("idempotency_key");
@@ -527,25 +539,29 @@ public class OrderService {
                     "IDEMPOTENCY_CONFLICT", "同一幂等键不能用于不同订单类型", 409);
             return saved;
         }
-        var plan = calculate(userId,payload,kind,true);
+        var plan = calculate(userId,payload,kind);
         if (payload.containsKey("quote_hash")) {
             require(quoteHash(plan,kind).equals(payload.get("quote_hash")),
                     "QUOTE_CHANGED", "商品、价格或地址已发生变化，请重新确认订单", 409);
         }
-        return saveOrders(userId,kind,scope,key,hash,plan);
+        // Reject invalid carts before the extra settings query. Never call Redis under an SKU lock.
+        return saveOrders(userId,kind,scope,key,hash,plan,db.settings());
     }
 
-    private Settlement calculate(Object userId, Map<String,Object> payload, String kind, boolean lock) {
+    private Settlement calculate(Object userId, Map<String,Object> payload, String kind) {
         boolean gift = "gift".equals(kind);
-        Map<String, Object> address = mapper.activeAddress(payload.get("address_id"), userId);
-        require(address != null, "ADDRESS", "请使用本人有效收货地址", 403);
+        var destination = mapper.checkoutDestination(payload.get("address_id"), userId);
+        require(destination != null, "ADDRESS", "请使用本人有效收货地址", 403);
+        // Take address, delivery coverage, store and referral from the same statement snapshot.
+        // Never copy the joined columns into the customer's address or quote.
+        var address = new LinkedHashMap<>(destination);
         Object city = address.get("city_id");
-        Object community = address.get("community_id");
-        require(mapper.hasActiveCommunity(community, city) != null, "ADDRESS", "收货地区暂未开通");
-        Object store = mapper.activeCommunityStoreId(community);
+        require(address.remove("area_open") != null, "ADDRESS", "收货地区暂未开通");
+        Object store = address.remove("area_store");
         require(!kind.equals("ticket") || store != null, "TICKET_STORE",
                 "收货小区暂无服务门店，暂不能购买水票；可直接订水送货上门", 409);
-        Object referrer = orderReferrer(userId, payload.get("referral_user_id"));
+        Object referrer = orderReferrer(userId, payload.get("referral_user_id"),
+                address.remove("buyer_sales"), address.remove("buyer_parent"));
 
         Map<String, Long> quantities = new LinkedHashMap<>();
         for (Map<String, Object> item : items(payload.get("items"))) {
@@ -554,32 +570,32 @@ public class OrderService {
         }
         require(!quantities.isEmpty() && quantities.size() <= 100 && quantities.values().stream().allMatch(q -> q <= 10000),
                 "ITEMS", "订单商品数量超限");
-        Map<String, Map<String, Object>> products = new HashMap<String, Map<String, Object>>();
-        quantities.keySet().stream().sorted().forEach(id -> products.put(id,
-                mapper.approvedProduct(id,lock)));
+        Map<String,Terms> products = new TreeMap<>();
         Map<Object, List<Map<String, Object>>> grouped = new LinkedHashMap<Object, List<Map<String, Object>>>();
         quantities.forEach((id, quantity) -> {
-            Map<String, Object> product = products.get(id);
-            require(product != null && mapper.approvedMerchantExists(product.get("merchant_id")) != null,
+            Map<String, Object> product = mapper.approvedProduct(id, false);
+            require(product != null && product.get("active_merchant") != null,
                     "PRODUCT_UNAVAILABLE", "商品尚未通过审核、已下架或供应商已停用", 409);
             require(Objects.equals(product.get("city_id"), city), "CITY_SCOPE", "商品与收货城市不一致");
             require((kind.equals("goods") ? "goods" : "water").equals(product.get("kind")), "PRODUCT_KIND", "商品类型不符合订单入口");
-            if (!lock) require(number(product.get("stock"))>=quantity,"OUT_OF_STOCK","商品库存不足",409);
+            long stock = number(product.get("stock"));
+            require(stock >= quantity, "OUT_OF_STOCK", "商品库存不足", 409);
+            products.put(id, Terms.of(product));
             grouped.computeIfAbsent(product.get("merchant_id"), ignored -> new ArrayList<>()).add(map(
                     "product_id", id, "name", product.get("name"), "price_cents", gift ? 0 : product.get("price_cents"), "quantity", quantity));
         });
 
         var carts = grouped.entrySet().stream().map(g -> new SellerCart((String)g.getKey(),g.getValue(),
                 MallPricing.quote(g.getValue()))).toList();
-        return new Settlement(address,(String)store,(String)referrer,carts);
+        return new Settlement(address,(String)store,(String)referrer,carts,Collections.unmodifiableMap(products));
     }
 
-    private Map<String,Object> saveOrders(Object userId,String kind,String scope,Object key,String hash,Settlement plan) {
+    private Map<String,Object> saveOrders(Object userId,String kind,String scope,Object key,String hash,Settlement plan,Map<String,Object> config) {
         boolean gift = "gift".equals(kind);
         String checkout = uid("co_");
         long combined = 0;
         List<Object> orders = new ArrayList<>();
-        Map<String, Object> config = db.settings();
+        List<Allocation> allocations = new ArrayList<>();
         Map<String, Object> ruleSnapshot = map();
         RULES.forEach(rule -> ruleSnapshot.put(rule, config.get(rule)));
         for (SellerCart group : plan.carts()) {
@@ -604,19 +620,45 @@ public class OrderService {
             order.setExpiresAt(gift ? null : now() + number(config.get("payment_expiry_seconds")));
             order.setPaidAt(gift ? now() : null);
             order.setPaymentProvider(gift ? "gift" : null);
-            skuHandler.beforeOrderCreate(order, orderItems);
+            order.setPaidCents(0L);
+            allocations.add(new Allocation(order, orderItems));
             orderDao.insert(order);
             events.emit("order.created",id);
             mapper.insertRuleSnapshot(id, db.encode(ruleSnapshot));
             if (gift) mapper.reserveGiftClaim(id, userId);
-            orderItems.forEach(item -> mapper.removeCartItem(userId, item.get("product_id")));
-            orders.add(details(id));
+            // A new order cannot yet have a review, refund or logistics events. Avoid re-reading these
+            // tables plus the order and rule snapshot while other buyers wait for the same inventory.
+            var created = responseMapper.toDatabaseFields(order);
+            created.put("address",plan.address());
+            created.put("items",orderItems);
+            created.put("rule_snapshot",ruleSnapshot);
+            created.put("refund",null);
+            created.put("payment_method_name",PAYMENT_NAMES.getOrDefault(Objects.toString(order.getPaymentProvider(),""),""));
+            created.put("logistics_events",List.of());
+            if ("ticket".equals(kind)) created.put("ticket",map("quantity",group.price().quantity(),
+                    "redeemed",0L,"voided",0L,"remaining",0L));
+            orders.add(created);
             db.audit(userId, "order.create", "order", id, map("checkout_id", checkout, "total_cents", total));
             combined += total;
         }
         Map<String, Object> response = map("orders", orders, "checkout_id", checkout, "total_cents", combined);
         require(mapper.saveCheckout(scope, userId, key, hash, db.encode(response)) == 1,
                 "CHECKOUT_CONFLICT", "下单记录已变化，请核对订单", 409);
+
+        // Order, audit, outbox, cart and replay writes are still uncommitted. A changed listing or
+        // failed decrement rolls everything back. All baskets take their row locks in the same order.
+        plan.products().keySet().forEach(id -> mapper.removeCartItem(userId, id));
+        Map<String,Long> stock = new HashMap<>();
+        plan.products().forEach((id, terms) -> {
+            var latest = mapper.approvedProduct(id, true);
+            require(latest != null && latest.get("active_merchant") != null,
+                    "PRODUCT_UNAVAILABLE", "商品已下架或供应商已停用", 409);
+            require(terms.equals(Terms.of(latest)), "QUOTE_CHANGED", "商品或价格已变化，请重新确认订单", 409);
+            stock.put(id, number(latest.get("stock")));
+        });
+        for (Allocation allocation : allocations) {
+            skuHandler.beforeOrderCreate(allocation.order(), allocation.items(), stock);
+        }
         return response;
     }
 
@@ -631,10 +673,7 @@ public class OrderService {
         mapper.insertIdempotency(scope, user, key, hash, db.encode(output), now());
     }
 
-    private Object orderReferrer(Object user, Object requested) {
-        Map<String, Object> current = mapper.findUserReferral(user);
-        Object sales = current == null ? null : current.get("sales_user_id");
-        Object parent = current == null ? null : current.get("referrer_id");
+    private Object orderReferrer(Object user, Object requested, Object sales, Object parent) {
         boolean empty = requested == null || Boolean.FALSE.equals(requested) || "".equals(requested)
                 || requested instanceof Number n && n.doubleValue() == 0
                 || requested instanceof Collection<?> c && c.isEmpty() || requested instanceof Map<?, ?> m && m.isEmpty();

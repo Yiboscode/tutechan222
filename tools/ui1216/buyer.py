@@ -2,6 +2,9 @@ from steps import Flow
 with Flow('buyer') as s:
  path='work/customer?tab=orders'
  p=s.go(path,'顾客服务 · 订单与评价','订单通知与交易状态')
+ s.click('查看物流','快递发货与物流节点','弹窗')
+ s.see('模拟数据，仅展示订单履约进度')
+ s.c('关闭');s.top()
  s.click('查看最近通知','查看订单通知','结果')
  s.go(path);s.click('刷新订单','最新购物记录','结果')
  s.click('去付款','待付款订单选择支付方式','弹窗')

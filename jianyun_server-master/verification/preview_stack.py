@@ -1,5 +1,6 @@
-"""Exercise the IP preview in a fresh loopback-only MySQL and check restart safety. No cloud credentials."""
+"""Exercise the domain preview in a fresh loopback-only MySQL and check restart safety. No cloud credentials."""
 import http.client
+import zipfile
 import re
 import secrets
 import shutil
@@ -56,6 +57,8 @@ def verify_guards(cmd, base, config, env):
 
 def check():
     artifact = verify_test_build()
+    with zipfile.ZipFile(artifact) as bundle:
+        indexed = "BOOT-INF/classes/mall-db/004-catalog.sql" in bundle.namelist()
     with server() as (base, config, env):
         with pymysql.connect(**config) as conn, conn.cursor() as cur:
             cur.execute("SELECT @@datadir")
@@ -72,9 +75,9 @@ def check():
         env.pop("MALL_MYSQL_PASSWORD")
         env.pop("MALL_SEED_PASSWORD")
         port, stats = free_port(), free_port()
-        site = f"http://127.0.0.1:{port}"
+        site = "https://liyunzp.ltd"
         env.update(
-            MALL_ALLOWED_ORIGINS=site, MALL_PUBLIC_BASE_URL=site, MALL_PORT=str(port),
+            MALL_ALLOWED_ORIGINS=site+",https://www.liyunzp.ltd", MALL_PUBLIC_BASE_URL=site, MALL_PORT=str(port),
             MALL_QRCODE_MODE="link", MALL_ENV="development", SPRING_PROFILES_ACTIVE="test",
             MALL_TEST_JDBC_URL=env["MALL_TEST_JDBC_URL"].replace("/mall_test?", "/liyun_preview_1215?"),
             MALL_MYSQL_DATABASE=config["database"], MALL_PROFITSHARING_PROVIDER="mock", MALL_LOGISTICS_PROVIDER="mock",
@@ -109,9 +112,15 @@ def check():
                     assert api.call("/health")["status"]=="ok"
                     count = api.scalar("SELECT COUNT(*) FROM products WHERE kind='goods' AND status='approved'")
                     assert count == 100, count
+                    if indexed:
+                        assert api.scalar("""SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.statistics
+                            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='products' AND IS_VISIBLE='YES'
+                            AND INDEX_NAME IN ('ly_goods_count','ly_goods_newest','ly_goods_city','ly_goods_type')""") == 4
+                        assert api.scalar("SELECT COUNT(*) FROM products WHERE ly_listed_good=1")==100
                     assert api.scalar("SELECT COUNT(*) FROM products WHERE kind='water'") == 1
                     assert api.scalar("SELECT COUNT(*) FROM users") == 20
                     assert api.scalar("SELECT COUNT(*) FROM work_staff") == 13
+                    assert api.scalar("SELECT COUNT(*) FROM work_files") == 0
                     assert api.scalar("SELECT COUNT(*) FROM orders WHERE status='completed'") == 1
                     assert api.scalar("SELECT COUNT(*) FROM profitsharing_orders WHERE mode='mock'") == 1
                     assert api.scalar("SELECT COUNT(*) FROM ACT_HI_PROCINST WHERE END_TIME_ IS NOT NULL") == 1
@@ -166,7 +175,20 @@ def check():
                     if proc.poll() is None:
                         proc.terminate()
                         proc.wait(20)
-        print("PASS Preview restart kept the original form and order identifiers")
+            if iteration == 0:
+                # Reproduce an older preview schema on the isolated, disposable fixture. No existing
+                # contents are lost. On restart the new table should be created without reseeding.
+                with pymysql.connect(**config) as db, db.cursor() as cursor:
+                    cursor.execute("SELECT @@datadir")
+                    assert Path(cursor.fetchone()[0]).resolve() == (base / "data").resolve()
+                    cursor.execute("RENAME TABLE work_files TO fixture_prior_files")
+                    # Only this disposable fixture, immediately after verifying its private data path.
+                    if indexed:
+                        cursor.execute("""ALTER TABLE products DROP INDEX ly_goods_count,
+                            DROP INDEX ly_goods_newest, DROP INDEX ly_goods_city, DROP INDEX ly_goods_type,
+                            DROP COLUMN ly_listed_good, DROP COLUMN ly_short_category""")
+        changes = "file table and catalog indexes" if indexed else "file table"
+        print(f"PASS Preview restart added the {changes} and kept the original form and order identifiers")
 
 
 if __name__ == "__main__":

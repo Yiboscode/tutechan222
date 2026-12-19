@@ -4,7 +4,7 @@
       class="map-base"
       mode="scaleToFill"
       aria-hidden="true"
-      src="/pages/liyun-work/static/neighborhood.svg"
+      src="/static/ly-map/neighborhood.svg"
     />
     <view class="map-flag"><view class="map-dot"></view>模拟地图</view>
     <view class="map-north" aria-hidden="true"><view class="compass"></view></view>
@@ -19,12 +19,12 @@
       ><view class="course-arrow"></view
     ></view>
     <view class="map-pin origin" :style="startAt"><text>起</text></view>
-    <view class="map-pin destination" :style="endAt"><text>终</text></view>
+    <view class="map-pin destination" :style="endAt"><text class="destination-label">终</text></view>
     <image
       v-if="position && !position.arrived"
       :style="riderAt"
       class="moving-courier"
-      src="/pages/liyun-work/static/courier.svg"
+      src="/static/ly-map/courier.svg"
       mode="aspectFit"
       aria-label="模拟骑手位置"
     />
@@ -212,7 +212,7 @@
     border-radius: 50% 50% 8rpx 50%;
     background: #ed7036;
   }
-  .destination text {
+  .destination .destination-label {
     transform: rotate(-45deg);
   }
   .moving-courier {

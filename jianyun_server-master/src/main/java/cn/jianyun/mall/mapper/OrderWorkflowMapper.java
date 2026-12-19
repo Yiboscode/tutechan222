@@ -23,7 +23,7 @@ public interface OrderWorkflowMapper {
 
     Integer hasCommunityStore(@Param("store") Object store, @Param("city") Object city, @Param("community") Object community);
 
-    Integer hasActiveCommunity(@Param("community") Object community, @Param("city") Object city);
+    String lockInventoryActor(@Param("actor") Object actor);
 
     Long lockProductStock(@Param("productId") Object productId);
 
@@ -144,11 +144,8 @@ public interface OrderWorkflowMapper {
                              @Param("orderId") Object orderId,
                              @Param("createdAt") long createdAt);
 
-    Map<String, Object> activeAddress(@Param("addressId") Object addressId, @Param("userId") Object userId);
+    Map<String, Object> checkoutDestination(@Param("addressId") Object addressId, @Param("userId") Object userId);
 
-    String activeCommunityStoreId(@Param("communityId") Object communityId);
-
-    Integer approvedMerchantExists(@Param("merchantId") Object merchantId);
 
     int insertRuleSnapshot(@Param("orderId") Object orderId, @Param("rules") String rules);
 
@@ -172,8 +169,6 @@ public interface OrderWorkflowMapper {
                           @Param("hash") String hash,
                           @Param("response") String response,
                           @Param("createdAt") long createdAt);
-
-    Map<String, Object> findUserReferral(@Param("userId") Object userId);
 
     String leveledReferrerId(@Param("userId") Object userId);
 

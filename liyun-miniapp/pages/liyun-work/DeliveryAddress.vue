@@ -25,7 +25,7 @@
         @change="choose"
       >
         <view class="field"
-          ><text>配送社区</text><text>{{ communities[index].name }} ﹀</text></view
+          ><text class="work-key">配送社区</text><text>{{ communities[index].name }} ﹀</text></view
         >
       </picker>
       <text v-else class="notice">本城市暂无可配送社区</text>
@@ -34,7 +34,7 @@
         gps ? '已记录位置 · 点击移除' : '使用当前位置作为送达点（可选）'
       }}</text>
       <text class="mini">请在收货地点操作。位置用于骑手导航和到户签到。</text>
-      <button class="btn gap" :disabled="busy || !communities.length" @tap="save"
+      <button class="btn gap" :disabled="busy || !communities.length" :class="{ 'is-busy': busy || !communities.length }" @tap="save"
         >保存并选用</button
       >
     </template>
@@ -42,7 +42,7 @@
 </template>
 <script setup>
   import { ref } from 'vue';
-  import ShopSheet from './ShopSheet.vue';
+  import ShopSheet from '../liyun-shared/ShopSheet.vue';
   import { confirm, toast, preview } from './work.js';
   const props = defineProps({
     addresses: Array,
@@ -100,5 +100,6 @@
   }
 </script>
 <style scoped lang="scss">
+  $work-component: true;
   @import './work.scss';
 </style>

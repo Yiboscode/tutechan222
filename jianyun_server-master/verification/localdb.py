@@ -25,8 +25,83 @@ def test_env():
     return {
         k: v
         for k, v in os.environ.items()
-        if not k.upper().startswith(("MALL_", "LIYUN_", "SPRING_", "NACOS_", "MYSQL_", "WECHAT_", "WECHATPAY_", "ALIPAY_", "REDIS_", "K6_"))
+        if not k.upper().startswith(("MALL_", "LIYUN_", "SPRING_", "NACOS_", "MYSQL_", "WECHAT_", "WECHATPAY_", "ALIPAY_", "KUAIDI100_", "REDIS_", "K6_"))
     }
+
+
+def resource_plan(mode, available):
+    """Bound only the two children of this test. This is not a Docker quota."""
+    if mode == "free":
+        return {}
+    sizes = {"compact": (1, 2), "expanded": (2, 4), "balanced": (4, 4)}
+    if mode not in sizes or sum(sizes[mode]) > len(set(available)):
+        raise ValueError("Invalid test mode or too few local CPUs")
+    db, app = sizes[mode]
+    # Prefer non-adjacent logical processors where enough are available.
+    ids = sorted(set(available))
+    if len(ids) >= 2 * (db + app):
+        ids = ids[::2]
+    return {"mysql": ids[:db], "java": ids[db:db+app]}
+
+
+def fixture_plan():
+    mode = os.environ.get("LIYUN_VERIFY_HOST_MODEL", "free")
+    if mode == "free":
+        return {}
+    import psutil
+    return resource_plan(mode, psutil.Process().cpu_affinity())
+
+
+def apply_plan(proc, key):
+    plan = fixture_plan()
+    if not plan:
+        return
+    import psutil
+    # No existing database, unrelated service or parent process is modified.
+    child = psutil.Process(proc.pid)
+    if proc.poll() is not None or child.ppid() != os.getpid():
+        raise RuntimeError("Test fixture exited")
+    child.cpu_affinity(plan[key])
+    if set(child.cpu_affinity()) != set(plan[key]):
+        raise RuntimeError("Processor assignment failed")
+    print(f"Disposable {key} uses logical processors {plan[key]}", flush=True)
+
+
+def database_options(environ):
+    """Options for a new temporary database only. No connection or file path input."""
+    args = []
+    buffer = environ.get("LIYUN_VERIFY_BUFFER_MIB", "")
+    if buffer:
+        if buffer not in {"128", "192", "256", "384", "512"}:
+            raise ValueError("Unsupported test InnoDB buffer size")
+        args.extend([f"--innodb-buffer-pool-size={buffer}M", "--max-connections=50"])
+    redo = environ.get("LIYUN_VERIFY_REDO_MIB", "")
+    if redo:
+        if redo not in {"100", "256", "512", "1024"}:
+            raise ValueError("Unsupported test redo log capacity")
+        args.append(f"--innodb-redo-log-capacity={redo}M")
+    session = environ.get("LIYUN_VERIFY_LOCAL_SESSION", "")
+    if session not in ("", "0", "1"):
+        raise ValueError("Unsupported local session mode")
+    return args, "&useLocalSessionState=true" if session == "1" else ""
+
+
+@contextmanager
+def isolated_directory():
+    """Keep retrying a released redo file briefly. Never ignore a final cleanup error."""
+    temp = tempfile.TemporaryDirectory(prefix="liyun-isolated-")
+    try:
+        yield temp.name
+    finally:
+        for attempt in range(7):
+            try:
+                temp.cleanup()
+                break
+            except OSError as exc:
+                # A sharing violation or directory-not-empty can persist briefly on Windows.
+                if getattr(exc, "winerror", None) not in (32, 145) or attempt == 6:
+                    raise
+                time.sleep(0.125 * (2 ** attempt))
 
 
 @contextmanager
@@ -37,7 +112,7 @@ def server():
         or r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe"
     )
     port = free_port()
-    with tempfile.TemporaryDirectory(prefix="liyun-isolated-") as run:
+    with isolated_directory() as run:
         base = Path(run)
         data = base / "data"
         args = [
@@ -52,6 +127,10 @@ def server():
             f"--log-error={base / 'mysql.log'}",
             f"--pid-file={base / 'mysqld.pid'}",
         ]
+        # Explicit comparison profiles for this fresh local database only. Leave
+        # durability flags at MySQL defaults and retain performance instrumentation.
+        profile, jdbc_options = database_options(os.environ)
+        args.extend(profile)
         if os.name != "nt":
             args.append(f"--socket={base / 'mysql.sock'}")
         env = test_env()
@@ -88,8 +167,12 @@ def server():
             if init_result.returncode:
                 raise RuntimeError(diagnostics())
             init.unlink()
+            if fixture_plan():
+                args.remove("--skip-log-bin")
+                args.extend([f"--log-bin={data / 'fixture-bin'}", "--sync-binlog=1"])
             proc = subprocess.Popen(args, stdout=log, stderr=log, env=env)
             try:
+                apply_plan(proc, "mysql")
                 for _ in range(160):
                     if proc.poll() is not None:
                         raise RuntimeError(diagnostics())
@@ -116,7 +199,7 @@ def server():
                     MALL_MYSQL_PASSWORD=secret,
                     MALL_MYSQL_DATABASE=cfg["database"],
                     MALL_ENV="development",
-                    MALL_TEST_JDBC_URL=f"jdbc:mysql://127.0.0.1:{port}/mall_test?connectionTimeZone=UTC&tinyInt1isBit=false&sslMode=DISABLED&allowPublicKeyRetrieval=true",
+                    MALL_TEST_JDBC_URL=f"jdbc:mysql://127.0.0.1:{port}/mall_test?connectionTimeZone=UTC&tinyInt1isBit=false&sslMode=DISABLED&allowPublicKeyRetrieval=true{jdbc_options}",
                     MALL_REDIS_SETTINGS_CACHE="false",
                     MALL_MEDIA_ROOT=str(base / "media"),
                     MALL_LOGISTICS_PROVIDER="mock",
