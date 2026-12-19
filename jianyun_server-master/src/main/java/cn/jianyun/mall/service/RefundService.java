@@ -60,10 +60,12 @@ public class RefundService {
             String kind = order.getKind();
             String status = order.getStatus();
             require(!"gift".equals(kind), "GIFT_REFUND", "赠品不产生现金退款；未发货可取消");
+            Long expectedRefund = order.getPaidCents();
             if ("ticket".equals(kind)) {
                 require("paid".equals(status), "TICKET_REFUND_STATE", "水票已全部核销或订单不在可退款状态", 409);
                 Map<String, Object> ticket = orders.ticketBalance(order);
                 require(number(ticket.get("remaining")) > 0, "TICKET_REDEEMED", "没有可退款的未核销水票", 409);
+                expectedRefund = orders.ticketRefund(order, number(ticket.get("redeemed")));
                 require("refund".equals(type), "TICKET_REFUND_TYPE", "水票订单只能申请普通退款");
             }
             require(Set.of("paid", "shipped", "delivering", "delivered", "completed").contains(status),
@@ -92,7 +94,7 @@ public class RefundService {
             Refund saved = refundMapper.selectById(refund.getId());
             return data(new RefundVo(saved.getId(), saved.getOrderId(), saved.getReason(), saved.getType(), saved.getEvidenceMediaIds(),
                     saved.getStatus(), saved.getOriginalStatus(), saved.getOriginalTotalCents(), saved.getApprovedCompensationCents(),
-                    saved.getNote(), saved.getCreatedAt(), saved.getDecidedAt(), saved.getProviderReference(), null, null, null));
+                    saved.getNote(), saved.getCreatedAt(), saved.getDecidedAt(), saved.getProviderReference(), expectedRefund, null, null));
         });
     }
 
@@ -103,10 +105,10 @@ public class RefundService {
         Map<String, Object> user = auth.current(request, response);
         OrderService.Scope scope = orders.scope(user);
         long total = mapper.countRefunds(scope.role(), scope.owner(), status);
-        List<Map<String, Object>> rows = mapper.refundOrderIds(scope.role(), scope.owner(), status, size, (long) (page - 1) * size);
-        List<RefundVo> refunds = rows.stream().map(row -> {
+        List<Map<String, Object>> rows = mapper.refundOrders(scope.role(), scope.owner(), status, size, (long) (page - 1) * size);
+        List<RefundVo> refunds = orders.detailsForPage(rows, false).stream().map(row -> {
             @SuppressWarnings("unchecked")
-            Map<String, Object> refund = (Map<String, Object>) orders.details(row.get("id")).get("refund");
+            Map<String, Object> refund = (Map<String, Object>) row.get("refund");
             refund.put("order_number", row.get("number"));
             return responseMapper.toView(refund, RefundVo.class);
         }).toList();

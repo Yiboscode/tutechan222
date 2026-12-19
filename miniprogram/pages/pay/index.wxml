@@ -7,9 +7,9 @@
       <view class="row"><text class="order-number">订单号 {{order.number}}</text><text class="badge">{{order.status_text}}</text></view>
       <view class="row section-space"><text class="muted">{{order.kind_text}} · 应付金额</text><view class="price"><text class="sym">¥</text><text class="big">{{order.total_text}}</text></view></view>
     </view>
-    <view wx:if="{{paid}}" class="card">
-      <view class="card-title">{{order.status === 'pending_payment' ? '' : '订单已付款'}}</view>
-      <view class="muted">付款方式：{{order.payment_method_name || '—'}}</view>
+    <view wx:if="{{order.status !== 'pending_payment'}}" class="card">
+      <view class="card-title">{{paid ? '订单已付款' : order.status_text}}</view>
+      <view wx:if="{{paid}}" class="muted">付款方式：{{order.payment_method_name || '—'}}</view>
       <button class="full section-space" bindtap="orders">查看订单</button>
     </view>
     <block wx:else>
@@ -35,8 +35,8 @@
         <view class="qr-note">{{alipay.note}}</view>
         <view class="actions"><button class="ghost" bindtap="submit" disabled="{{busy}}">重新获取</button><button bindtap="alipayDone" disabled="{{busy}}">我已完成付款</button></view>
       </view>
-      <button wx:if="{{!alipay}}" class="btn-buy full section-space" bindtap="submit" disabled="{{busy || !method}}">{{busy ? '处理中…' : buttonText}}</button>
-      <button wx:if="{{isApp && method === 'wechat'}}" class="ghost full section-space" bindtap="refresh" disabled="{{busy}}">刷新状态</button>
+      <button wx:if="{{!alipay && !awaiting}}" class="btn-buy full section-space" bindtap="submit" disabled="{{busy || !method}}">{{busy ? '处理中…' : buttonText}}</button>
+      <button wx:if="{{awaiting || (isApp && method === 'wechat')}}" class="ghost full section-space" bindtap="refresh" disabled="{{busy}}">刷新状态</button>
       <view class="auth-note">标注「测试」的付款方式为沙箱或模拟环境，不会产生真实扣款。订单状态以服务端收到的付款结果为准。</view>
     </block>
   </block>

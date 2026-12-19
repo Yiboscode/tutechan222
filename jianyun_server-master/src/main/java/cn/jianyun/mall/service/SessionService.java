@@ -65,10 +65,12 @@ public class SessionService {
                     csrf.getBytes(StandardCharsets.UTF_8)), "CSRF", "请求验证失败，请刷新页面重试", 403);
         }
         request.setAttribute("csrf_token", csrf);
-        Map<String, Object> config = db.settings();
-        Map<String, Object> user = publicUser(session, config);
         long remaining = number(session.get("expires_at")) - now();
-        if (remaining > 0 && remaining <= 3600) {
+        boolean renew = remaining > 0 && remaining <= 3600;
+        // Only tier permissions and an imminent renewal need the settings snapshot.
+        Map<String, Object> config = renew || session.get("tier") != null ? db.settings() : Map.of();
+        Map<String, Object> user = publicUser(session, config);
+        if (renew) {
             long seconds = number(config.get("session_seconds"));
             try {
                 mapper.renewSession(now() + seconds, hash, now());

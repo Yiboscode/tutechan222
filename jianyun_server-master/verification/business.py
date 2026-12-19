@@ -326,13 +326,19 @@ def settlement(api):
 
     user = "demo_user"
     body = goods(api, "settle-retry")
+    body["from_cart"] = True
     body["items"] += [{"product_id": api.goods, "quantity": 2}, {"product_id": api.other, "quantity": 1}]
     api.call("/cart/items", user, {"product_id": api.goods, "quantity": 3})
+    immediate = api.call("/orders", user, goods(api, "direct-keeps-cart"))
+    assert api.call("/cart", user)["items"][0]["quantity"] == 3
+    api.call("/orders/" + immediate["orders"][0]["id"] + "/cancel", user, {})
+    api.call("/orders", user, {**body, "from_cart": "true"}, expected=400, code="CART_SOURCE")
+    api.call("/cart/items", user, {"product_id": api.other, "quantity": 1})
     path = "/orders/settlement?kind=goods"
     initial = snapshot()
     first = api.call(path, user, body)
     assert len(first["groups"]) == 2 and first["quantity"] == 4 and len(first["quote_hash"]) == 64
-    assert len(api.call("/cart", user)["items"]) == 1
+    assert len(api.call("/cart", user)["items"]) == 2
     api.call(path, "employee", body, expected=403, code="ADDRESS")
     api.call(path, user, {**body, "total_cents": 1}, expected=400, code="UNKNOWN_FIELDS")
     api.call(
@@ -342,19 +348,25 @@ def settlement(api):
     api.query("UPDATE products SET price_cents=price_cents+1 WHERE id=%s", (api.goods,))
     try:
         api.call("/orders", user, {**body, "quote_hash": first["quote_hash"]}, expected=409, code="QUOTE_CHANGED")
-        assert snapshot() == initial and len(api.call("/cart", user)["items"]) == 1
+        assert snapshot() == initial and len(api.call("/cart", user)["items"]) == 2
         refreshed = api.call(path, user, body)
         assert (
             refreshed["total_cents"] == first["total_cents"] + 3 and refreshed["quote_hash"] != first["quote_hash"]
         )
         request = {**body, "quote_hash": refreshed["quote_hash"]}
+        api.call("/cart/items/" + api.goods, user, {"quantity": 2}, method="PATCH")
+        api.call("/orders", user, request, expected=409, code="CART_CHANGED")
+        assert snapshot() == initial
+        api.call("/cart/items", user, {"product_id": api.goods, "quantity": 2})
         result = api.call("/orders", user, request)
         assert (
             result["total_cents"]
             == refreshed["total_cents"]
             == sum(group["total_cents"] for group in result["orders"])
         )
-        assert not api.call("/cart", user)["items"]
+        left = api.call("/cart", user)["items"]
+        assert len(left) == 1 and left[0]["id"] == api.goods and left[0]["quantity"] == 1
+        api.call("/cart/items/" + api.goods, user, method="DELETE")
     finally:
         api.query("UPDATE products SET price_cents=price_cents-1 WHERE id=%s", (api.goods,))
     assert api.call("/orders", user, request)["checkout_id"] == result["checkout_id"]

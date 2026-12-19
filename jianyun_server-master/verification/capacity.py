@@ -2,6 +2,7 @@
 import asyncio
 import json
 import math
+import re
 import time
 import sys
 from collections import defaultdict, Counter
@@ -15,6 +16,69 @@ ROUND = 4.0
 def quantiles(values):
     ordered = sorted(values)
     return {f"p{q}_ms": round(ordered[math.ceil(len(ordered)*q/100)-1],2) for q in (50,95,99)}
+
+
+def spike_trace():
+    """Attach timestamps only to synchronized requests. Never retain headers, URLs or payloads."""
+    trace = aiohttp.TraceConfig()
+    def stamp(field):
+        async def record(session, ctx, params):
+            row = ctx.trace_request_ctx
+            if row is not None:
+                row[field] = time.perf_counter()
+        return record
+
+    trace.on_connection_queued_start.append(stamp("queued"))
+    trace.on_connection_queued_end.append(stamp("dequeued"))
+    trace.on_connection_create_start.append(stamp("connecting"))
+    trace.on_connection_create_end.append(stamp("connected"))
+    trace.on_connection_reuseconn.append(stamp("reused"))
+    trace.on_request_headers_sent.append(stamp("sent"))
+    return trace
+
+
+def distribution(values):
+    return dict(n=len(values), **quantiles(values)) if values else {"n": 0}
+
+
+def timing_breakdown(rows, release):
+    """Independent distributions, including only completed spans. Percentiles do not add."""
+    def span(first, last):
+        return distribution([1000 * (r[last] - r[first]) for r in rows if first in r and last in r])
+    return dict(
+        new_connections=sum("connected" in r for r in rows),
+        reused_connections=sum("reused" in r for r in rows),
+        dispatch=distribution([1000 * (r["started"] - release) for r in rows]),
+        # Both connector stages are subsets of time_to_send, not extra server latency.
+        connector_wait=span("queued", "dequeued"),
+        tcp_connect=span("connecting", "connected"),
+        time_to_send=span("started", "sent"),
+        # Includes sending the request body, transport, server queueing and event-loop scheduling.
+        response_headers=span("sent", "headers"),
+        response_body=span("headers", "body"),
+        json_decode=span("body", "decoded"),
+    )
+
+
+def order_durations(log, offset, expected):
+    """RequestHeaders logs POST /orders, but not catalog GETs. Exclude the cancellation route."""
+    values = []
+    if offset is not None:
+        try:
+            with log.open("rb") as source:
+                source.seek(offset)
+                for line in source:
+                    match = re.search(rb"mall_api method=POST route=/mall-api/orders status=\d+ duration_ms=(\d+)\b", line)
+                    if match:
+                        values.append(int(match[1]))
+        except OSError:
+            pass
+    return dict(complete=len(values) == expected, **distribution(values))
+
+
+def lock_delta(start, end):
+    return {k:end[k]-v for k,v in start.items() if not k.endswith("_max")}
+
 
 async def level(api, session, size, cycles, step, interval=ROUND):
     assert api.origin == f"http://127.0.0.1:{api.port}" and api.scalar("SELECT DATABASE()") == "mall_test"
@@ -107,17 +171,30 @@ async def spike(api, session, n):
     origin=api.origin+"/mall-api"
     units=n//5
     api.query("UPDATE products SET stock=%s WHERE id=%s",(units,api.other))
+    trace_rows = [{} for _ in range(n)]
+    log = api.base / "java.log"
+    try:
+        offset = log.stat().st_size
+    except OSError:
+        offset = None
     start=asyncio.Event()
     t0=time.perf_counter()
     async def submit(i):
         actor=f"scale_{i}"
         headers={"Authorization":"Bearer "+api.tokens[actor]}
         draft=goods(api,f"campaign-{n}-{i}-order",1,api.other,"addr_"+actor)
+        row = trace_rows[i]
         await start.wait()
+        row["started"] = time.perf_counter()
         try:
-            async with session.post(origin+"/orders",headers=headers,json=draft,allow_redirects=False) as res:
+            async with session.post(origin+"/orders",headers=headers,json=draft,allow_redirects=False,
+                                    trace_request_ctx=row) as res:
+                row["headers"] = time.perf_counter()
+                await res.read()
+                row["body"] = time.perf_counter()
                 data=await res.json()
-                ms=1000*(time.perf_counter()-t0)
+                row["decoded"] = time.perf_counter()
+                ms=1000*(row["decoded"]-t0)
                 if res.status==200:
                     return ("reserved",ms,data["data"]["orders"][0]["id"],actor)
                 return (str(res.status)+":"+data.get("error",{}).get("code","unknown"),ms,"",actor)
@@ -129,6 +206,7 @@ async def spike(api, session, n):
     t0=time.perf_counter()
     start.set()
     results=await asyncio.gather(*batch)
+    submitted = lock_metrics(api)
     times=[r[1] for r in results]
     counts=Counter(r[0] for r in results)
     won={row[2]:row[3] for row in results if row[2]}
@@ -141,7 +219,9 @@ async def spike(api, session, n):
          WHERE LEFT(o.user_id,6)='scale_' GROUP BY o.id HAVING COUNT(i.order_id)<>2 OR SUM(i.delta)<>0) failed""")==0
     after=lock_metrics(api)
     report=dict(batch=n,units=units,outcomes=dict(counts),consistent=consistent,**quantiles(times),last_ms=round(max(times),2),
-        locks={k:after[k]-v for k,v in before.items() if not k.endswith("_max")})
+        locks=lock_delta(before,after), submit_locks=lock_delta(before,submitted),
+        cancel_locks=lock_delta(submitted,after), stages=timing_breakdown(trace_rows,t0),
+        java_handler=order_durations(log,offset,n))
     report["within_budget"]=consistent and report["p95_ms"]<500 and report["p99_ms"]<1000
     return report
 
@@ -153,16 +233,22 @@ async def synchronized_reads(api, session, n):
     url=api.origin+"/mall-api/catalog/products"
     t0=time.perf_counter()
     before=lock_metrics(api)
-    async def one():
+    trace_rows = [{} for _ in range(n)]
+    async def one(row):
         await start.wait()
+        row["started"] = time.perf_counter()
         try:
-            async with session.get(url,allow_redirects=False) as response:
+            async with session.get(url,allow_redirects=False,trace_request_ctx=row) as response:
+                row["headers"] = time.perf_counter()
+                await response.read()
+                row["body"] = time.perf_counter()
                 data=await response.json()
+                row["decoded"] = time.perf_counter()
                 outcome="loaded" if response.status==200 and len(data["data"]["items"])>=2 else str(response.status)
         except (aiohttp.ClientError,asyncio.TimeoutError,KeyError,ValueError,TypeError) as error:
             outcome=type(error).__name__
         return outcome,1000*(time.perf_counter()-t0)
-    batch=[asyncio.create_task(one()) for _ in range(n)]
+    batch=[asyncio.create_task(one(row)) for row in trace_rows]
     await asyncio.sleep(0)
     t0=time.perf_counter()
     start.set()
@@ -171,7 +257,8 @@ async def synchronized_reads(api, session, n):
     counts=Counter(r[0] for r in rows)
     after=lock_metrics(api)
     report=dict(batch=n,outcomes=dict(counts),consistent=counts=={"loaded":n},**quantiles(times),
-                last_ms=round(max(times),2),locks={k:after[k]-v for k,v in before.items() if not k.endswith("_max")})
+                last_ms=round(max(times),2),locks=lock_delta(before,after),stages=timing_breakdown(trace_rows,t0),
+                java_handler={"n":0,"complete":False,"reason":"GET catalog is not logged by RequestHeaders"})
     report["within_budget"]=report["consistent"] and report["p95_ms"]<500 and report["p99_ms"]<1000
     return report
 
@@ -189,7 +276,7 @@ async def envelope(api, full_spikes=False):
         print(key,json.dumps({k:v for k,v in record.items() if k!="calls"}),flush=True)
         artifact.write_text(json.dumps(output,indent=2),encoding="utf8")
         assert record["consistent"] and not record["locks"]["innodb_deadlocks"] and not record["locks"]["innodb_timeouts"]
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12),
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12), trace_configs=[spike_trace()],
             connector=aiohttp.TCPConnector(limit=1000),cookie_jar=aiohttp.DummyCookieJar(),trust_env=False) as client:
         if full_spikes:
             # Warm the process and pooled connections. Time includes client queueing and database work.

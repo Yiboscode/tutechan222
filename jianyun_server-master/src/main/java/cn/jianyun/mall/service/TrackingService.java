@@ -50,7 +50,8 @@ public class TrackingService {
         Order order = orders.requireOrder(id, false);
         orders.access(user, order, false);
         OrderVo view = orders.view(order);
-        if ("community".equals(view.carrierCode()) || List.of("water", "gift").contains(view.kind())) {
+        if ("community".equals(view.carrierCode()) || List.of("water", "gift").contains(view.kind())
+                && (view.trackingNo() == null || view.trackingNo().isBlank())) {
             return new Community("community_delivery", view.logisticsEvents(), view.status(), view.riderId());
         }
         if ("mock".equals(provider())) {

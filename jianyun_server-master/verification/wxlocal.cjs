@@ -184,6 +184,7 @@ async function run() {
     const tasks = [
       ['demo_user', 'customer?tab=water', 'customer', '森林山泉', '.offer'],
       ['demo_user', 'customer?tab=goods', 'customer', '张家界莓茶', '.offer'],
+      ['demo_user', 'merchant-apply', 'merchant-apply', '我的入驻申请', '.headline'],
       ['manager', 'index', 'index', '待我审批', '.queue'],
       ['manager', 'approval', 'approval', '家庭事务', '.search'],
       ['city_lead', 'approval', 'approval', '家庭事务', '.review-card'],

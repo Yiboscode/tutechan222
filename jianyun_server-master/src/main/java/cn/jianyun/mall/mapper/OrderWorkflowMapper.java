@@ -34,23 +34,23 @@ public interface OrderWorkflowMapper {
     long countOrders(@Param("role") String role, @Param("owner") Object owner,
                      @Param("status") String status, @Param("kind") String kind);
 
-    List<String> orderIds(@Param("role") String role, @Param("owner") Object owner,
+    List<Map<String, Object>> orderRows(@Param("role") String role, @Param("owner") Object owner,
                           @Param("status") String status, @Param("kind") String kind,
                           @Param("limit") int limit, @Param("offset") long offset);
 
     long countRefunds(@Param("role") String role, @Param("owner") Object owner, @Param("status") String status);
 
-    List<Map<String, Object>> refundOrderIds(@Param("role") String role, @Param("owner") Object owner,
+    List<Map<String, Object>> refundOrders(@Param("role") String role, @Param("owner") Object owner,
                                             @Param("status") String status, @Param("limit") int limit,
                                             @Param("offset") long offset);
 
     String findRuleSnapshot(@Param("orderId") Object orderId);
 
-    Map<String, Object> findRefund(@Param("orderId") Object orderId);
+    List<Map<String, Object>> orderExtras(@Param("ids") List<String> ids);
 
-    Long refundForVoidedTickets(@Param("orderId") Object orderId, @Param("refundId") Object refundId);
+    List<Map<String, Object>> findRefunds(@Param("ids") List<String> ids);
 
-    List<Map<String, Object>> logisticsEvents(@Param("orderId") Object orderId);
+    List<Map<String, Object>> logisticsEvents(@Param("ids") List<String> ids);
 
     long redeemedTicketCount(@Param("orderId") Object orderId);
 
@@ -62,7 +62,7 @@ public interface OrderWorkflowMapper {
 
     String activeAddressCity(@Param("addressId") Object addressId, @Param("userId") Object userId);
 
-    List<Map<String, Object>> followups(@Param("orderId") Object orderId);
+    List<Map<String, Object>> followups(@Param("ids") List<String> ids);
 
     int cancelOrder(@Param("orderId") Object orderId);
 
@@ -150,6 +150,13 @@ public interface OrderWorkflowMapper {
     int insertRuleSnapshot(@Param("orderId") Object orderId, @Param("rules") String rules);
 
     int reserveGiftClaim(@Param("orderId") Object orderId, @Param("userId") Object userId);
+
+    String lockCartOwner(@Param("userId") Object userId);
+
+    Long lockCartQuantity(@Param("userId") Object userId, @Param("productId") Object productId);
+
+    int reduceCartItem(@Param("userId") Object userId, @Param("productId") Object productId,
+                       @Param("quantity") long quantity);
 
     int removeCartItem(@Param("userId") Object userId, @Param("productId") Object productId);
 

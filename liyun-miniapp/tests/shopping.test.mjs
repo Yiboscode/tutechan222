@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   purchaseBody,
+  nextQuantity,
   stateText,
   canReceive,
   cover,
@@ -61,14 +62,28 @@ test('支付方式按客户端能力过滤，只显示可用的微信和支付�
   );
 });
 test('社区配送必须先签收，快递发货后允许确认，水票付款后待核销', () => {
-  const parcel = { status: 'shipped', kind: 'goods', carrier_code: 'ems' };
+  const parcel = { status: 'shipped', kind: 'goods', carrier_code: 'ems', tracking_no: 'T101' };
   assert.equal(canReceive(parcel), true);
   assert.equal(canReceive({ ...parcel, carrier_code: 'community' }), false);
-  assert.equal(canReceive({ ...parcel, kind: 'water' }), false);
+  for (const kind of ['water', 'gift', 'goods']) {
+    assert.equal(canReceive({ ...parcel, kind }), true);
+    assert.equal(canReceive({ ...parcel, kind, tracking_no: ' ' }), false);
+    assert.equal(canReceive({ ...parcel, kind, carrier_code: 'community' }), false);
+    assert.equal(canReceive({ ...parcel, kind, carrier_code: null }), false);
+  }
+  assert.equal(canReceive({ ...parcel, kind: 'ticket' }), false);
   assert.equal(canReceive({ status: 'delivered', kind: 'water' }), true);
   assert.equal(canReceive({ status: 'completed' }), false);
   assert.equal(stateText({ kind: 'ticket', status: 'paid' }), '待核销');
   assert.equal(stateText({ status: 'shipped', carrier_code: 'community' }), '等待接单');
+});
+test('库存下降时减到实际库存，结算须区分直接购买与购物车', () => {
+  assert.equal(nextQuantity(5,-1,2), 2);
+  assert.equal(nextQuantity(5,-1,0), 0);
+  assert.equal(nextQuantity(4,-1,7), 3);
+  const lines = [{id:'p', quantity:2, stock:3}];
+  assert.equal(purchaseBody('goods', lines, 'a', 'k', true).from_cart, true);
+  assert.equal(purchaseBody('goods', lines, 'a', 'k').from_cart, undefined);
 });
 test('商品图只允许项目媒体目录和本地资源', () => {
   const endpoint = 'https://mall.example/mall-api';

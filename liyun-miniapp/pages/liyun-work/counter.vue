@@ -22,6 +22,16 @@
           >
           <!-- #endif -->
         </WorkHero>
+        <view v-if="pending && !local" class="block">
+          <text class="strong">电子票交付待核对 · {{ pending.quantity }} 桶</text>
+          <text class="muted gap">{{ dateText(pending.at, true) }} · 交付编号 {{ pending.key }}</text>
+          <text class="notice">{{ uncertain }}</text>
+          <text class="muted">已有对应核销记录时，请勿再次交付。无法判断时请联系管理员核对，不要换码重试。</text>
+          <view class="dock">
+            <button class="btn soft" :disabled="busy" @tap="refresh">刷新记录</button>
+            <button class="btn" :disabled="busy || !reviewReady" @tap="resolvePending">已核对，结束此笔</button>
+          </view>
+        </view>
         <view class="tabs">
           <view :class="['tab', { active: kind === 'paper' }]" @tap="toggle('paper')"
             >纸质水票</view
@@ -54,14 +64,14 @@
         <view class="block voucher" v-if="match">
           <view class="spread"
             ><text class="strong grow">{{ match.title }}</text
-            ><text class="badge">可核销</text></view
+            ><text class="badge">{{ match.retry ? '原交付待核对' : '可核销' }}</text></view
           >
           <text class="muted gap">{{ match.description }}</text>
           <view class="field"
             ><text>本次交付（桶）</text
-            ><input v-model="quantity" type="number" maxlength="3" :disabled="kind === 'paper'"
+            ><input v-model="quantity" type="number" maxlength="3" :disabled="busy || kind === 'paper' || !!match.retry"
           /></view>
-          <button class="btn gap" :disabled="busy" @tap="redeem">确认核销</button>
+          <button class="btn gap" :disabled="busy" @tap="redeem">{{ match.retry ? '已核对，用原编号重试' : '确认核销' }}</button>
         </view>
         <view class="block">
           <view class="spread"
@@ -72,7 +82,8 @@
           <view class="pair" v-for="record in records" :key="record.id">
             <view
               ><text>{{ record.title }}</text
-              ><text class="muted">{{ dateText(record.time, true) }}</text></view
+              ><text class="muted">{{ dateText(record.time, true) }}</text>
+              <text v-if="!local" class="muted">批次 {{ record.id }}</text></view
             >
             <text class="strong">{{ record.quantity }} 桶</text>
           </view>
@@ -84,13 +95,33 @@
 </template>
 <script setup>
   import { ref } from 'vue';
+  import { takeTicket, sampleTicket } from '../promotion-entry.js';
   import { water, waterActors, waterProducts, waterStores } from '../../mock/water.js';
   import { createKey, dateText, scanTicket } from './model.js';
-  import { useWork, request, toast, confirm, path } from './work.js';
+  import { useWork, request, toast, confirm, path, configured, preview } from './work.js';
+  import { counterScope, redemptionJournal, uncertain } from './redemption.js';
   import WorkState from './WorkState.vue';
   import WorkHero from './WorkHero.vue';
   import WorkNav from './WorkNav.vue';
   import Identity from './Identity.vue';
+  const storage = {
+    get: (key) => uni.getStorageSync(key),
+    set: (key, value) => uni.setStorageSync(key, value),
+    remove: (key) => uni.removeStorageSync(key),
+  };
+  const pending = ref(null), reviewReady = ref(false);
+  let scope = '';
+  async function readScope(person) {
+    if (preview()) throw new Error('请先连接业务后台');
+    const session = await request('/auth/me');
+    return counterScope(configured, person, session.user);
+  }
+  async function checkedJournal(person, expectedScope) {
+    const current = await readScope(person);
+    if (preview() || current !== expectedScope || scope !== current)
+      throw new Error('核销身份或范围已变化，请刷新页面');
+    return redemptionJournal(storage, current);
+  }
   const text = ref(''),
     kind = ref('paper'),
     match = ref(null),
@@ -100,6 +131,10 @@
   const { me, busy, error, local, run, refresh } = useWork('counter', async (person) => {
     text.value = '';
     match.value = null;
+    pending.value = null;
+    reviewReady.value = false;
+    const previousScope = scope;
+    scope = '';
     if (local.value)
       records.value = water
         .staffRedemptions(person)
@@ -110,14 +145,40 @@
           quantity: r.quantity,
           title: r.entries[0]?.serial || '电子水票',
         }));
-    else
+    else {
+      scope = await readScope(person);
+      if (previousScope && previousScope !== scope) feedback.value = '';
+      const journal = redemptionJournal(storage, scope);
+      pending.value = journal.read();
       records.value = (await request('/staff/water-tickets/records')).items.map((r) => ({
         id: r.batch_id,
         title: r.customer_name + ' · ' + r.phone_masked,
         time: r.created_at * 1000,
         quantity: r.quantity,
       }));
+      reviewReady.value = !!pending.value && pending.value.key === journal.read()?.key;
+    }
+    const scanned = takeTicket(person);
+    if (scanned && !local.value) {
+      text.value = scanned.text;
+      kind.value = scanned.kind;
+      feedback.value = '已读入扫码内容，请先查询，核对票面和数量后再确认核销。';
+    }
   });
+  function resolvePending() {
+    run(async (person) => {
+      const row = pending.value, originalScope = scope;
+      if (!row || !reviewReady.value || local.value) return;
+      if (!(await confirm('已核实本次交付结果？',
+        '请确认已核对 ' + row.quantity + ' 桶的核销记录及实际交付。结束后将不再保留原重试编号。此操作不撤销核销，结果不明请取消。',
+        '结束此笔'))) return;
+      const journal = await checkedJournal(person, originalScope);
+      journal.close(row.key);
+      pending.value = match.value = null;
+      text.value = '';
+      feedback.value = '已结束本次核对。下一次交付请重新扫码查验。';
+    });
+  }
   function changeIdentity() {
     feedback.value = '';
     refresh();
@@ -176,6 +237,7 @@
       match.value = null;
       quantity.value = '1';
       const { code, kind: type } = scanTicket(text.value, kind.value);
+      if (sampleTicket(code) && !local.value) throw new Error('模拟水票不能在业务后台核销');
       kind.value = type;
       let info;
       if (local.value) {
@@ -195,6 +257,21 @@
           description: result.ticket.store_name + ' · ' + result.ticket.serial,
         };
       } else {
+        const journal = redemptionJournal(storage, scope);
+        const previous = journal.inspect(code);
+        if (previous) {
+          pending.value = previous;
+          quantity.value = String(previous.quantity);
+          // The server checks replay before ticket expiry and remaining balance.
+          // Looking up a spent/expired code first would prevent recovery of its receipt.
+          match.value = {
+            title: '原交付编号 ' + previous.key,
+            max: previous.quantity,
+            description: '仅重试原交付，不可修改数量。已有记录时不需要继续操作。',
+            code, retry: previous.key, scope,
+          };
+          return;
+        }
         const result = await request('/staff/water-tickets/lookup?code=' + path(code));
         if (!result.remaining) throw new Error('当前范围内没有可核销水票');
         info = {
@@ -203,7 +280,7 @@
           description: '可用 ' + result.remaining + ' 桶 · 单次最多 100 桶',
         };
       }
-      match.value = { ...info, code, key: createKey() };
+      match.value = { ...info, code, key: local.value ? createKey() : '', scope };
     });
   }
   function redeem() {
@@ -212,18 +289,34 @@
         count = Number(quantity.value);
       if (!ticket || !Number.isInteger(count) || count < 1 || count > ticket.max)
         throw new Error('请核对核销数量');
-      if (!(await confirm('确认核销', ticket.title + '，确认已交付 ' + count + ' 桶？', '核销')))
+      const prompt = ticket.retry
+        ? '已核对近期核销记录及实际交付？本次只重试原来的 ' + count + ' 桶，不要再次交付。'
+        : ticket.title + '，确认已交付 ' + count + ' 桶？';
+      if (!(await confirm(ticket.retry ? '重试原交付' : '确认核销', prompt, ticket.retry ? '原单重试' : '核销')))
         return;
+      if (ticket !== match.value || preview() !== local.value) throw new Error('请重新查验水票');
       let already = false;
       if (local.value) water.redeem(ticket.code, person, count, ticket.key);
       else if (kind.value === 'paper')
         already = (await request('/paper-tickets/redeem', { code: ticket.code })).already;
-      else
-        await request('/staff/water-tickets/redeem', {
-          code: ticket.code,
-          quantity: count,
-          idempotency_key: ticket.key,
-        });
+      else {
+        const journal = await checkedJournal(person, ticket.scope);
+        try {
+          const receipt = await journal.submit({
+            code: ticket.code, quantity: count, retry: ticket.retry, newKey: createKey, person, request,
+          });
+          feedback.value = '已确认核销 ' + count + ' 桶 · 批次 ' + receipt.batch_id;
+        } catch (e) {
+          match.value = null;
+          pending.value = journal.read();
+          reviewReady.value = false;
+          feedback.value = pending.value ? uncertain : e.message;
+          throw e;
+        }
+        pending.value = match.value = null;
+        await refresh();
+        return;
+      }
       feedback.value = already
         ? '这张水票已由你核销，无需重复办理。'
         : '已成功核销 ' + count + ' 桶 · ' + ticket.title;

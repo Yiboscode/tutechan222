@@ -105,13 +105,11 @@ public class PaperTicketService {
         String terms = request.terms(TERMS);
         String note = request.note();
         String key = request.idempotencyKey();
-        String hash = key == null ? null : orders.payloadHash(map("store_id",storeId,"product_id",productId,
+        String hash = orders.payloadHash(map("store_id",storeId,"product_id",productId,
                 "quantity",quantity,"hotline",hotline,"terms",terms,"note",note));
         return db.transaction(() -> {
-            if (key != null) {
-                var saved = orders.replay("paper_issue",admin,key,hash);
-                if (saved != null) return view(batch((String) saved.get("id")),null);
-            }
+            var saved = orders.replay("paper_issue",admin,key,hash);
+            if (saved != null) return view(batch((String) saved.get("id")),null);
             StoreOption store = read.activeStore(storeId);
             require(store != null, "STORE", "门店不存在或已停用", 404);
             ProductOption product = read.approvedWater(productId);
@@ -146,7 +144,7 @@ public class PaperTicketService {
             }
             db.audit(admin, "paper_ticket.batch_create", "paper_ticket_batch", batch.getId(),
                     map("store_id", storeId, "product_id", productId, "quantity", quantity, "first_serial", serial(first)));
-            if (key != null) orders.saveReplay("paper_issue",admin,key,hash,map("id",batch.getId()));
+            orders.saveReplay("paper_issue",admin,key,hash,map("id",batch.getId()));
             return view(batch(batch.getId()), null);
         });
     }

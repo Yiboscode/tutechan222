@@ -1,6 +1,30 @@
 <template>
   <s-layout title="岗位工作台" :on-share-app-message="false">
     <view class="work crew-home">
+      <view v-if="entry && !loading" class="block">
+        <view class="spread">
+          <text class="strong">{{ entryTitles[entry.prefix] }}</text>
+          <button class="btn plain" :disabled="busy" @tap="dismissEntry">关闭</button>
+        </view>
+        <text class="muted" v-if="entry.prefix === 'w'">请由门店或送水员扫描顾客出示的核销码。</text>
+        <text class="muted" v-else-if="local">业务码不能在模拟模式中使用，请先连接业务后台。</text>
+        <template v-else-if="entry.prefix === 'r'">
+          <text class="muted">推荐码 {{ entry.code }} 仅在新用户注册时生效。已有账号登录不会改变推荐关系。</text>
+          <text class="muted" v-if="me">要注册新账号，请先退出登录。</text>
+        </template>
+        <template v-else-if="entry.prefix === 's'">
+          <text class="muted">请用会员账号登录。确认后消费将按规则计入业务员业绩，已有绑定不变。</text>
+          <button v-if="access(me, 'customer')" class="btn gap" :disabled="busy" @tap="bindSales">
+            确认绑定客户码 {{ entry.code }}
+          </button>
+        </template>
+        <template v-else>
+          <text class="muted">请用门店或送水员账号登录，进入核销页核对水票。</text>
+          <button v-if="access(me, 'counter')" class="btn gap" :disabled="busy" @tap="openTicket">
+            前往查验水票
+          </button>
+        </template>
+      </view>
       <view v-if="loading" class="block empty"><text class="muted">正在核对岗位</text></view>
       <template v-else-if="me">
         <view class="spread crew-heading">
@@ -175,6 +199,13 @@
             maxlength="128"
             placeholder="请输入新密码"
           />
+          <template v-if="!forceChange && !local && entry?.prefix === 'r'">
+            <input class="input" v-model="registrationName" maxlength="100" placeholder="注册姓名" />
+            <input class="input" v-model="registrationPhone" maxlength="11" type="number" placeholder="注册手机号" />
+            <button class="btn gap" :loading="busy" :disabled="busy" @tap="register">
+              使用推荐码注册新会员
+            </button>
+          </template>
           <view v-if="message" class="notice">{{ message }}</view>
           <button class="btn gap" :loading="busy" :disabled="busy" @tap="authenticate">{{
             forceChange ? '确认修改' : '登录工作台'
@@ -205,6 +236,10 @@
 <script setup>
   import { ref, computed } from 'vue';
   import { onLoad, onShow } from '@dcloudio/uni-app';
+  import {
+    receivePromotion, entryTitles, takePromotion, clearPromotion, isCurrent,
+    bindCustomer, registerReferral, prepareTicket,
+  } from '../promotion-entry.js';
   import { pages, access, queueLinks, reviewer, forms, money } from './model.js';
   import { accountJobs, clients, personTitle, deskMode } from './navigation.js';
   import ActorPicker from './ActorPicker.vue';
@@ -335,11 +370,71 @@
   function shop(replace = false) {
     openPage(root + 'customer?tab=' + path(shopTab || 'water'), replace);
   }
+  const entry = ref(null), registrationName = ref(''), registrationPhone = ref('');
+  function dismissEntry() {
+    clearPromotion(entry.value);
+    entry.value = null;
+    registrationName.value = registrationPhone.value = '';
+  }
+  async function register() {
+    if (busy.value || forceChange.value || me.value) return;
+    const current = entry.value;
+    busy.value = true;
+    try {
+      await registerReferral(current, !preview(), {
+        username: username.value, password: password.value,
+        name: registrationName.value, phone: registrationPhone.value,
+      }, request);
+      if (current === entry.value) dismissEntry();
+      message.value = '注册成功，请使用新账号登录。';
+    } catch (e) {
+      message.value = e.message;
+    } finally {
+      password.value = '';
+      busy.value = false;
+    }
+  }
+  async function bindSales() {
+    if (busy.value || preview()) return;
+    const current = entry.value;
+    busy.value = true;
+    try {
+      const result = await bindCustomer(current, me.value, request);
+      toast(result);
+      if (current === entry.value) {
+        dismissEntry();
+        shopTab = 'goods';
+        shop(true);
+      }
+    } catch (e) {
+      message.value = e.message;
+    } finally {
+      busy.value = false;
+    }
+  }
+  function openTicket() {
+    if (busy.value || preview()) return;
+    try {
+      prepareTicket(entry.value, me.value);
+      openPage(root + 'counter', true);
+    } catch (e) {
+      message.value = e.message;
+    }
+  }
   onLoad((q) => {
+    receivePromotion(q);
     if (allJobs.includes(q?.go) || q?.go === 'customer') shortcut = q.go;
     shopTab = q?.tab || '';
   });
-  onShow(() => refresh());
+  onShow(() => {
+    const next = takePromotion();
+    if (next || !isCurrent(entry.value)) {
+      dismissEntry();
+      entry.value = next;
+    }
+    if (entry.value) shortcut = '';
+    refresh();
+  });
   async function refresh() {
     const current = ++generation;
     queues.value = [];

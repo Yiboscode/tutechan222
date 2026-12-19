@@ -11,7 +11,7 @@ public final class PaperTicketRequests {
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         public Batch(ObjectNode fields) { super(fields); }
         public void validate() { allowOnly("store_id", "product_id", "quantity", "hotline", "terms", "note", "idempotency_key"); }
-        public String idempotencyKey() { return supplied("idempotency_key") ? text("idempotency_key",8,128) : null; }
+        public String idempotencyKey() { return text("idempotency_key",8,128); }
         public String storeId() { return text("store_id", 1, 200); }
         public String productId() { return text("product_id", 1, 200); }
         public long quantity() { return integer("quantity", 1, 500); }

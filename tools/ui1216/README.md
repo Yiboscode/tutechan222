@@ -8,11 +8,11 @@ python tools/ui1216/build_preview.py
 python tools/ui1216/serve.py output/preview/public 18618
 ```
 
-打开 [手机预览和电脑导航](http://127.0.0.1:18618/ui/)。默认二维码只能在本机打开。部署静态站点时通过 `--origin` 指定手机可访问的站点地址，并将 `output/preview/public` 的内容部署到站点根目录。图册入口在生成图册后可用。
+打开 [手机预览和电脑导航](http://127.0.0.1:18618/ui/)。默认二维码只能在本机打开。二维码目标仅支持本机默认地址和已登记站点。部署已登记站点时通过 `--origin https://liyunzp.ltd` 指定地址，并将 `output/preview/public` 的内容部署到站点根目录。图册入口在生成图册后可用。
 
 ## 交互图册
 
-先按根目录说明构建常规 H5。在另一个终端启动带 history 回退的本地服务。
+先按根目录说明构建常规 H5。要批量复测，安装下述 Chromium 后运行 `python tools/ui1216/check_all.py`。脚本会准备本地临时服务，并在全部场景检查成功后生成图册。要单独录制某个场景，请使用下面的流程。在另一个终端启动带 history 回退的本地服务。
 
 ```powershell
 python tools/ui1216/serve.py liyun-miniapp/dist/build/h5 18616

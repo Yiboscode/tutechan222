@@ -60,9 +60,12 @@ const product: Resource = {
 }
 
 const orderStatuses = ['待支付', '待发货', '配送中', '已签收', '已完成', '已取消']
+const fullyRefunded = (sale: Values) =>
+  money(Number(sale.amount || 0)) > 0 && money(Number(sale.refunded || 0)) >= money(Number(sale.amount))
+
 const order: Resource = {
   slug: 'mall-orders', title: '商城订单', titleLabel: '订单编号', description: '处理订单、付款、快递发货、同城配送与签收。订单金额和商品规格在付款时锁定。',
-  statuses: orderStatuses, hideDelete: true, hideEdit: true, report: true,
+  statuses: [...orderStatuses, '已退款'], hideDelete: true, hideEdit: true, report: true,
   fields: [
     reference('product', '购买商品', 'mall-products'), numeric('quantity', '购买数量', false, 1), frozen('amount', '实付商品金额', true),
     includedCities, text('customer', '收货人'), text('address', '配送地址'),
@@ -108,12 +111,14 @@ const order: Resource = {
     transfer('mall-orders', '取消订单', ['待支付'], '已取消', '取消后将关闭此笔待支付订单。'),
     { label: '录入快递单', from: ['待发货'], fields: [text('carrier', '承运方'), text('tracking', '运单编号')],
       run(row, input, ctx) {
+        if (fullyRefunded(row)) throw new Error('已全额退款，不能发货')
         if (row.delivery !== '快递') throw new Error('此单需走同城配送')
         ctx.update('mall-orders', row.id, { status: '配送中', carrier: input.carrier, tracking: input.tracking })
       }
     },
     { label: '推送同城配送', from: ['待发货'], fields: [{ ...text('slot', '配送时段'), default: '09:00–12:00' }],
       run(row, input, ctx) {
+        if (fullyRefunded(row)) throw new Error('已全额退款，不能推送配送')
         if (row.delivery !== '同城配送') throw new Error('此单办理快递发货')
         if (ctx.rows('delivery-jobs').some(job => job.orderId === row.id)) throw new Error('该订单已进入配送流程')
         const goods = ctx.find('mall-products', value(row, 'product'))
@@ -146,19 +151,23 @@ const payments: Resource = {
 }
 const refunds: Resource = {
   slug: 'mall-refunds', title: '退货退款与售后', titleLabel: '售后单号', description: '按订单实付余额核退款。仅退回验收合格的商品，并追踪仲裁和退款回单。',
-  statuses: ['待审核', '待退货', '待退款', '已退款', '驳回', '平台仲裁'], hideDelete: true, hideEdit: true, report: true,
-  fields: [reference('order', '关联订单', 'mall-orders'), includedCities, choice('type', '售后类型', ['仅退款','退货退款','补发']), numeric('amount', '申请金额', true, .01), numeric('quantity', '售后数量', false, 1), notes('reason', '客户说明', true), notes('decision', '审核记录'), frozen('refundNumber', '退款回单')],
-  seed: i => ({ title: 'LYAF-202612-' + i, order:'mall-orders-' + i, city:pick(cities,i), type:pick(['仅退款','退货退款','补发'],i), amount: Math.min(25, Number(order.seed!(i).amount)), quantity: 1, reason: pick(['包装破损，申请核实','规格与订单不符','商家协商退差价'],i), status:pick(['待审核','待退货','待退款','已退款','平台仲裁','驳回'],i) }),
+  statuses: ['待审核', '待退货', '待退款', '已退款', '驳回', '平台仲裁', '待补发', '补发中', '已补发'], hideDelete: true, hideEdit: true, report: true,
+  fields: [reference('order', '关联订单', 'mall-orders'), includedCities, choice('type', '售后类型', ['仅退款','退货退款','补发']), { ...numeric('amount', '退款金额（补发为零）', true), default: 0 }, numeric('quantity', '售后数量', false, 1), notes('reason', '客户说明', true), notes('decision', '审核记录'), frozen('refundNumber', '退款回单'),
+    frozen('replacementCarrier', '补发承运方'), frozen('replacementTracking', '补发运单'), frozen('replacementReceipt', '补发签收凭证')],
+  seed: i => ({ title: 'LYAF-202612-' + i, order:'mall-orders-' + i, city:pick(cities,i), type:pick(['仅退款','退货退款','补发'],i), amount: i % 3 === 0 ? 0 : Math.min(25, Number(order.seed!(i).amount)), quantity: 1, reason: pick(['包装破损，申请核实','规格与订单不符','商家协商退差价'],i), status:pick(['待审核','待退货','待补发','已退款','平台仲裁','驳回'],i) }),
   validate(values, ctx, before) {
     const sale = ctx.find('mall-orders', value(values, 'order'))
     if (!sale?.channel) throw new Error('仅已付款订单可申请售后')
-    if (money(Number(values.amount)) > money(Number(sale.amount) - Number(sale.refunded || 0))) throw new Error('退款金额超过可退余额')
+    if (fullyRefunded(sale)) throw new Error('原订单已全额退款')
+    if (values.type === '补发') values.amount = 0
+    else if (money(Number(values.amount)) <= 0 || money(Number(values.amount)) > money(Number(sale.amount)) - money(Number(sale.refunded || 0)))
+      throw new Error('请输入正数且不超过可退余额的退款金额')
     if (!Number.isInteger(Number(values.quantity)) || Number(values.quantity) > Number(sale.quantity)) throw new Error('售后数量超出原订单')
-    if (ctx.rows('mall-refunds').some(row => row.id !== before?.id && row.order === sale.id && ['待审核','待退货','待退款','平台仲裁'].includes(row.status))) throw new Error('该订单已有进行中的售后单')
+    if (ctx.rows('mall-refunds').some(row => row.id !== before?.id && row.order === sale.id && ['待审核','待退货','待退款','平台仲裁','待补发','补发中'].includes(row.status))) throw new Error('该订单已有进行中的售后单')
   },
   actions: [
     { label: '同意售后', from: ['待审核','平台仲裁'], fields: [notes('decision', '处理依据', true)], run(row, input, ctx) {
-      ctx.update('mall-refunds', row.id, { status: row.type === '退货退款' ? '待退货' : '待退款', decision: input.decision })
+      ctx.update('mall-refunds', row.id, { status: row.type === '补发' ? '待补发' : row.type === '退货退款' ? '待退货' : '待退款', decision: input.decision })
     }},
     { label: '驳回申请', from: ['待审核','平台仲裁'], fields: [notes('decision', '驳回原因', true)], run(row, input, ctx) {
       ctx.update('mall-refunds', row.id, { status: '驳回', decision: input.decision })
@@ -176,11 +185,39 @@ const refunds: Resource = {
         ctx.update('mall-refunds', row.id, { status:'待退款', decision:input.decision, restocked: Boolean(input.reusable) })
       }
     },
-    { label: '模拟退款', from: ['待退款'], confirm:'将按订单支付方式登记模拟退款回单。', run(row, _, ctx) {
+    { label: '登记补发', from: ['待补发', '待退款'], available: row => row.type === '补发', fields: [text('replacementCarrier', '补发承运方'), text('replacementTracking', '补发运单')],
+      run(row, input, ctx) {
+        const sale = ctx.find('mall-orders', value(row, 'order'))
+        if (row.type !== '补发' || !sale?.channel || fullyRefunded(sale)) throw new Error('仅未全额退款的已付补发申请可登记补发')
+        const goods = ctx.find('mall-products', value(sale, 'product'))
+        const count = Number(row.quantity)
+        if (!goods || !Number.isInteger(count) || count < 1 || count > Number(sale.quantity) || count > Number(goods.available))
+          throw new Error('请核对补发数量和库存')
+        ctx.update('mall-products', goods.id, { available: Number(goods.available) - count })
+        ctx.update('mall-refunds', row.id, { status: '补发中', amount: 0, replacementCarrier: input.replacementCarrier,
+          replacementTracking: input.replacementTracking })
+      }
+    },
+    { label: '确认补发签收', from: ['补发中'], fields: [text('replacementReceipt', '补发签收凭证')],
+      run(row, input, ctx) {
+        ctx.update('mall-refunds', row.id, { status: '已补发', replacementReceipt: input.replacementReceipt })
+      }
+    },
+    { label: '模拟退款', from: ['待退款'], available: row => row.type !== '补发', confirm:'将按订单支付方式登记模拟退款回单。', run(row, _, ctx) {
       const sale = ctx.find('mall-orders', value(row,'order'))
+      if (row.type === '补发') throw new Error('补发单不能办理退款，请登记补发')
       const amount = money(Number(row.amount))
       if (!sale?.channel || amount <= 0 || money(Number(sale.refunded || 0)) + amount > money(Number(sale.amount))) throw new Error('原订单未支付或可退余额不足')
-      ctx.update('mall-orders', sale.id, { refunded: yuan(money(Number(sale.refunded || 0)) + amount) })
+      const refunded = money(Number(sale.refunded || 0)) + amount
+      const close = sale.status === '待发货' && refunded === money(Number(sale.amount))
+      if (close) {
+        const goods = ctx.find('mall-products', value(sale, 'product'))
+        if (!goods) throw new Error('未找到原商品，请核对退款库存')
+        const restored = ctx.rows('mall-refunds').filter(r => r.order === sale.id && r.restocked === true)
+          .reduce((sum, r) => sum + Number(r.quantity), 0)
+        ctx.update('mall-products', goods.id, { available: Number(goods.available) + Math.max(0, Number(sale.quantity) - restored) })
+      }
+      ctx.update('mall-orders', sale.id, { refunded: yuan(refunded), ...(close ? { status: '已退款' } : {}) })
       ctx.update('mall-refunds', row.id, { status:'已退款', refundNumber:'REF-' + row.id })
     }}
   ]

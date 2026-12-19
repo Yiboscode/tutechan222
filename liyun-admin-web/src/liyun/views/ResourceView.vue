@@ -89,7 +89,7 @@ watch(() => route.query.record, (id) => {
 watch(role, () => { selected.value = []; drawer.value = false; current.value = 1 })
 
 function allowed(row: Row) {
-  return (resource.value?.actions || []).filter(action => !action.from || action.from.includes(row.status))
+  return (resource.value?.actions || []).filter(action => (!action.from || action.from.includes(row.status)) && action.available?.(row) !== false)
 }
 
 function toForm(row?: Row) {
@@ -133,11 +133,13 @@ function clear() {
   current.value = 1
 }
 
-function execute(task: () => void, done: string) {
+async function execute(task: () => void, done: string) {
   if (working.value || !writable.value) return
   working.value = true
   try {
-    task()
+    // Serialize the read/check/write section in tabs sharing this origin.
+    if (navigator.locks) await navigator.locks.request('liyun.admin.workspace.v1', task)
+    else task()
     ElMessage.success(done)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))

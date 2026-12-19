@@ -7,9 +7,23 @@ from io import BytesIO
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 import yaml
 from ui_delta import entries, BASE
+from web_bundle import DEFAULT_REVISION, web_revision
 
 
-def make(source, target):
+def compose_for_upgrade(raw, revision, web=DEFAULT_REVISION):
+    web_revision(web)
+    root = '/www/liyun-1215'
+    raw = raw.replace("\r\n", "\n")
+    # Only prepare is read-only. The API must still be able to write to its media volume.
+    staged = raw.replace(root, root+'/'+revision).replace(root+'/'+revision+'/public:', root+'/'+web+'/public:')
+    staged = staged.replace('      - media:/var/lib/liyun\n','      - media:/var/lib/liyun:ro\n',1)
+    start = staged.index('        mkdir -p /var/lib/liyun/media')
+    end = staged.index('        echo "Preview media directory ready"', start)
+    staged = staged[:start] + '        test -d /var/lib/liyun/media\n' + staged[end:]
+    return staged.replace('  media: {name: liyun-media-1215}', '  media: {external: true, name: liyun-media-1215}')
+
+
+def make(source, target, web=DEFAULT_REVISION):
     revision = target.stem
     if target.suffix != ".zip" or not re.fullmatch(r"ly-run-[0-9]{4}-r[1-9][0-9]{0,3}", revision):
         raise ValueError("Use a new ly-run-MMDD-rN.zip name for each release")
@@ -30,13 +44,7 @@ def make(source, target):
             assert 'BOOT-INF/classes/cn/jianyun/mall/work/WorkFiles.class' in jar.namelist()
             assert 'BOOT-INF/classes/cn/jianyun/mall/service/Kuaidi100Client.class' in jar.namelist()
             assert not any('isolated/WechatSandbox' in k or k.endswith(('application-prod.yml','.key','.pem','.p12','.jks','.secret')) for k in jar.namelist())
-    # Do not re-initialize an existing media volume. The prepare job can only read.
-    staged = raw.replace(root, root+'/'+revision).replace(root+'/'+revision+'/public:', root+'/ly-web-1219/public:')
-    staged = staged.replace('      - media:/var/lib/liyun\n','      - media:/var/lib/liyun:ro\n',1)
-    start = staged.index('        mkdir -p /var/lib/liyun/media')
-    end = staged.index('        echo "Preview media directory ready"', start)
-    staged = staged[:start] + '        test -d /var/lib/liyun/media\n' + staged[end:]
-    staged = staged.replace('  media: {name: liyun-media-1215}', '  media: {external: true, name: liyun-media-1215}')
+    staged = compose_for_upgrade(raw, revision, web)
     doc = yaml.safe_load(staged)
     config = doc['services']
     assert set(config) == {'prepare','web','api'}
@@ -44,10 +52,11 @@ def make(source, target):
     assert doc['volumes']['app_keys']=={'external':True,'name':'liyun-app-private-1215'}
     assert config['web']['ports']==['127.0.0.1:18820:8080']
     assert config['web']['volumes'] == [root+'/'+revision+'/nginx.conf:/etc/nginx/nginx.conf:ro',
-                                         root+'/ly-web-1219/public:/srv:ro']
+                                         root+'/'+web+'/public:/srv:ro']
     assert config['prepare']['volumes'] == ['media:/var/lib/liyun:ro',root+'/'+revision+':/payload:ro']
     assert 'sha256sum -c -s SHA256SUMS' in config['prepare']['command'][0]
     api = config['api']
+    assert 'media:/var/lib/liyun' in api['volumes']
     env = api['environment']
     assert 'ports' not in api and api['networks'] == ['private']
     assert env['SPRING_PROFILES_ACTIVE']=='test' and env['LIYUN_PREVIEW_ENABLED']=='true'
@@ -78,5 +87,6 @@ if __name__=='__main__':
     args=argparse.ArgumentParser(description=__doc__)
     args.add_argument('source',type=Path)
     args.add_argument('target',type=Path)
+    args.add_argument("--web-revision",type=web_revision,default=DEFAULT_REVISION)
     params=args.parse_args()
-    make(params.source,params.target)
+    make(params.source,params.target,params.web_revision)

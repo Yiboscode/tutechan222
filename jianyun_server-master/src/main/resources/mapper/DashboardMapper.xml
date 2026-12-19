@@ -21,10 +21,10 @@
     </sql>
     <sql id="paidAggregates">
         COUNT(*) AS order_count,
-        COALESCE(SUM(CASE WHEN o.paid_at IS NOT NULL THEN 1 ELSE 0 END),0) AS paid_orders,
-        COALESCE(SUM(CASE WHEN o.paid_at IS NOT NULL THEN o.paid_cents ELSE 0 END),0) AS paid_cents,
-        COALESCE(SUM(CASE WHEN o.status='completed' THEN o.paid_cents ELSE 0 END),0) AS completed_cents,
-        COALESCE(SUM(CASE WHEN o.status='refunded' THEN o.paid_cents ELSE 0 END),0) AS refunded_cents
+        COALESCE(SUM(CASE WHEN <include refid="cn.jianyun.mall.mapper.ReportingMapper.actualPayment"/> THEN 1 ELSE 0 END),0) AS paid_orders,
+        COALESCE(SUM(CASE WHEN <include refid="cn.jianyun.mall.mapper.ReportingMapper.actualPayment"/> THEN o.paid_cents ELSE 0 END),0) AS paid_cents,
+        COALESCE(SUM(<include refid="cn.jianyun.mall.mapper.ReportingMapper.revenue"/>),0) AS completed_cents,
+        COALESCE(SUM(<include refid="cn.jianyun.mall.mapper.ReportingMapper.refund"/>),0) AS refunded_cents
     </sql>
     <sql id="orderDay">CAST(DATE(TIMESTAMPADD(SECOND,o.created_at+28800,'1970-01-01')) AS CHAR)</sql>
     <sql id="items">
@@ -37,11 +37,12 @@
     <select id="cityExists" resultType="int">SELECT 1 FROM cities WHERE id=#{city}</select>
     <select id="summary" resultType="map">
         SELECT <include refid="paidAggregates"/>,
-               COUNT(DISTINCT CASE WHEN o.paid_at IS NOT NULL THEN o.user_id END) AS buyer_count,
+               COUNT(CASE WHEN o.total_cents &gt; 0 THEN 1 END) AS billable_orders,
+               COUNT(DISTINCT CASE WHEN <include refid="cn.jianyun.mall.mapper.ReportingMapper.actualPayment"/> THEN o.user_id END) AS buyer_count,
                (SELECT COUNT(*) FROM users WHERE <include refid="userTimeFilter"/>) AS new_users,
                (SELECT COALESCE(SUM(t.quantity),0) FROM ticket_redemptions t JOIN orders o ON o.id=t.order_id
                 WHERE <include refid="ticketTimeFilter"/>) AS ticket_redeemed
-        FROM orders o WHERE <include refid="orderTimeFilter"/>
+        FROM <include refid="cn.jianyun.mall.mapper.ReportingMapper.orderAmounts"/> WHERE <include refid="orderTimeFilter"/>
     </select>
     <select id="todo" resultType="map">
         SELECT (SELECT COUNT(*) FROM products WHERE status='pending') AS pending_products,
@@ -51,7 +52,7 @@
     </select>
     <select id="dailyOrders" resultType="map">
         SELECT <include refid="orderDay"/> AS day,<include refid="paidAggregates"/>
-        FROM orders o WHERE <include refid="orderTimeFilter"/> GROUP BY day
+        FROM <include refid="cn.jianyun.mall.mapper.ReportingMapper.orderAmounts"/> WHERE <include refid="orderTimeFilter"/> GROUP BY day
     </select>
     <select id="dailyUsers" resultType="map">
         SELECT CAST(DATE(TIMESTAMPADD(SECOND,created_at+28800,'1970-01-01')) AS CHAR) AS day,COUNT(*) AS new_users
@@ -74,18 +75,19 @@
         GROUP BY o.status ORDER BY count DESC
     </select>
     <select id="kinds" resultType="map">
-        SELECT o.kind,COUNT(*) AS count,COALESCE(SUM(CASE WHEN o.paid_at IS NOT NULL THEN o.paid_cents ELSE 0 END),0) AS paid_cents
+        SELECT o.kind,COUNT(*) AS count,COALESCE(SUM(CASE WHEN <include refid="cn.jianyun.mall.mapper.ReportingMapper.actualPayment"/> THEN o.paid_cents ELSE 0 END),0) AS paid_cents
         FROM orders o WHERE <include refid="orderTimeFilter"/> GROUP BY o.kind ORDER BY count DESC
     </select>
     <select id="products" resultType="map">
-        SELECT j.product_id,MAX(j.name) AS name,SUM(j.quantity) AS quantity,SUM(j.quantity*j.price) AS revenue_cents
-        FROM orders o, <include refid="items"/>
-        WHERE o.kind IN ('goods','water','ticket') AND <include refid="activePaid"/>
+        SELECT j.product_id,MAX(j.name) AS name,SUM(COALESCE(v.redeemed_quantity,j.quantity)) AS quantity,
+               SUM(COALESCE(v.consumed_cents,j.quantity*j.price)) AS revenue_cents
+        FROM <include refid="cn.jianyun.mall.mapper.ReportingMapper.orderAmounts"/>, <include refid="items"/>
+        WHERE o.kind IN ('goods','water','ticket') AND <include refid="cn.jianyun.mall.mapper.ReportingMapper.activeSale"/>
         AND <include refid="orderTimeFilter"/> GROUP BY j.product_id ORDER BY quantity DESC,revenue_cents DESC LIMIT 10
     </select>
     <select id="cities" resultType="map">
-        SELECT o.city_id,COALESCE(c.name,o.city_id) AS name,COUNT(*) AS order_count,COALESCE(SUM(o.paid_cents),0) AS paid_cents
-        FROM orders o LEFT JOIN cities c ON c.id=o.city_id WHERE <include refid="activePaid"/>
+        SELECT o.city_id,COALESCE(c.name,o.city_id) AS name,COUNT(*) AS order_count,COALESCE(SUM(<include refid="cn.jianyun.mall.mapper.ReportingMapper.netPaid"/>),0) AS paid_cents
+        FROM <include refid="cn.jianyun.mall.mapper.ReportingMapper.orderAmounts"/> LEFT JOIN cities c ON c.id=o.city_id WHERE <include refid="cn.jianyun.mall.mapper.ReportingMapper.activeSale"/>
         AND <include refid="orderTimeFilter"/> GROUP BY o.city_id,c.name ORDER BY paid_cents DESC LIMIT 20
     </select>
     <select id="allocation" resultType="map">
@@ -97,13 +99,13 @@
     </select>
     <select id="sellers" resultType="map">
         SELECT o.referral_user_id AS user_id,u.name,u.tier,COUNT(*) AS order_count,
-               COALESCE(SUM(o.paid_cents),0) AS sales_cents,COUNT(DISTINCT o.user_id) AS buyer_count
-        FROM orders o JOIN users u ON u.id=o.referral_user_id WHERE <include refid="activePaid"/>
+               COALESCE(SUM(<include refid="cn.jianyun.mall.mapper.ReportingMapper.netPaid"/>),0) AS sales_cents,COUNT(DISTINCT o.user_id) AS buyer_count
+        FROM <include refid="cn.jianyun.mall.mapper.ReportingMapper.orderAmounts"/> JOIN users u ON u.id=o.referral_user_id WHERE <include refid="cn.jianyun.mall.mapper.ReportingMapper.activeSale"/>
         AND <include refid="orderTimeFilter"/> GROUP BY o.referral_user_id,u.name,u.tier ORDER BY sales_cents DESC LIMIT 10
     </select>
     <select id="hours" resultType="map">
         SELECT HOUR(TIMESTAMPADD(SECOND,o.created_at+28800,'1970-01-01')) AS hour,
-               COUNT(*) AS order_count,SUM(CASE WHEN o.paid_at IS NOT NULL THEN 1 ELSE 0 END) AS paid_orders
+               COUNT(*) AS order_count,SUM(CASE WHEN <include refid="cn.jianyun.mall.mapper.ReportingMapper.actualPayment"/> THEN 1 ELSE 0 END) AS paid_orders
         FROM orders o WHERE <include refid="orderTimeFilter"/> GROUP BY hour
     </select>
 </mapper>

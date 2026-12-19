@@ -70,27 +70,80 @@ public class OrderService {
     }
 
     private Map<String, Object> details(Order entity) {
-        String id = entity.getId();
-        Map<String, Object> order = responseMapper.toDatabaseFields(entity);
-        for (String key : List.of("address", "items", "review")) {
-            if (order.get(key) instanceof String value) order.put(key, value.isEmpty() ? null : db.decode(value));
+        return detailsForPage(List.of(responseMapper.toDatabaseFields(entity)), false).get(0);
+    }
+
+    // The input is already restricted to the current user and ordered by its page query.
+    // Fetch one-to-many collections separately so they never multiply or truncate orders.
+    List<Map<String,Object>> detailsForPage(List<Map<String,Object>> rows, boolean followups) {
+        if (rows.isEmpty()) return rows;
+        var ids = rows.stream().map(row -> (String) row.get("id")).toList();
+        Map<Object,Map<String,Object>> extras = new HashMap<>();
+        for (var row : mapper.orderExtras(ids)) extras.put(row.get("id"), row);
+        Map<Object,Map<String,Object>> refundsByOrder = new HashMap<>();
+        for (var row : mapper.findRefunds(ids)) refundsByOrder.put(row.get("order_id"), row);
+        var events = byOrder(mapper.logisticsEvents(ids));
+        var notes = followups ? byOrder(mapper.followups(ids)) : null;
+        Map<String,Object> currentRules = null;
+        for (var order : rows) {
+            String id = (String) order.get("id");
+            for (String key : List.of("address", "items", "review")) {
+                if (order.get(key) instanceof String value) order.put(key, value.isEmpty() ? null : db.decode(value));
+            }
+            var extra = extras.get(id);
+            require(extra != null, "NOT_FOUND", "订单不存在", 404);
+            var snapshot = extra.get("rules") == null ? null : db.object((String)extra.get("rules"));
+            order.put("rule_snapshot", snapshot);
+            long redeemed = number(extra.get("redeemed"));
+            boolean ticket = "ticket".equals(order.get("kind"));
+            if (ticket) {
+                var balance = balance(order.get("items"), order.get("status"), redeemed, extra.get("voided_quantity"));
+                if (!flag(extra.get("store_active"))) {
+                    balance.put("frozen", balance.get("remaining"));
+                    balance.put("remaining", 0L);
+                }
+                order.put("ticket", balance);
+            }
+            var refund = refundsByOrder.get(id);
+            if (refund != null) {
+                long original = number(refund.get("original_total_cents"));
+                if (refund.get("amount_cents") == null) {
+                    boolean pending = ticket && "requested".equals(refund.get("status"));
+                    refund.put("amount_cents", pending ? ticketRefund(items(order.get("items")), original, redeemed) : original);
+                }
+                long compensation = 0;
+                if ("counterfeit".equals(refund.get("type"))) {
+                    if (snapshot == null && currentRules == null) currentRules = db.settings();
+                    compensation = original * number((snapshot == null ? currentRules : snapshot).get("counterfeit_multiplier"));
+                }
+                refund.put("expected_compensation_cents", compensation);
+            }
+            order.put("refund", refund);
+            order.put("payment_method_name", PAYMENT_NAMES.getOrDefault(Objects.toString(order.get("payment_provider"), ""), ""));
+            order.put("logistics_events", events.getOrDefault(id, List.of()));
+            if (notes != null) order.put("followups", notes.getOrDefault(id, List.of()));
         }
-        Map<String, Object> snapshot = ruleSnapshot(id);
-        order.put("rule_snapshot", snapshot);
-        Map<String, Object> refund = mapper.findRefund(id);
-        if (refund != null) {
-            Object voidAmount = mapper.refundForVoidedTickets(id, refund.get("id"));
-            Object original = refund.get("original_total_cents");
-            refund.put("amount_cents", voidAmount == null ? original : voidAmount);
-            Map<String, Object> config = snapshot == null ? db.settings() : snapshot;
-            refund.put("expected_compensation_cents", "counterfeit".equals(refund.get("type"))
-                    ? number(original) * number(config.get("counterfeit_multiplier")) : 0);
-        }
-        order.put("refund", refund);
-        order.put("payment_method_name", PAYMENT_NAMES.getOrDefault(Objects.toString(order.get("payment_provider"), ""), ""));
-        order.put("logistics_events", mapper.logisticsEvents(id));
-        if ("ticket".equals(order.get("kind"))) order.put("ticket", ticketBalance(order));
-        return order;
+        return rows;
+    }
+
+    private static Map<Object,List<Map<String,Object>>> byOrder(List<Map<String,Object>> rows) {
+        Map<Object,List<Map<String,Object>>> groups = new HashMap<>();
+        for (var row : rows) groups.computeIfAbsent(row.get("order_id"), ignored -> new ArrayList<>()).add(row);
+        return groups;
+    }
+
+    static long ticketRefund(List<Map<String,Object>> lines, long paid, long redeemed) {
+        long total = lines.stream().mapToLong(item -> number(item.get("quantity"))).sum();
+        require(total > 0 && redeemed >= 0 && redeemed <= total, "TICKET_QUANTITY", "请核对水票张数", 409);
+        if (redeemed == 0) return paid;
+        long remaining = total - redeemed;
+        if (lines.size() == 1) return Math.min(paid, number(lines.get(0).get("price_cents")) * remaining);
+        return java.math.BigInteger.valueOf(paid).multiply(java.math.BigInteger.valueOf(remaining))
+                .divide(java.math.BigInteger.valueOf(total)).longValueExact();
+    }
+
+    long ticketRefund(Order order, long redeemed) {
+        return ticketRefund(items(order.getItems()), order.getPaidCents(), redeemed);
     }
 
     private Map<String, Object> ruleSnapshot(String id) {
@@ -125,9 +178,11 @@ public class OrderService {
     }
 
     private Map<String, Object> ticketBalance(Object id, Object items, Object status) {
+        return balance(items, status, mapper.redeemedTicketCount(id), mapper.voidedTicketCount(id));
+    }
+
+    private Map<String,Object> balance(Object items, Object status, long redeemed, Object voided) {
         long quantity = items(items).stream().mapToLong(item -> number(item.get("quantity"))).sum();
-        long redeemed = mapper.redeemedTicketCount(id);
-        Object voided = mapper.voidedTicketCount(id);
         return map("quantity", quantity, "redeemed", redeemed, "voided", voided == null ? 0 : voided,
                 "remaining", "paid".equals(status) && voided == null ? Math.max(0, quantity - redeemed) : 0);
     }
@@ -146,20 +201,27 @@ public class OrderService {
         Map<Object, Map<String, Object>> stores = new LinkedHashMap<Object, Map<String, Object>>();
         List<Object> orders = new ArrayList<>();
         long total = 0;
+        long frozen = 0;
         for (Map<String, Object> order : mapper.paidTickets(user)) {
-            Map<String, Object> balance = ticketBalance(order);
-            long remaining = number(balance.get("remaining"));
-            if (remaining <= 0) continue;
+            var balance = balance(order.get("items"), order.get("status"), number(order.get("redeemed")), order.get("voided"));
+            long quantity = number(balance.get("remaining"));
+            if (quantity <= 0) continue;
+            long remaining = flag(order.get("store_active")) ? quantity : 0;
+            long unavailable = quantity - remaining;
+            balance.put("remaining", remaining);
+            balance.put("frozen", unavailable);
+            frozen += unavailable;
             Object store = order.get("store_id");
             Map<String, Object> entry = stores.computeIfAbsent(store,
-                    key -> map("store_id", key, "store_name", order.get("store_name"), "remaining", 0));
+                    key -> map("store_id", key, "store_name", order.get("store_name"), "remaining", 0, "frozen", 0));
             entry.put("remaining", number(entry.get("remaining")) + remaining);
+            entry.put("frozen", number(entry.get("frozen")) + unavailable);
             Map<String, Object> view = map("order_id", order.get("id"), "number", order.get("number"), "store_id", store, "paid_at", order.get("paid_at"));
             view.putAll(balance);
             orders.add(view);
             total += remaining;
         }
-        return map("total", total, "stores", stores.values(), "orders", orders);
+        return map("total", total, "frozen_total", frozen, "stores", stores.values(), "orders", orders);
     }
 
     public Map<String, Object> redeemWater(Map<String, Object> user, Map<String, Object> payload) {
@@ -214,16 +276,17 @@ public class OrderService {
         return order;
     }
 
+    @Transactional(readOnly = true)
     public ApiResponse<PageVo<OrderVo>> list(Map<String, Object> user, String status, String kind, int pageNumber, int size) {
         return list(user, status, kind, pageNumber, size, false);
     }
 
+    @Transactional(readOnly = true)
     public ApiResponse<PageVo<OrderVo>> list(Map<String, Object> user, String status, String kind, int pageNumber, int size, boolean followups) {
         Scope scope = scope(user);
         long total = mapper.countOrders(scope.role(), scope.owner(), status, kind);
-        List<String> ids = mapper.orderIds(scope.role(), scope.owner(), status, kind, size, (long) (pageNumber - 1) * size);
-        List<Map<String, Object>> views = ids.stream().map(id -> present(details(id), user)).toList();
-        if (followups) views.forEach(order -> order.put("followups", mapper.followups(order.get("id"))));
+        var rows = mapper.orderRows(scope.role(), scope.owner(), status, kind, size, (long) (pageNumber - 1) * size);
+        var views = detailsForPage(rows, followups).stream().map(order -> present(order, user)).toList();
         return page(responseMapper.toViews(views, OrderVo.class), total, pageNumber, size);
     }
 
@@ -402,14 +465,20 @@ public class OrderService {
         mapper.insertProfitSharingOrder(id, mode, merchant, mock ? 10000 : 0, mock ? "DEVELOPMENT_SIMULATION_ONLY" : "", db.encode(snapshot), "S" + digest(id).substring(0, 31), snapshot.isEmpty() ? "disabled" : "prepared", now());
     }
 
+    static boolean shippedByCourier(Order order) {
+        return "shipped".equals(order.getStatus()) && Set.of("goods", "water", "gift").contains(order.getKind())
+                && order.getCarrierCode() != null && !order.getCarrierCode().isBlank()
+                && !"community".equals(order.getCarrierCode())
+                && order.getTrackingNo() != null && !order.getTrackingNo().isBlank();
+    }
+
     public Map<String, Object> receive(Map<String, Object> user, String id) {
         Order order = requireOrder(id, true);
         access(user, order, true);
         Integer tradeStatus = MallPricing.tradeStatus(order.getStatus());
         if (TradeOrderStatusEnum.isCompleted(tradeStatus)) return details(order);
         require(TradeOrderStatusEnum.isDelivered(tradeStatus) &&
-                ("delivered".equals(order.getStatus()) || "goods".equals(order.getKind())
-                        && !"community".equals(order.getCarrierCode()) && "shipped".equals(order.getStatus())),
+                ("delivered".equals(order.getStatus()) || shippedByCourier(order)),
                 "ORDER_STATE", "请在实际收到货物后确认收货；社区配送须先由配送员送达", 409);
         settle(order, "用户确认收货；缺失受益人金额列待分配");
         db.audit(user.get("id"), "order.receive", "order", id, Map.of());
@@ -530,6 +599,9 @@ public class OrderService {
         String hash = payloadHash(payload);
         boolean gift = kind.equals("gift");
         String scope = gift ? "gift" : "orders";
+        boolean fromCart = "goods".equals(kind) && Boolean.TRUE.equals(payload.get("from_cart"));
+        // Use the same owner-first lock order as CustomerService before touching cart or foreign keys.
+        if (fromCart) require(mapper.lockCartOwner(userId) != null, "UNAUTHENTICATED", "请重新登录", 401);
         mapper.claimCheckout(scope, userId, key, hash, now());
         Map<String, Object> record = mapper.findIdempotency(scope, userId, key);
         require(hash.equals(record.get("payload_hash")), "IDEMPOTENCY_CONFLICT", "同一幂等键不能用于不同请求", 409);
@@ -545,7 +617,24 @@ public class OrderService {
                     "QUOTE_CHANGED", "商品、价格或地址已发生变化，请重新确认订单", 409);
         }
         // Reject invalid carts before the extra settings query. Never call Redis under an SKU lock.
-        return saveOrders(userId,kind,scope,key,hash,plan,db.settings());
+        var config = db.settings();
+        if (fromCart) {
+            // Lock in SKU order and keep units added by another device after the quote.
+            Map<String, Long> basket = new TreeMap<>();
+            for (var group : plan.carts()) {
+                for (var item : group.items()) {
+                    basket.put((String) item.get("product_id"), number(item.get("quantity")));
+                }
+            }
+            basket.forEach((productId, quantity) -> {
+                Long current = mapper.lockCartQuantity(userId, productId);
+                require(current != null && current >= quantity, "CART_CHANGED", "购物车已修改，请刷新后重新结算", 409);
+                int affected = current.equals(quantity) ? mapper.removeCartItem(userId, productId)
+                        : mapper.reduceCartItem(userId, productId, quantity);
+                require(affected == 1, "CART_CHANGED", "购物车已修改，请刷新后重新结算", 409);
+            });
+        }
+        return saveOrders(userId,kind,scope,key,hash,plan,config);
     }
 
     private Settlement calculate(Object userId, Map<String,Object> payload, String kind) {
@@ -647,7 +736,6 @@ public class OrderService {
 
         // Order, audit, outbox, cart and replay writes are still uncommitted. A changed listing or
         // failed decrement rolls everything back. All baskets take their row locks in the same order.
-        plan.products().keySet().forEach(id -> mapper.removeCartItem(userId, id));
         Map<String,Long> stock = new HashMap<>();
         plan.products().forEach((id, terms) -> {
             var latest = mapper.approvedProduct(id, true);

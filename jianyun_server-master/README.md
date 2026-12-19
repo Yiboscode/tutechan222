@@ -23,7 +23,7 @@ Java 17、Spring Boot、MyBatis-Plus、MySQL 和 Redis。小程序接口位于 `
 ## 本地启动
 
 1. 准备 Java 17、Maven、MySQL 8.4 和 Redis。
-2. 对新建的测试库按顺序执行 [基础建表脚本](db/001-schema.sql) 和 [岗位扩展](db/002-work.sql)。已有业务库的处理见 [数据库说明](db/README.md)。
+2. 对新建的测试库按顺序执行 [基础建表脚本](db/001-schema.sql)、[岗位扩展](db/002-work.sql)、[平台扩展](db/003-platform.sql) 和 [商家入驻](db/005-merchant-applications.sql)。已有业务库的处理见 [数据库说明](db/README.md)。入驻、退款与履约联调见 [R8 业务复测](docs/R8业务复测.md)。
 3. 在本目录执行下列命令，并将连接地址和账号替换为测试环境配置。数据库密码可通过运行环境注入 `MALL_MYSQL_PASSWORD`。
 
 ```sh

@@ -1,15 +1,27 @@
 """Static-only staged deploy beside the current IP site. No backend or credential files in this bundle."""
 from pathlib import Path
 import argparse
+import re
 from hashlib import sha256
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from ui_delta import entries, WEB
 
 HERE=Path(__file__).resolve().parent
-def make(source,target):
+DEFAULT_REVISION = "ly-web-1219"
+
+
+def web_revision(name):
+    if name != DEFAULT_REVISION and not re.fullmatch(r"ly-web-[0-9]{4}-r[1-9][0-9]{0,3}", name):
+        raise ValueError("Use a versioned ly-web-MMDD-rN folder")
+    return name
+
+
+def make(source,target,revision=DEFAULT_REVISION):
+    web_revision(revision)
+    if target.exists():
+        raise FileExistsError("Keep the previous web archive and choose a new revision")
     with ZipFile(source) as archive:
         manifest=entries(archive)
-        revision='ly-web-1219'
         files={}
         for name, expected in manifest.items():
             if not name.startswith(WEB): continue
@@ -43,6 +55,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source",type=Path)
     parser.add_argument("target",type=Path)
+    parser.add_argument("--web-revision",type=web_revision,default=DEFAULT_REVISION)
     args=parser.parse_args()
     if not __debug__: raise RuntimeError("Keep assertions enabled")
-    make(args.source,args.target)
+    make(args.source,args.target,args.web_revision)

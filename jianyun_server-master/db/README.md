@@ -13,11 +13,15 @@
 ```sh
 mysql --user=部署账号 --password --database=测试库 < db/001-schema.sql
 mysql --user=部署账号 --password --database=测试库 < db/002-work.sql
+mysql --user=部署账号 --password --database=测试库 < db/003-platform.sql
+mysql --user=部署账号 --password --database=测试库 < db/005-merchant-applications.sql
 ```
 
 建表后可直接启动。默认业务设置来自 JAR 内的 `mall-db/settings-defaults.json`，`settings` 表保存后台明确修改过的值。下单与取消采用业务事务、提交键、订单及库存行锁，部分原有写流程继续使用 MySQL 命名锁。
 
-`002-work.sql` 新建岗位、月度预算、申请、审批记录、付款草稿、配送回单和私有附件关联七张表。脚本使用 `CREATE TABLE IF NOT EXISTS`，不会覆盖已有同名表。已安装早期试行版本的库请在副本上核对列、索引和外键，尤其是 `delivery_proofs.coord_system`。生产环境建议由迁移账号在备份后预建并验证。启用启动检查时，服务会在缺表时尝试执行增量脚本。新库的 `init-db` 会顺序执行两个脚本。
+`002-work.sql` 新建岗位、月度预算、申请、审批记录、付款草稿、配送回单、私有文件和附件关联八张表。`003-platform.sql` 新建流程、事件、消息和索引同步表。`005-merchant-applications.sql` 增加入驻申请及其审核履历。三个脚本使用 `CREATE TABLE IF NOT EXISTS`，不会覆盖已有同名表。已安装早期试行版本的库请在副本上核对列、索引和外键，尤其是 `delivery_proofs.coord_system`。
+
+生产环境建议由迁移账号在备份后预建并验证。启用启动检查时，服务会在缺表时尝试执行增量脚本。新库的 `init-db` 按上述顺序执行四个脚本。商品索引优化脚本 `004-catalog.sql` 只在带标记的独立预览库自动应用，普通库可在 MySQL 8.0.23 及以上版本验证后单独执行一次。不要重复执行该脚本。
 
 现有账号不会自动获得内部岗位。管理员在「移动协同 → 岗位与预算」按账号绑定城市内部门和职责。历史申请保留提交时的城市与部门。付款草稿仅用于后续财务处理。
 

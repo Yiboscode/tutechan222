@@ -9,7 +9,7 @@
     <sql id="goodsFilter">
         <include refid="visibleProducts"/>
         AND p.kind='goods' AND (#{city}='' OR p.city_id=#{city})
-        AND (#{category}='' OR p.category=#{category}) AND p.name LIKE #{term}
+        AND (#{category}='' OR p.category=#{category}) AND p.name LIKE #{term} ESCAPE '!'
     </sql>
     <select id="searchPage" resultType="map">
         SELECT p.* <include refid="goodsFilter"/> AND p.id IN

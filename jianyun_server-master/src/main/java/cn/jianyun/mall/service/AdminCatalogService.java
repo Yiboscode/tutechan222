@@ -72,8 +72,8 @@ public class AdminCatalogService {
                 Map<String, Object> config = db.settings();
                 yield rows.stream().<AdminRowVo>map(row -> responseMapper.toView(auth.publicUser(row, config), UserVo.class)).toList();
             }
-            case "orders" -> rows.stream()
-                    .<AdminRowVo>map(row -> responseMapper.toView(orders.details(row.get("id")), OrderVo.class)).toList();
+            case "orders" -> orders.detailsForPage(rows, false).stream()
+                    .<AdminRowVo>map(row -> responseMapper.toView(row, OrderVo.class)).toList();
             default -> rows.stream().map(row -> toAdminRow(module, entity(module, row))).toList();
         };
         return page(views, total, page, size);

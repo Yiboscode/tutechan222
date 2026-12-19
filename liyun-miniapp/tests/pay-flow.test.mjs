@@ -15,7 +15,7 @@ const hooks = registerHooks({
   resolve(specifier, ctx, next) {
     if (specifier === './work.js' && ctx.parentURL?.endsWith('/payments.js')) {
       return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(
-        'export const {confirm,request,path,preview}=globalThis.__transport;') };
+        'export const configured="/mall-api", {confirm,request,path,preview}=globalThis.__transport;') };
     }
     return next(specifier, ctx);
   },
@@ -25,8 +25,12 @@ hooks.deregister();
 const order = { id: 'o_123', user_id: 'buyer', total_cents: 1205, status: 'pending_payment' };
 beforeEach(() => {
   calls.length = 0; cancelled = false; submitted = target = saved = null;
+  const storage = new Map();
   globalThis.uni = {
-    setStorageSync: (_, data) => { saved = data; }, getStorageSync: () => saved, removeStorageSync: () => { saved = null; },
+    setStorageSync: (key, data) => { storage.set(key, data); saved = data; },
+    getStorageSync: (key) => storage.get(key),
+    getStorageInfoSync: () => ({ keys: [...storage.keys()] }),
+    removeStorageSync: (key) => storage.delete(key),
     login: ({success}) => success({code:'mock-auth'}), requestPayment: ({success}) => success({}),
   };
   globalThis.window = {location:{origin:'https://mall.example', assign(url) { target = url; }}};
@@ -35,6 +39,19 @@ beforeEach(() => {
       remove(){}, submit(){submitted=this;} }),
     body:{appendChild(){}},
   };
+});
+test('拆单付款分别恢复，切换买家和清除其中一单不影响其他记录', async () => {
+  for (const [user_id, id] of [['buyer', 'a'], ['buyer', 'b'], ['buyer2', 'a']]) {
+    response = { order_id:id, mode:'native', provider:'wechatpay', qr_data_url:'data:image/png;base64,YQ==' };
+    await pay.payOrder({ ...order, user_id, id }, { id:'wechat', channel:'native' });
+  }
+  assert.equal(pay.resumePayment('buyer', 'a').id, 'a');
+  assert.equal(pay.resumePayment('buyer', 'b').id, 'b');
+  assert.equal(pay.resumePayment('buyer2', 'b'), null);
+  pay.clearPayment('a', 'buyer');
+  assert.equal(pay.resumePayment('buyer', 'a'), null);
+  assert.equal(pay.resumePayment('buyer').id, 'b');
+  assert.equal(pay.resumePayment('buyer2').id, 'a');
 });
 test('取消确认不生成支付单', async () => {
   cancelled = true;

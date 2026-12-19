@@ -27,7 +27,7 @@ def main():
         from preview_assets import decorate, MOBILE
         shutil.copytree(APP,site)
         entry=site/'index.html'
-        entry.write_bytes(decorate(MOBILE,entry.read_bytes()))
+        entry.write_bytes(decorate(MOBILE,entry.read_bytes(),site))
         for name in ['desktop.css','desktop.js']:
             shutil.copy2(assets/name,site/name)
         check(site)

@@ -136,7 +136,7 @@ class Mall:
         area = city or self.city
         self.query(
             """INSERT INTO users(id,username,password_hash,name,role,city_id,created_at,referral_code)
-                      SELECT %s,%s,password_hash,%s,%s,%s,UNIX_TIMESTAMP(),%s FROM users WHERE username='demo_user'""",
+                      SELECT %s,%s,password_hash,%s,%s,%s,UNIX_TIMESTAMP(),%s FROM users WHERE username_fold='demo_user'""",
             (name, name, label or name, role, area, secrets.token_hex(8)),
         )
         # Fixture-only session, one per independent VU/role. Production authentication is unchanged.
@@ -241,7 +241,13 @@ def initialize_previous_schema(config, base):
 
 
 @contextmanager
-def application(static_dir=None, client_port=None, upgrade=False, *, flow=False, metrics_port=None, search_port=None, broker_port=None, schedule=False, capacity=False, pool_limit=None):
+def application(static_dir=None, client_port=None, upgrade=False, *, flow=False, metrics_port=None,
+                search_port=None, broker_port=None, broker_password=None, redis_port=None,
+                redis_password=None, mock_sharing=False, schedule=False, capacity=False, pool_limit=None):
+    if (redis_port is None) != (redis_password is None) or redis_password == "":
+        raise ValueError("A temporary Redis fixture needs both its port and a non-empty password")
+    if broker_password is not None and (broker_port is None or not broker_password):
+        raise ValueError("A temporary RabbitMQ fixture needs its port and a non-empty password")
     if pool_limit is not None and (type(pool_limit) is not int or pool_limit not in (8,16,24,32) or not capacity):
         raise ValueError("Explicit test pool sizes require the capacity profile")
     plan = fixture_plan()
@@ -278,10 +284,15 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
         if search_port is not None:
             env.update(LIYUN_SEARCH_ENABLED="true", LIYUN_ES_URL=f"http://127.0.0.1:{int(search_port)}",
                        LIYUN_SEARCH_PASSWORD=secrets.token_hex(16), LIYUN_SEARCH_REFRESHMS="450")
+        if redis_port is not None:
+            env.update(MALL_REDIS_SETTINGS_CACHE="true", SPRING_DATA_REDIS_PORT=str(int(redis_port)),
+                       SPRING_DATA_REDIS_PASSWORD=redis_password)
         if broker_port is not None:
+            if mock_sharing:
+                env["MALL_PROFITSHARING_PROVIDER"] = "mock"
             env.update(LIYUN_MQ_ENABLED="true", SPRING_RABBITMQ_HOST="127.0.0.1",
                        SPRING_RABBITMQ_PORT=str(int(broker_port)), SPRING_RABBITMQ_USERNAME="sandbox",
-                       SPRING_RABBITMQ_PASSWORD=secrets.token_hex(16))
+                       SPRING_RABBITMQ_PASSWORD=broker_password or secrets.token_hex(16))
         cmd = ["java", "-Dfile.encoding=UTF-8", "-Xmx512m", "-jar", str(jar)]
         if capacity:
             cores = len(plan["java"]) if plan else 2
@@ -292,9 +303,11 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
             try:
                 if upgrade:
                     initialize_previous_schema(config, base)
+                # Only migration and seeding use the short-lived JVM configuration.
+                cli = [cmd[0], "-XX:TieredStopAtLevel=1", *cmd[1:]]
                 for operation in ("seed",) if upgrade else ("init-db", "seed"):
                     subprocess.run(
-                        [*cmd, operation], cwd=base, stdout=out, stderr=out, env=env, timeout=90, check=True
+                        [*cli, operation], cwd=base, stdout=out, stderr=out, env=env, timeout=240, check=True
                     )
                 if capacity:
                     # Use the packaged SQL rather than any workspace copy. Older releases are still testable.
@@ -316,14 +329,16 @@ def application(static_dir=None, client_port=None, upgrade=False, *, flow=False,
                     proc = subprocess.Popen(args, cwd=base, stdout=out, stderr=out, env=env)
                     try:
                         apply_plan(proc, "java")
-                        for _ in range(300):
+                        startup_deadline = time.monotonic() + 240
+                        while time.monotonic() < startup_deadline:
                             if proc.poll() is not None:
                                 raise RuntimeError("Local Java server exited")
                             try:
                                 if api.raw("/health")[0] == 200:
                                     break
-                            except OSError:
-                                time.sleep(0.25)
+                            except (OSError, http.client.BadStatusLine):
+                                pass
+                            time.sleep(0.25)
                         else:
                             raise RuntimeError("Local Java server startup timed out")
                         print(f"Local Java test profile ready, loopback port {port}", flush=True)

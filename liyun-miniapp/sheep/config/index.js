@@ -1,7 +1,4 @@
-import packageInfo from '@/package.json';
 import { getWxEnvVersion } from '@/sheep/helper/env';
-
-const { version } = packageInfo;
 
 // 开发环境配置
 export let baseUrl;
@@ -24,17 +21,13 @@ if (process.env.NODE_ENV === 'development') {
     baseUrl = import.meta.env.SHOPRO_BASE_URL;
   }
 }
-if (typeof baseUrl === 'undefined') {
-  console.error('请检查.env配置文件是否存在');
-} else {
-  console.log(`[芋道商城 ${version}]  https://doc.iocoder.cn`);
-}
-
-export const apiPath = import.meta.env.SHOPRO_API_PATH;
-export const staticUrl = import.meta.env.SHOPRO_STATIC_URL;
-export const tenantId = import.meta.env.SHOPRO_TENANT_ID;
-export const websocketPath = import.meta.env.SHOPRO_WEBSOCKET_PATH;
-export const h5Url = import.meta.env.SHOPRO_H5_URL;
+// 未创建 .env 的本地构建沿用同站路径。拼接时避免将 / 和 /mall-api 变成协议相对地址。
+baseUrl = String(baseUrl || '').replace(/\/+$/, '');
+export const apiPath = '/' + String(import.meta.env.SHOPRO_API_PATH ?? '/mall-api').replace(/^\/+/, '');
+export const staticUrl = import.meta.env.SHOPRO_STATIC_URL ?? '';
+export const tenantId = import.meta.env.SHOPRO_TENANT_ID ?? '1';
+export const websocketPath = import.meta.env.SHOPRO_WEBSOCKET_PATH ?? '/infra/ws';
+export const h5Url = import.meta.env.SHOPRO_H5_URL ?? '';
 
 export default {
   baseUrl,

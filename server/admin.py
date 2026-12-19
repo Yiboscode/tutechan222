@@ -347,10 +347,21 @@ def report_data(conn, from_date="", to_date="", city_id=""):
     city_args = (city_id,) if city_id else ()
     where = "created_at>=? AND created_at<?" + city_sql
     args = (lower, upper) + city_args
-    order_count = conn.execute("SELECT count(*) FROM orders WHERE " + where, args).fetchone()[0]
-    paid_cents = conn.execute("SELECT COALESCE(SUM(paid_cents),0) FROM orders WHERE paid_at IS NOT NULL AND " + where, args).fetchone()[0]
-    revenue_cents = conn.execute("SELECT COALESCE(SUM(paid_cents),0) FROM orders WHERE status='completed' AND " + where, args).fetchone()[0]
-    refunded_cents = conn.execute("SELECT COALESCE(SUM(paid_cents),0) FROM orders WHERE status='refunded' AND " + where, args).fetchone()[0]
+    # Derive period totals from the same daily rows instead of scanning the range five times.
+    mysql = db.is_mysql(conn)
+    day = ("LEFT(TIMESTAMPADD(SECOND,created_at+28800,'1970-01-01'),10)"
+           if mysql else "date(created_at,'unixepoch','+8 hours')")
+    daily = db.rows(conn, f"""
+        SELECT {day} AS day, COUNT(*) AS order_count,
+               COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_cents ELSE 0 END),0) AS collected,
+               COALESCE(SUM(CASE WHEN status='completed' THEN paid_cents ELSE 0 END),0) AS revenue_cents,
+               COALESCE(SUM(CASE WHEN status='refunded' THEN paid_cents ELSE 0 END),0) AS returned_cents
+        FROM orders WHERE {where} GROUP BY day ORDER BY day
+    """, args)
+    order_count = sum(row["order_count"] for row in daily)
+    paid_cents = sum(row.pop("collected") for row in daily)
+    revenue_cents = sum(row["revenue_cents"] for row in daily)
+    refunded_cents = sum(row.pop("returned_cents") for row in daily)
     buyer_sql = ("SELECT count(DISTINCT user_id) FROM orders WHERE " + where
                  if db.is_mysql(conn) else
                  "SELECT count(*) FROM (SELECT user_id FROM orders INDEXED BY orders_user_created WHERE " + where + " GROUP BY user_id)")
@@ -359,26 +370,32 @@ def report_data(conn, from_date="", to_date="", city_id=""):
                "refunded_cents": refunded_cents, "purchasing_users": purchasing_users}
     summary["user_count"] = conn.execute("SELECT count(*) FROM users WHERE created_at>=? AND created_at<? AND (?='' OR city_id=?)", (lower, upper, city_id, city_id)).fetchone()[0]
     summary["active_users"] = conn.execute("SELECT count(DISTINCT s.user_id) FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.created_at>=? AND s.created_at<? AND (?='' OR u.city_id=?)", (lower, upper, city_id, city_id)).fetchone()[0]
-    if db.is_mysql(conn):
-        day = "LEFT(TIMESTAMPADD(SECOND,created_at+28800,'1970-01-01'),10)"
+    product_city = " AND city_id=?" if city_id else ""
+    sales_filter = "status='completed' AND created_at>=? AND created_at<?" + product_city
+    if mysql:
+        source = "orders o"
+        restriction = "WHERE " + sales_filter
         items = """JSON_TABLE(o.items,'$[*]' COLUMNS(
              pid VARCHAR(96) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin PATH '$.product_id',
              quantity BIGINT PATH '$.quantity', price_cents BIGINT PATH '$.price_cents')) j"""
         pid, quantity, price = "j.pid", "j.quantity", "j.price_cents"
     else:
-        day = "date(created_at,'unixepoch','+8 hours')"
+        # SQLite stores each basket as JSON text. Expand identical baskets once, preserving
+        # their multiplicity. Grouping the full text keeps historical prices and quantities distinct.
+        source = f"(SELECT items,COUNT(*) AS copies FROM orders WHERE {sales_filter} GROUP BY items) o"
+        restriction = ""
         items = "json_each(o.items) j"
-        pid, quantity, price = (f"json_extract(j.value,'$.{key}')" for key in ("product_id", "quantity", "price_cents"))
-    daily = db.rows(conn, "SELECT " + day + " AS day,count(*) AS order_count,COALESCE(SUM(CASE WHEN status='completed' THEN paid_cents ELSE 0 END),0) AS revenue_cents FROM orders WHERE " + where + " GROUP BY day ORDER BY day", args)
-    product_city = " AND o.city_id=?" if city_id else ""
+        pid = "json_extract(j.value,'$.product_id')"
+        quantity = "(o.copies * json_extract(j.value,'$.quantity'))"
+        price = "json_extract(j.value,'$.price_cents')"
     product_sql = f"""
         SELECT p.id, p.name, p.category, COALESCE(a.quantity, 0) AS quantity,
                COALESCE(a.revenue_cents, 0) AS revenue_cents
         FROM products p
         LEFT JOIN (
             SELECT {pid} AS pid, SUM({quantity}) AS quantity, SUM({quantity} * {price}) AS revenue_cents
-            FROM orders o, {items}
-            WHERE o.status='completed' AND o.created_at>=? AND o.created_at<?{product_city}
+            FROM {source}, {items}
+            {restriction}
             GROUP BY pid
         ) a ON a.pid = p.id
         WHERE (?='' OR p.city_id=?)

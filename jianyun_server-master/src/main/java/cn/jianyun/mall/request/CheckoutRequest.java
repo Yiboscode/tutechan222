@@ -14,7 +14,9 @@ public final class CheckoutRequest {
     }
 
     public static CheckoutRequest goods(Map<String, Object> body) {
-        allowed(body, "items", "address_id", "referral_user_id", "idempotency_key", "quote_hash");
+        allowed(body, "items", "address_id", "referral_user_id", "idempotency_key", "quote_hash", "from_cart");
+        if (body.containsKey("from_cart")) require(body.get("from_cart") instanceof Boolean,
+                "CART_SOURCE", "购物车来源须为布尔值");
         if (body.containsKey("quote_hash")) string(body,"quote_hash",64,64);
         require(body.get("items") instanceof List<?> items && items.stream().allMatch(item -> item instanceof Map<?, ?>),
                 "ITEMS", "商品列表无效");

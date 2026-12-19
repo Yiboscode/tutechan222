@@ -37,6 +37,9 @@ public interface ReportingMapper {
     long totalRefunded();
 
     long ledgerBalance();
+
+    Map<String,Object> ledgerDiscrepancies();
+
     List<Map<String, Object>> exportProducts(@Param("city") String city, @Param("query") String query,
                                              @Param("status") String status);
     List<Map<String, Object>> exportOrders(@Param("lower") long lower, @Param("upper") long upper,

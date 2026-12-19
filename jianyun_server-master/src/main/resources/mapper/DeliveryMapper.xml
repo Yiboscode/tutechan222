@@ -31,9 +31,15 @@
         WHERE order_id=#{orderId} AND phase='released'
     </update>
 
+    <insert id="createAcceptedProof">
+        INSERT INTO delivery_proofs(order_id,rider_id,phase,version,updated_at)
+        VALUES(#{orderId},#{riderId},'accepted',1,#{time})
+    </insert>
+
     <update id="markDelivered">
         UPDATE orders SET status='delivered' WHERE id=#{orderId} AND status='delivering'
-        AND NOT EXISTS (SELECT 1 FROM delivery_proofs WHERE order_id=#{orderId} AND phase!='signed')
+        AND EXISTS (SELECT 1 FROM delivery_proofs p WHERE p.order_id=orders.id
+                    AND p.rider_id=orders.rider_id AND p.phase='signed')
     </update>
 
     <select id="countDelivering" resultType="long">

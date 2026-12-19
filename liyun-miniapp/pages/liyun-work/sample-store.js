@@ -320,8 +320,19 @@ export function simulate(db, user, url, body, method = body === undefined ? 'GET
         total_cents: total(g.items),
       };
     });
+    if (kind === 'goods' && body.from_cart) {
+      const quantities = new Map();
+      for (const item of body.items) {
+        quantities.set(item.product_id, (quantities.get(item.product_id) || 0) + item.quantity);
+      }
+      for (const [id, count] of quantities) {
+        if ((db.cart.find((row) => row.id === id)?.quantity || 0) < count)
+          throw Object.assign(new Error('购物车已变更，请重新结算'), { code: 'CART_CHANGED' });
+      }
+      db.cart = db.cart.map((row) => ({ ...row, quantity: row.quantity - (quantities.get(row.id) || 0) }))
+        .filter((row) => row.quantity > 0);
+    }
     db.orders.unshift(...orders);
-    if (kind === 'goods' && body.from_cart) db.cart = [];
     return { orders };
   }
   if (path.startsWith('/orders/')) {

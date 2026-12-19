@@ -13,7 +13,7 @@
 
 ## HTTP 接口
 
-统一前缀为 `/mall-api`。以下列出业务入口，逐条方法、路径、控制器与兼容状态参见 [接口迁移清单](docs/接口迁移清单.md)；历史请求参数和响应示例见 [接口文档](../../文档/接口文档.md)。修改时以当前 Controller 映射和请求类核对。
+统一前缀为 `/mall-api`。旧服务的迁移范围见 [接口迁移清单](docs/接口迁移清单.md)，商家入驻及交易约定见 [R8 业务复测](docs/R8业务复测.md)。修改时以当前 Controller 映射和请求类核对。
 
 | 模块 | 主要接口（省略统一前缀） |
 | --- | --- |
@@ -37,13 +37,13 @@
 ## 构建与发布
 
 1. 从工程根构建测试包 `mvn -Ptest -DskipTests clean package` 或生产包 `mvn -Pprod -DskipTests clean package`。两种构建均生成 `target/mall-backend-1.0.0.jar`，同一目录中后一次打包会覆盖前一次的产物。省略 Maven profile 时默认生产。大屏静态资源随本工程的 `src/main/resources/mall-dashboard` 打包。
-2. 新库执行 `db/001-schema.sql`。已有库先在副本核对结构，有差异时准备增量 DDL。初始化权限、媒体文件迁移和兼容细节见 [数据库说明](db/README.md)。
+2. 按 [数据库说明](db/README.md) 在新库依次执行 001、002、003 和 005 脚本。已有库先在副本核对结构，有差异时准备增量 DDL。
 3. 将 JAR 发布至应用服务器，用 Java 17 和受控环境变量运行 `java -jar <jar路径>`。默认端口 8802。与 Web 本地代理联调时设置 `MALL_PORT=8801`。核对 Spring profile、MySQL TLS、连接账号、`MALL_MEDIA_ROOT`、允许的 Origin、公共 URL 及实际启用的支付、分账、物流配置。环境专用数据库和 Redis 变量优先于通用变量。参见 [运行配置](docs/运行配置.md)。
 4. 网关将外部 `/mall-api/` 原路径转发至 HTTP 服务。按已有部署约定保留静态资源访问和支付回调路径，核对上游转发头及公网 HTTPS。使用服务器已有的服务管理方式重启，用部署定时器运行同一 JAR 的 `worker` 命令执行单轮对账、超时订单处理、退款和分账。仓库未提供线上服务单元、实际网关配置或自动发布脚本。
 5. 使用 `GET /mall-api/health` 与 `GET /mall-api/bootstrap` 检查数据库和启动配置，再验证实际入口的登录、图片与授权流程。发布前保留上一版产物及配置，涉及 DDL 时单独确认数据库回滚方案。
 
 ## 测试与验收
 
-- 构建验证用测试 profile 生成 JAR，在隔离 MySQL/Redis 环境启动并使用合成角色账号、商品及库存。当前工程没有 `src/test`，Maven 打包结果只代表构建。
+- 在 `src/test` 下维护单元测试与路由契约测试。使用 `mvn -Ptest clean package` 运行测试并生成测试 JAR，在隔离 MySQL 环境中使用合成账号、商品及库存执行 HTTP 联调。
 - HTTP 验证参考 [路由验收](docs/HTTP路由验收.md)。配合 [本机验证记录](docs/验证记录.md) 回归 Cookie/CSRF 与 Bearer、越权与状态约束、并发幂等下单和库存恢复、模拟支付、发货签收、退款、门店配送、赠水、水票核销与账本。
 - 测试包验证模拟付款，生产包校验 Secure Cookie、环境隔离及模拟开关。微信换码、真实支付回调、分账、物流和发布后的网关行为通过对应环境联调。

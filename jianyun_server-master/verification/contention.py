@@ -72,6 +72,7 @@ def stalled_cart(api):
     actor = "stalled_cart"
     api.account(actor)
     draft = goods(api, "stalled-cart-order", address="addr_"+actor)
+    draft["from_cart"] = True
     api.query("INSERT INTO cart(user_id,product_id,quantity) VALUES(%s,%s,1)", (actor,api.goods))
     initial = api.scalar("SELECT stock FROM products WHERE id=%s", (api.goods,))
     price = api.scalar("SELECT price_cents FROM products WHERE id=%s", (api.goods,))

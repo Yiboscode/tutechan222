@@ -1,9 +1,11 @@
-/* 上传 / 提审前检查：在 miniprogram 目录运行  node tests/release-check.cjs
+/* 本地检查在 miniprogram 目录运行 node tests/release-check.cjs，上传前加 --release
  * 有「必须处理」项时退出码为 1。只读检查，不修改任何文件。 */
 const fs = require('node:fs');
 const path = require('node:path');
 const base = path.resolve(__dirname, '..');
 const problems = [], warnings = [];
+const release = process.argv.includes('--release');
+const readiness = release ? problems : warnings;
 
 const op = require(path.join(base, 'data/operator.js'));
 for (const [key, value] of Object.entries(op)) {
@@ -12,6 +14,15 @@ for (const [key, value] of Object.entries(op)) {
 
 const cfg = require(path.join(base, 'config.js'));
 if (!/^https:\/\//.test(String(cfg.apiOrigin || ''))) problems.push('config.js 的 apiOrigin 不是 https 地址');
+const project = JSON.parse(fs.readFileSync(path.join(base, 'project.config.json'), 'utf8'));
+if (!/^wx[0-9a-f]{16}$/i.test(project.appid || '')) readiness.push('必须先为旧工程配置实际小程序 AppID');
+try {
+  const service = new URL(cfg.apiOrigin);
+  if (service.origin !== cfg.apiOrigin || /(^|\.)(example\.(com|net|org)|invalid|test|localhost)$/i.test(service.hostname) || !service.hostname.includes('.'))
+    readiness.push('必须先将 apiOrigin 配置为业务服务的 HTTPS origin，不能使用示例域名或路径');
+} catch {
+  problems.push('未设置有效的 apiOrigin');
+}
 if (!cfg.miniProgramUserName) warnings.push('config.js 的 miniProgramUserName 为空：只发布微信小程序可以忽略；打包 App 前必须填写小程序原始 ID（gh_ 开头）');
 
 const app = JSON.parse(fs.readFileSync(path.join(base, 'app.json'), 'utf8'));
@@ -57,5 +68,5 @@ if (problems.length) {
   console.log(`\n未通过：${problems.length} 项必须处理。`);
   process.exitCode = 1;
 } else {
-  console.log('\n通过：可以上传。');
+  console.log(release ? '\n旧工程静态检查通过，仍需开发者工具和实际环境验收。' : '\n旧工程本地文件检查通过。未进行发布验收。');
 }

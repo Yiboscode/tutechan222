@@ -55,16 +55,40 @@ def inspect(name, log):
         assert re.search(
             r"Tests run: 2, Failures: 0, Errors: 0, Skipped: 0,.*cn\.jianyun\.mall\.ApiRoutesTest", log
         ), "Spring route compatibility tests did not run"
-        return {"pass": count, "legacy_routes": 156, "additional_routes": 23}
+        return {"pass": count, "legacy_routes": 156, "additional_routes": 30}
     if name in ("reference", "reference-mysql"):
         count = re.search(r"(\d+) passed", log)
         assert count and not re.search(r"\d+ (failed|skipped|xfailed|xpassed|errors?)", log)
         return {"pass": int(count[1])}
+    if name in ("search", "online"):
+        result = json.loads((JAVA / "target/search-online.json").read_text(encoding="utf8"))
+        assert result["passed"] and result["cleaned"] and len(result["checks"]) >= 3
+        if name == "online":
+            assert result["online"]["within_budget"] and result["online"]["identities_verified"] == 20000
+        return {"acceptance": result}
     if name == "business":
         groups = int(re.search(r"(\d+) integration groups passed", log)[1])
         assert groups > 0 and len(passed) == groups + 2, passed
         return {"groups": groups, "checks": passed}
     required = {
+        "commerce": (
+            "Merchant tables ready on existing schema",
+            "Merchant registration, private evidence",
+            "inactive store freezes tickets",
+            "Express water and zero-price gift",
+            "Legacy delivery creates a proof",
+            "Same-second refund requests",
+            "full refund reverses the original allocations",
+            "Ledger CLI detects event, order, payment, beneficiary and refund discrepancies",
+        ),
+        "r8-clients": (
+            "filed a merchant application with a license image",
+            "returned materials, replaced license and corrected address",
+            "created merchant and verified four history entries",
+            "requested a refund and reopened the persisted application",
+            "approved simulated payment refund",
+            "newly published review step matched the preview",
+        ),
         "journeys": (
             "older application beyond page one",
             "Admin web creates a rider",
@@ -187,9 +211,12 @@ def main():
             "mobile",
             "java",
             "business",
+            "commerce",
             "payments",
             "capacity",
             "regional",
+            "search",
+            "online",
             "cities",
             "combined",
             "limits",
@@ -214,7 +241,12 @@ def main():
         ],
         help="Retest a subset using the existing builds",
     )
+    cli.add_argument("--pace", type=int, choices=(40,60,90), default=40, help="Seconds per 20,000 shopper actions")
+    cli.add_argument("--warmup", action="store_true", help="Start with 4,000 verified reads, then measure")
+    cli.add_argument("--compare", action="store_true", help="Add a second set of waves at 40 seconds on the same fixture")
     args = cli.parse_args()
+    if (args.warmup or args.compare or args.pace != 40) and args.only != "online":
+        cli.error("Pacing and warmup options require --only online")
     if args.only in (None, "build", "java"):
         run("java", JAVA, "mvn", "-B", "-Ptest", "package")
     if args.only in (None, "build", "mobile"):
@@ -237,6 +269,13 @@ def main():
         run("combined", JAVA, python, "-u", BASE / "combined_load.py")
     if args.only == "cities":
         run("cities", JAVA, python, "-u", BASE / "city_load.py")
+    if args.only in ("search", "online"):
+        extra = ["--online","--pace",str(args.pace)] if args.only == "online" else []
+        if args.warmup:
+            extra.append("--warmup")
+        if args.compare:
+            extra.append("--compare")
+        run(args.only, JAVA, python, "-u", BASE / "search_online.py", *extra)
     if args.only == "regional":
         run("regional", JAVA, python, "-u", BASE / "regional_catalog.py")
     if args.only == "limits":
@@ -249,6 +288,8 @@ def main():
         run("capacity", JAVA, python, "-u", BASE / "capacity.py")
     if args.only in (None, "business"):
         run("business", JAVA, python, "-u", BASE / "business.py", "--load")
+    if args.only in (None, "commerce"):
+        run("commerce", JAVA, python, "-u", BASE / "r8_commerce.py", "--ledger")
     if args.only in (None, "burst"):
         run("burst", JAVA, python, "-u", BASE / "burst.py")
     if args.only in (None, "teams"):
@@ -265,6 +306,7 @@ def main():
         run("files", JAVA, python, "-u", BASE / "office_files.py")
     if args.only in (None, "ui"):
         run("journeys", JAVA, python, "-u", BASE / "mobile.py")
+        run("r8-clients", JAVA, python, "-u", BASE / "r8_clients.py")
     if args.only in (None, "ui", "roles"):
         run("roles", JAVA, python, "-u", BASE / "roles.py")
     if args.only in (None, "ui", "preview"):

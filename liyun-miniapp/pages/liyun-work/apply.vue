@@ -8,7 +8,8 @@
             >{{ me.department }} · {{ me.name }} · {{ local ? '模拟数据' : '业务后台' }}</text
           >
           <text class="headline gap">{{ revision ? '补充材料' : forms[kind].name + '申请' }}</text>
-          <view class="sub">{{ routeText }}</view>
+          <view class="sub">{{ local ? routeText : '基础流程 · ' + routeText }}</view>
+          <text class="mini" v-if="!local">提交确认时获取实际审批岗位和加签顺序。</text>
         </view>
         <view v-if="!revision" class="block kinds">
           <view
@@ -92,6 +93,7 @@
   import {
     useWork,
     application,
+    request,
     decide,
     sendForm,
     toast,
@@ -228,10 +230,17 @@
         toast(e.message);
         return;
       }
+      const route = local.value ? null : await request('/work/applications/preview', {
+        form,
+        ...(revision.value ? { application_id: revision.value, version: version.value } : {}),
+      });
+      if (!local.value && (!route?.route?.length || !Number.isInteger(route.revision)))
+        throw new Error('无法核对审批流程，请刷新重试');
+      const steps = route ? route.route.map((key) => stages[key] || key).join(' → ') : routeText.value;
       if (
         !(await confirm(
           revision.value ? '提交补件' : '提交审批',
-          form.title + ' · ' + routeText.value,
+          form.title + ' · ' + steps,
           '提交',
         ))
       )
@@ -248,7 +257,7 @@
             note: '已按要求补充申请资料',
             form,
           })
-        : await sendForm(person, form, idempotency);
+        : await sendForm(person, form, idempotency, route?.revision);
       openPage(root + 'approval?tab=mine&id=' + path(row.id), true);
     });
   }

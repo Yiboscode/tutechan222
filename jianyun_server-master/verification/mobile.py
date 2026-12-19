@@ -16,6 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 ASSETS = ROOT.parent / "liyun-miniapp/dist/build/h5"
 WEB = ROOT.parent / "liyun-admin-web/dist"
 SHOTS = ROOT / "target/acceptance"
+PAGE_TIMEOUT = 6500
 HUB = "/pages/liyun-work/index"
 PROFILE = "/pages/liyun-account/profile"
 
@@ -50,7 +51,7 @@ def hit(page, text):
 
 
 def visible(page, text):
-    expect(page.get_by_text(text, exact=True).filter(visible=True).first).to_be_visible(timeout=6500)
+    page.get_by_text(text, exact=True).filter(visible=True).first.wait_for(state="visible", timeout=PAGE_TIMEOUT)
 
 
 def button(page, text):
@@ -85,7 +86,7 @@ def handset(browser, origin, width=390, *, height=844, density=1):
         permissions=["geolocation"],
     )
     page = context.new_page()
-    page.set_default_timeout(6500)
+    page.set_default_timeout(PAGE_TIMEOUT)
     failures = []
 
     def asset_handler(route):
@@ -119,7 +120,7 @@ def handset(browser, origin, width=390, *, height=844, density=1):
         assert not failures, failures
     except BaseException:
         print("At", urlparse(page.url).path, failures, flush=True)
-        if not page.locator(".issued-code, .drawer, input[type=password]").count():
+        if not page.locator(".issued-code, .drawer, input[type=password], .el-dialog code").count():
             print(page.locator("body").inner_text(timeout=2000)[-550:], flush=True)
             SHOTS.mkdir(exist_ok=True, parents=True)
             page.screenshot(path=SHOTS / "failure.png")
@@ -611,7 +612,7 @@ def live_tickets(browser, api):
         p.locator(".work input:visible").last.fill("2")
         hit(p, "确认核销")
         confirm(p)
-        expect(p.get_by_text("已成功核销 2 桶", exact=False)).to_be_visible()
+        expect(p.get_by_text("已确认核销 2 桶 · 批次", exact=False)).to_be_visible()
         assert api.scalar("SELECT SUM(quantity) FROM ticket_redemptions WHERE order_id=%s", (order,)) == 2
         capture(p, "16-vouchers")
     with signed_in(browser, api, "demo_user") as p:
@@ -620,6 +621,14 @@ def live_tickets(browser, api):
         visible(p, "1 桶")
         visible(p, "最近核销")
         capture(p, "27-tickets-after")
+        hit(p, "订单")
+        card = order_card(p, api, order)
+        card.get_by_text("申请退款", exact=True).click()
+        visible(p, "只退尚未核销的水票。提交后暂不可核销，审核通过后未用水票作废。")
+        sheet = p.locator(".drawer:visible")
+        expect(sheet.get_by_text("假货赔付", exact=True)).to_have_count(0)
+        expect(sheet.get_by_text("提交退款申请", exact=True)).to_be_visible()
+        hit(p, "关闭")
     with desktop(browser, api, "demo_admin") as p:
         hit(p, "纸票管理")
         hit(p, "票据明细")
@@ -708,7 +717,7 @@ def desktop(browser, api, actor):
     assert (WEB / "index.html").exists(), "Build liyun-admin-web first"
     with handset(browser, api.origin, 1440) as p:
         p.set_viewport_size({"width": 1440, "height": 920})
-        p.set_default_timeout(11000)
+        p.set_default_timeout(max(PAGE_TIMEOUT, 11000))
         p.goto(api.origin + "/operations/#/work", wait_until="networkidle")
         visible(p, "登录岗位账号")
         p.get_by_placeholder("请输入登录账号").fill(actor)
@@ -1233,7 +1242,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--only",
-        choices=["local", "server", "cross", "rider", "inbox", "signature", "navigation", "dock", "grants", "print"],
+        choices=["local", "server", "cross", "rider", "inbox", "signature", "navigation", "dock", "grants", "print", "tickets"],
     )
     args = parser.parse_args()
     with sync_playwright() as driver:
@@ -1250,7 +1259,8 @@ def main():
                     live_navigation(browser, api)
             if args.only not in ("local", "signature", "navigation", "dock", "grants"):
                 with application(static_dir=ASSETS) as api:
-                    handler = {"rider": live_rider, "cross": cross, "inbox": inbox_search, "print": print_variants}
+                    handler = {"rider": live_rider, "cross": cross, "inbox": inbox_search,
+                               "print": print_variants, "tickets": live_tickets}
                     handler.get(args.only, live)(browser, api)
         finally:
             browser.close()

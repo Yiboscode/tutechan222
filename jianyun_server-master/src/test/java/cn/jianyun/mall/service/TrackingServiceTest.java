@@ -107,6 +107,13 @@ class TrackingServiceTest {
         verify(mapper, times(4)).upsert(any());
     }
 
+    @Test void waterWithARealWaybillUsesTheExpressPath() {
+        when(view.kind()).thenReturn("water");
+        when(client.query(view)).thenReturn(reply);
+        assertInstanceOf(Express.class, service.tracking(user, "o"));
+        verify(client).query(view);
+    }
+
     @Test void noOrderNumberOrLocalFulfilmentNeverCallsProvider() {
         when(view.trackingNo()).thenReturn(" ");
         assertEquals("TRACKING_PENDING", assertThrows(Api.Error.class, () -> service.tracking(user, "o")).code());

@@ -1,5 +1,25 @@
 # 澧沄臻品 | 宝塔预览站运维说明
 
+## R8 预览更新
+
+2026-12-20 构建的 1220-r8 预览包使用测试配置。付款、物流及分账保留模拟模式。公网保持只读，预览库、新版网页与生产发布分开管理。
+
+用测试 JAR 和已构建的 H5、管理端生成完整预览包。UI 输出路径和三个 ZIP 文件路径都应使用本次发布的独立目录。以下命令从仓库根目录运行。
+
+~~~powershell
+python tools/ui1216/build_preview.py --origin https://liyunzp.ltd --output ../stage-r8/ui
+python deploy/liyun/package.py jianyun_server-master/target/mall-backend-1.0.0.jar ../stage-r8/preview-r8.zip --ui ../stage-r8/ui
+python deploy/liyun/web_bundle.py ../stage-r8/preview-r8.zip ../stage-r8/ly-web-1220-r8.zip --web-revision ly-web-1220-r8
+python deploy/liyun/runtime_bundle.py ../stage-r8/preview-r8.zip ../stage-r8/ly-run-1220-r8.zip --web-revision ly-web-1220-r8
+~~~
+
+- 两个分包使用相同的网页目录名。旧版参数仍默认指向 ly-web-1219。保留完整包供复验，在非公开目录核对分包摘要，按版本并排放置于 /www/liyun-1215。保留原图册 public/view 和前一版不重名的哈希资源，检查图册入口及图片。
+- 核对现有预览库标记，备份并验证可恢复性，保留应用编排、站点配置、旧版目录与数据卷。005 增加商家入驻和操作记录表。仅更新对应的应用编排，复用原数据库、消息队列、搜索服务、媒体和独立网络。
+- 确认 prepare 正常退出、API 与 Web 健康，核对实际挂载的 service.jar 摘要。外层 Nginx 站点 root 需与编排同步改为 /www/liyun-1215/ly-web-1220-r8/public，保留原证书、ACME 和反向代理，测试配置后重载。核对三个入口、对应脚本、图册、健康检查、搜索结果和消息积压。
+- 如需回退，恢复上一份应用编排和站点配置，重建旧版本应用并核对访问结果。保留新增表和现有数据，避免静态资源回退影响业务记录。
+
+同一份源代码重新打包可能因构建时间改变归档摘要。verify_release.py 只运行清单中已经核对过的归档。
+
 **2026-12-19 · 1219-r7**　[联调与容量验收](联调与容量验收.md)记录当前域名、运行包、恢复步骤和限制。以下 12 月 15 日的路径、命令及测试数字仅用于回查。
 
 > 历史部署记录中的示例地址已做替换。新版验收文档中的 HTTPS 链接指向客户预览站。

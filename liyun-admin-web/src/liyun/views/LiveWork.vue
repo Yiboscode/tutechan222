@@ -15,6 +15,8 @@ import DepartmentBoard from './work/DepartmentBoard.vue'
 import ApprovalInbox from './work/ApprovalInbox.vue'
 import DispatchBoard from './work/DispatchBoard.vue'
 import StaffDesk from './work/StaffDesk.vue'
+import RefundDesk from './work/RefundDesk.vue'
+import MerchantReview from './work/MerchantReview.vue'
 import PaperDesk from './work/PaperDesk.vue'
 import FlowSettings from './work/FlowSettings.vue'
 import PrivateFiles from './work/PrivateFiles.vue'
@@ -42,6 +44,8 @@ const access = computed(() => {
   if (user?.role === 'admin') entries.push({ value: 'admin', label: '岗位与预算' })
   if (user?.role === 'admin') entries.push({ value: 'flows', label: '审批流程' })
   if (user?.role === 'admin') entries.push({ value: 'paper', label: '纸票管理' })
+  if (user?.role === 'admin') entries.push({ value: 'merchants', label: '商家入驻' })
+  if (user?.role === 'admin') entries.push({ value: 'refunds', label: '退款审核' })
   if (user && (roles.length || user.role === 'admin')) entries.push({ value: 'files', label: '我的文件' })
   return entries
 })
@@ -155,7 +159,9 @@ onMounted(() => {
       <DispatchBoard v-else-if="tab === 'station'" :api="api" :person="person" />
       <StaffDesk v-else-if="tab === 'admin'" :api="api" :person="person" />
       <FlowSettings v-else-if="tab === 'flows'" :api="api" />
+      <MerchantReview v-else-if="tab === 'merchants'" :api="api" />
       <PaperDesk v-else-if="tab === 'paper'" :api="api" />
+      <RefundDesk v-else-if="tab === 'refunds'" :api="api" />
       <PrivateFiles v-else-if="tab === 'files'" :api="api" />
       <el-empty v-else description="该账号尚未开通办公岗位。骑手、门店和商家请从小程序办理业务。" />
     </template>

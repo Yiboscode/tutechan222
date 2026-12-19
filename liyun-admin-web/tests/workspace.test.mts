@@ -83,3 +83,18 @@ test('action and form failures preserve state and exported values are escaped', 
   assert.equal(store.rows('requests').length, 99)
 })
 
+
+test('另一个窗口有更新时，陈旧快照不能覆盖数据与日志', () => {
+  const { storage, store } = fixture()
+  const second = createWorkspace(groups, storage)
+  store.edit('requests', 'requests-1', { amount: 35 }, '甲')
+  assert.throws(() => second.edit('requests', 'requests-2', { amount: 50 }, '乙'), /刷新/)
+  const restored = createWorkspace(groups, storage)
+  assert.equal(restored.find('requests', 'requests-1')?.amount, 35)
+  assert.equal(restored.audit().length, 1)
+  restored.edit('requests', 'requests-2', { amount: 50 }, '乙')
+  const final = createWorkspace(groups, storage)
+  assert.equal(final.find('requests', 'requests-1')?.amount, 35)
+  assert.equal(final.find('requests', 'requests-2')?.amount, 50)
+  assert.equal(final.audit().length, 2)
+})

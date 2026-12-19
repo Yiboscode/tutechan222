@@ -7,7 +7,10 @@
     </select>
 
     <select id="paidTickets" resultType="map">
-        SELECT o.*,s.name AS store_name FROM orders o JOIN stores s ON s.id=o.store_id
+        SELECT o.*,s.name AS store_name,s.active AS store_active,
+               (SELECT COALESCE(SUM(t.quantity),0) FROM ticket_redemptions t WHERE t.order_id=o.id) AS redeemed,
+               v.voided_quantity AS voided
+        FROM orders o LEFT JOIN stores s ON s.id=o.store_id LEFT JOIN ticket_voids v ON v.order_id=o.id
         WHERE o.user_id=#{user} AND o.kind='ticket' AND o.status='paid' ORDER BY o.paid_at,o.id
     </select>
 
@@ -80,8 +83,8 @@
         SELECT COUNT(*) <include refid="orderListFilter"/>
     </select>
 
-    <select id="orderIds" resultType="string">
-        SELECT id <include refid="orderListFilter"/>
+    <select id="orderRows" resultType="map">
+        SELECT * <include refid="orderListFilter"/>
         ORDER BY created_at DESC,id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
 
@@ -97,25 +100,38 @@
         SELECT COUNT(*) <include refid="refundFilter"/>
     </select>
 
-    <select id="refundOrderIds" resultType="map">
-        SELECT id,number <include refid="refundFilter"/>
-        ORDER BY created_at DESC LIMIT #{limit} OFFSET #{offset}
+    <select id="refundOrders" resultType="map">
+        SELECT * <include refid="refundFilter"/>
+        ORDER BY (SELECT r.created_at FROM refunds r WHERE r.order_id=orders.id) DESC,id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <select id="findRuleSnapshot" resultType="string">
         SELECT rules FROM order_rules WHERE order_id=#{orderId}
     </select>
 
-    <select id="findRefund" resultType="map">
-        SELECT * FROM refunds WHERE order_id=#{orderId}
+    <sql id="pageIds">
+        <foreach collection="ids" item="orderId" open="(" close=")" separator=",">#{orderId}</foreach>
+    </sql>
+
+    <select id="orderExtras" resultType="map">
+        SELECT o.id, r.rules, s.active AS store_active, v.voided_quantity,
+               CASE WHEN o.kind='ticket' THEN
+                   (SELECT COALESCE(SUM(t.quantity),0) FROM ticket_redemptions t WHERE t.order_id=o.id)
+               ELSE 0 END AS redeemed
+        FROM orders o LEFT JOIN order_rules r ON r.order_id=o.id
+        LEFT JOIN stores s ON s.id=o.store_id LEFT JOIN ticket_voids v ON v.order_id=o.id
+        WHERE o.id IN <include refid="pageIds"/>
     </select>
 
-    <select id="refundForVoidedTickets" resultType="long">
-        SELECT refund_cents FROM ticket_voids WHERE order_id=#{orderId} AND refund_id=#{refundId}
+    <select id="findRefunds" resultType="map">
+        SELECT r.*,v.refund_cents AS amount_cents FROM refunds r
+        LEFT JOIN ticket_voids v ON v.order_id=r.order_id AND v.refund_id=r.id
+        WHERE r.order_id IN <include refid="pageIds"/>
     </select>
 
     <select id="logisticsEvents" resultType="map">
-        SELECT event,note,created_at FROM delivery_events WHERE order_id=#{orderId} ORDER BY created_at,id
+        SELECT order_id,event,note,created_at FROM delivery_events
+        WHERE order_id IN <include refid="pageIds"/> ORDER BY order_id,created_at,id
     </select>
 
     <select id="redeemedTicketCount" resultType="long">
@@ -139,7 +155,7 @@
     </select>
 
     <select id="followups" resultType="map">
-        SELECT id,note,created_at FROM followups WHERE order_id=#{orderId} ORDER BY created_at,id
+        SELECT order_id,id,note,created_at FROM followups WHERE order_id IN <include refid="pageIds"/> ORDER BY order_id,created_at,id
     </select>
 
     <update id="cancelOrder">
@@ -245,6 +261,19 @@
     <insert id="reserveGiftClaim">
         INSERT INTO gift_claims VALUES(#{orderId},#{userId},1,'reserved')
     </insert>
+
+    <select id="lockCartOwner" resultType="string">
+        SELECT id FROM users WHERE id=#{userId} FOR UPDATE
+    </select>
+
+    <select id="lockCartQuantity" resultType="long">
+        SELECT quantity FROM cart WHERE user_id=#{userId} AND product_id=#{productId} FOR UPDATE
+    </select>
+
+    <update id="reduceCartItem">
+        UPDATE cart SET quantity=quantity-#{quantity}
+        WHERE user_id=#{userId} AND product_id=#{productId} AND quantity&gt;#{quantity}
+    </update>
 
     <delete id="removeCartItem">
         DELETE FROM cart WHERE user_id=#{userId} AND product_id=#{productId}

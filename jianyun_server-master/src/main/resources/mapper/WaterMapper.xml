@@ -14,6 +14,6 @@
     </select>
 
     <select id="recentWaterOrders" resultType="map">
-        SELECT id FROM orders WHERE user_id=#{userId} AND kind IN ('water','gift','ticket') ORDER BY created_at DESC LIMIT 100
+        SELECT * FROM orders WHERE user_id=#{userId} AND kind IN ('water','gift','ticket') ORDER BY created_at DESC,id DESC LIMIT 100
     </select>
 </mapper>

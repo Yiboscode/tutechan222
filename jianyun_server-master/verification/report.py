@@ -32,10 +32,12 @@ STAGES = {
     "mini-wechat": "微信小程序构建",
     "package": "页面、组件和分包检查",
     "business": "接口、数据库升级与并发冲突",
+    "commerce": "商家入驻、交易履约与账本核对",
     "burst": "每组百人同时操作",
     "teams": "跨岗位并发与流水复核",
     "office": "共享预算与审批持续并发",
     "journeys": "手机与网页业务流程",
+    "r8-clients": "手机与管理端入驻、退款与审批联调",
     "roles": "19 个账号在手机端逐一登录与导航",
     "preview": "启动入口与页面刷新",
     "wx-live": "微信工具连接本机 Java",
@@ -324,7 +326,9 @@ def build(without_ide=False):
                 "observer board",
             )
         )
-    assert rec["java"]["legacy_routes"] == 156 and rec["java"]["additional_routes"] == 23
+    assert rec["java"]["legacy_routes"] == 156 and rec["java"]["additional_routes"] == 30
+    assert any("Ledger CLI detects" in check for check in rec["commerce"]["checks"])
+    assert any("verified four history entries" in check for check in rec["r8-clients"]["checks"])
     assert any(f"{rec['java']['pass']} repeated tests" in step for step in rec["profiles"]["checks"])
     burst = read(evidence("burst-results.json", "burst", rec))
     validate_burst(burst)

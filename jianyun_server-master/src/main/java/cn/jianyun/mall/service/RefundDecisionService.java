@@ -12,7 +12,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -107,7 +106,11 @@ public class RefundDecisionService {
 
     long amount(Refund row, Order order) {
         TicketVoid ticket = voids.selectById(order.getId());
-        return ticket != null && row.getId().equals(ticket.getRefundId()) ? ticket.getRefundCents() : row.getOriginalTotalCents();
+        if (ticket != null && row.getId().equals(ticket.getRefundId())) return ticket.getRefundCents();
+        if ("ticket".equals(order.getKind()) && "requested".equals(row.getStatus())) {
+            return orders.ticketRefund(order, queries.redeemed(order.getId()));
+        }
+        return row.getOriginalTotalCents();
     }
 
     private void voidTickets(Refund row, Order order) {
@@ -118,11 +121,7 @@ public class RefundDecisionService {
         long remaining = total - redeemed;
         require(remaining > 0, "TICKET_REDEEMED", "水票已全部核销，不能退款", 409);
         long paid = order.getPaidCents();
-        long amount = paid;
-        if (redeemed > 0) {
-            amount = items.size() == 1 ? Math.min(paid, items.get(0).priceCents() * remaining)
-                    : BigInteger.valueOf(paid).multiply(BigInteger.valueOf(remaining)).divide(BigInteger.valueOf(total)).longValueExact();
-        }
+        long amount = orders.ticketRefund(order, redeemed);
         if (voids.selectById(id) == null) {
             TicketVoid ticket = new TicketVoid();
             ticket.setOrderId(id);

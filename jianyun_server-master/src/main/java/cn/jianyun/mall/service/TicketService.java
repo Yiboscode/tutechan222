@@ -51,7 +51,8 @@ public class TicketService {
         HolderIssue issue = db.transaction(() -> {
             mapper.deleteExpiredCodes(now());
             Map<String, Object> summary = orders.ticketSummary(id);
-            require(number(summary.get("total")) > 0, "NO_TICKETS", "暂无可用水票，请先购买水票", 409);
+            require(number(summary.get("total")) > 0, "NO_TICKETS",
+                    number(summary.get("frozen_total")) > 0 ? "发放门店已停用，水票暂无法核销，可申请退款或联系平台" : "暂无可用水票，请先购买水票", 409);
             Map<String, Object> existing = regenerate ? null : mapper.findReusableCode(id, now() + 120);
             String code;
             long expires;

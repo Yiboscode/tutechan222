@@ -7,6 +7,7 @@
           <text class="muted grow"
             >{{ me.name }} · {{ caps.sandbox ? '模拟数据' : '会员服务' }}</text
           >
+          <text class="link" v-if="!preview()" @tap="openPage(root + 'merchant-apply')">商家入驻</text>
           <text class="link" @tap="openPage(root + 'index')">我的工作台 ›</text>
         </view>
         <view class="tabs">
@@ -62,8 +63,9 @@
           </view>
           <view v-for="point in tickets.stores" :key="point.store_id" class="spread gap">
             <text class="mini">{{ point.store_name }}</text
-            ><text class="mini">余 {{ point.remaining }} 桶</text>
+            ><text class="mini">可用 {{ point.remaining }} 桶{{ point.frozen ? ' · 冻结 ' + point.frozen + ' 桶' : '' }}</text>
           </view>
+          <text v-if="tickets.frozen_total" class="notice">另有 {{ tickets.frozen_total }} 桶因门店停用暂时冻结。请从订单申请退款或联系平台。</text>
           <text class="sub">付款后存入账户。到店或送水时向工作人员出示核销码。</text>
         </view>
         <view v-if="tab === 'water' && progress.available_gifts > 0" class="block spread">
@@ -122,9 +124,10 @@
                 >
               </view>
             </view>
+            <text class="notice" v-if="tab === 'cart' && qty(item) > item.stock">{{ item.stock ? '库存不足，请点击减号调整到可购数量' : '商品暂无库存，请先移除' }}</text>
             <view class="spread divider">
               <view class="line step">
-                <button :disabled="busy || qty(item) <= 1" @tap="adjust(item, -1)">−</button>
+                <button :disabled="busy || !item.stock || qty(item) <= 1" @tap="adjust(item, -1)">−</button>
                 <text class="num">{{ qty(item) }}</text>
                 <button :disabled="busy || qty(item) >= item.stock" @tap="adjust(item, 1)"
                   >＋</button
@@ -242,6 +245,31 @@
           <button class="btn soft gap" :disabled="busy" @tap="showCode(true)">更换核销码</button>
         </ShopSheet>
         <TrackingSheet v-if="drawer === 'tracking'" :row="order" @close="close" />
+        <ShopSheet v-if="drawer === 'refund'" title="订单售后" :busy="busy" @close="close">
+          <text class="sub" selectable>{{ order.number }}</text>
+          <view class="block" v-if="order.refund">
+            <view class="spread"><text class="strong">{{ refundState[order.refund.status] || '售后处理中' }}</text>
+              <text class="link" @tap="orderAction(order, 'refund')">刷新进度</text></view>
+            <text class="sub" selectable>售后编号 {{ order.refund.id }}</text>
+            <text class="sub">申请原因 · {{ order.refund.reason }}</text>
+            <text class="sub" v-if="order.refund.note">处理意见 · {{ order.refund.note }}</text>
+            <text class="sub" v-if="order.refund.amount_cents != null && order.refund.status !== 'rejected'">
+              {{ order.refund.status === 'requested' ? '预计退款' : '退款金额' }} {{ money(order.refund.amount_cents) }}
+            </text>
+            <text class="sub" v-if="order.refund.approved_compensation_cents">
+              已批准赔偿 {{ money(order.refund.approved_compensation_cents) }}
+            </text>
+          </view>
+          <template v-if="canRefund(order)">
+            <text v-if="order.kind === 'ticket'" class="notice">只退尚未核销的水票。提交后暂不可核销，审核通过后未用水票作废。</text>
+            <view v-else class="tabs">
+              <view :class="['tab', {active: refundType === 'refund'}]" @tap="refundType = 'refund'">普通退款</view>
+              <view :class="['tab', {active: refundType === 'counterfeit'}]" @tap="refundType = 'counterfeit'">假货赔付</view>
+            </view>
+            <textarea class="area gap" v-model="refundReason" maxlength="2000" :disabled="busy" placeholder="请填写退款原因或商品问题" />
+            <button class="btn gap" :disabled="busy" @tap="submitRefund">{{ order.refund ? '重新提交申请' : '提交退款申请' }}</button>
+          </template>
+        </ShopSheet>
         <ShopSheet v-if="drawer === 'review'" title="评价订单" :busy="busy" @close="close">
           <view class="line gap"
             ><text class="muted">评分</text>
@@ -266,7 +294,8 @@
   import { onLoad, onHide, onUnload } from '@dcloudio/uni-app';
   import { useWork, request, configured, preview, toast, path, root, openPage, confirm } from './work.js';
   import { createKey, money, dateText } from './model.js';
-  import { allowedPayments, retryPayments, browserKind, shoppingTabs, checkoutPath, purchaseBody, cover } from './shopping.js';
+  import { allowedPayments, retryPayments, browserKind, shoppingTabs, checkoutPath, purchaseBody, nextQuantity, cover } from './shopping.js';
+  import { canRefund, refundRequest, refundState } from './refunds.js';
   import { payOrder, refreshPayment, resumePayment, clearPayment } from './payments.js';
   import WorkState from './WorkState.vue';
   import ShopSheet from '../liyun-shared/ShopSheet.vue';
@@ -310,6 +339,7 @@
   const paymentHint = client === 'wechat-browser'
     ? '请进入微信小程序完成支付，或在手机浏览器中打开商城。'
     : '该商家在当前客户端暂无可用的支付方式，订单已保留。';
+  const refundType = ref('refund'), refundReason = ref('');
   const checking = ref('');
   const available = ref([]);
   let pageNumber = 1,
@@ -329,8 +359,9 @@
     }, client);
     order.value = row;
     qr.value = '';
-    const pending = resumePayment(account);
-    checking.value = pending?.id === row.id ? pending.method : '';
+    const pending = resumePayment(account, row.id);
+    checking.value = ['wechat', 'alipay'].includes(info.pending_provider)
+      ? info.pending_provider : pending?.method || '';
     drawer.value = 'pay';
   }
   const hasSimulation = computed(() => methods.value.some((m) => m.simulated));
@@ -395,7 +426,7 @@
           if (row.status === 'pending_payment') await cashier(row);
           else await paid(row, person);
         } catch (e) {
-          if (e.status === 404) clearPayment(pending.id);
+          if (e.status === 404) clearPayment(pending.id, person.id);
           toast('付款状态待确认，请从订单中重新查询');
         }
       }
@@ -484,9 +515,8 @@
   }
   function adjust(item, delta) {
     if (busy.value) return;
-    const quantity = qty(item) + delta;
-    if (quantity < 1 || quantity > Math.min(item.stock, tab.value === 'ticket' ? 1000 : 10000))
-      return;
+    const quantity = nextQuantity(qty(item), delta, item.stock, tab.value === 'ticket');
+    if (!quantity || quantity === qty(item)) return;
     if (tab.value === 'cart')
       run(async () =>
         changeCart(await request('/cart/items/' + path(item.id), { quantity }, 'PATCH')),
@@ -513,12 +543,11 @@
       }
       const buying = tab.value === 'cart' ? 'goods' : tab.value;
       const lines = item ? [{ ...item, quantity: qty(item) }] : cart.value.items;
-      const body = purchaseBody(buying, lines, selected.value.id, createKey());
+      const body = purchaseBody(buying, lines, selected.value.id, createKey(), tab.value === 'cart');
       const totals = await request('/orders/settlement?kind=' + buying, body);
       estimate.value = totals;
       kind.value = buying;
       receipt = { ...body, quote_hash: totals.quote_hash };
-      if (preview()) receipt.from_cart = tab.value === 'cart';
       drawer.value = 'quote';
     });
   }
@@ -529,8 +558,9 @@
       try {
         result = await request(checkoutPath[kind.value], receipt);
       } catch (e) {
-        if (['QUOTE_CHANGED', 'OUT_OF_STOCK', 'PRODUCT_UNAVAILABLE'].includes(e.code)) {
+        if (['QUOTE_CHANGED', 'OUT_OF_STOCK', 'PRODUCT_UNAVAILABLE', 'CART_CHANGED'].includes(e.code)) {
           close();
+          if (tab.value === 'cart') changeCart(await request('/cart'));
           await read(person);
         }
         throw e;
@@ -559,6 +589,19 @@
     });
   }
 
+  function submitRefund() {
+    run(async (person) => {
+      if (preview()) throw new Error('请登录会员服务办理售后');
+      const current = order.value;
+      const body = refundRequest(current, refundType.value, refundReason.value);
+      const description = body.type === 'counterfeit' ? '假货赔付' : '退款';
+      if (!(await confirm('确认' + description + '申请', current.number + ' · 提交后请在售后进度中查看办理结果。', '提交'))) return;
+      await request('/orders/' + path(current.id) + '/refunds', body);
+      close();
+      toast('申请已提交，请在售后进度中查看');
+      await read(person);
+    });
+  }
   function orderAction(row, action) {
     if (action === 'tracking') {
       if (busy.value || drawer.value) return;
@@ -571,6 +614,19 @@
       return;
     }
     run(async (person) => {
+      if (action === 'refund') {
+        if (preview()) throw new Error('请登录会员服务办理售后');
+        const updated = await request('/orders/' + path(row.id));
+        if (updated.id !== row.id || updated.user_id !== person.id) throw new Error('请刷新后重新核对订单');
+        list.value = list.value.map((item) => item.id === row.id ? updated : item);
+        if (drawer.value !== 'refund') {
+          refundType.value = 'refund';
+          refundReason.value = '';
+        }
+        order.value = updated;
+        drawer.value = 'refund';
+        return;
+      }
       order.value = row;
       if (action === 'pay') {
         await cashier(row);
@@ -591,6 +647,7 @@
       )
         return;
       await request('/orders/' + path(row.id) + '/' + action, {});
+      if (action === 'cancel' && !preview()) clearPayment(row.id, person.id);
       await read(person);
       toast(receive ? '已确认收货' : '已取消订单');
     });
@@ -615,7 +672,7 @@
       toast('暂未确认付款，请稍后查询，避免重复付款');
       return;
     }
-    if (!preview()) clearPayment(result.id);
+    if (!preview()) clearPayment(result.id, person.id);
     close();
     await read(person);
     if (result.paid_at && ['paid', 'shipped', 'delivered', 'completed'].includes(result.status)) toast('付款已确认');
@@ -633,8 +690,8 @@
       try {
         result = await payOrder(current, method);
       } finally {
-        const pending = resumePayment(person.id);
-        if (pending?.id === current.id) {
+        const pending = resumePayment(person.id, current.id);
+        if (pending) {
           checking.value = pending.method;
           order.value = { ...current, provider_state: null };
         }

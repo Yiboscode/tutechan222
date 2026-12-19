@@ -205,6 +205,7 @@
             { name: '社区订水', icon: 'home', url: onlinePage('water') },
             { name: '水票水卡', icon: 'wallet', url: onlinePage('ticket') },
             { name: '收货地址', icon: 'location', url: onlinePage('addresses') },
+            { name: '商家入驻', icon: 'shop', url: '/pages/liyun-work/merchant-apply' },
           ]
       : [
           { name: '收货地址', icon: 'location', url: ACCOUNT + 'addresses' },

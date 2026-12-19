@@ -132,7 +132,8 @@
 
 <script setup>
 import { ref } from 'vue';
-import { onShareAppMessage } from '@dcloudio/uni-app';
+import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app';
+import { pendingPage, receivePromotion } from '../promotion-entry.js';
 import ProductCard from './components/ProductCard.vue';
 import SkuSheet from './components/SkuSheet.vue';
 import AuthSheet from './components/AuthSheet.vue';
@@ -140,6 +141,13 @@ import { products } from '@/mock/catalog.js';
 import { productOptions, shop } from '@/mock/shop.js';
 import { go, paths, support, toast, useShopCheckout } from './shop-ui.js';
 import {liveMall} from '../mall-mode.js';
+
+onLoad((query) => receivePromotion(query));
+onShow(() => {
+  // A configured ordinary HTTPS QR may land on the default tab.
+  const page = pendingPage();
+  if (page) uni.navigateTo({ url: '/' + page });
+});
 
 const art = '/static/liyun/reference-home/';
 const slides = [

@@ -2,6 +2,8 @@
 
 本手册适用于同一目录下的 `liyun-miniapp`、`liyun-admin-web` 和 `jianyun_server-master`。手机端是 UniApp，网页端是芋道 Vue 3 管理端，二者共用 Java 服务与 MySQL。
 
+[RabbitMQ 断连与重复投递](rabbit_acceptance.md) 和 [Redis 断连与恢复](redis_配置缓存验收.md) 均使用本机一次性中间件。R8 的独立搜索、节点故障恢复和 20,000 会话实测见 [搜索与在线验收](R8-搜索与在线验收.md)。交易、入驻和账本复验见 [R8 业务复测](../docs/R8业务复测.md)。
+
 ## 公网预览与本机联调
 
 [宝塔预览站](https://liyunzp.ltd/) 提供只读样例商品接口和浏览器本地模拟操作。对应的运维说明、交付包、回退与验收方法见 [宝塔部署说明](../../deploy/liyun/README.md)。下面的同站登录、跨端写入和审批流程发布仅在本机临时库中验证，公网 HTTPS 预览不接收真实账号或写入。
@@ -115,7 +117,10 @@
 | `POST /work/deliveries/{id}` | 派单、接单、装车、出发、到户、签收、异常、恢复、退回待接池 |
 | `POST /media`、`GET /media/{id}` | 采用 multipart 的 `file` 和 `kind` 上传。申请图片用 `work_form`，签收照片用 `work_photo`，签名用 `work_signature`。提交申请带 `form.attachments`，签收带 `photo_id` 或 `signature_id`。读取凭证需认证，禁止将媒体目录配置为公共静态文件。 |
 | `GET /work/deliveries/{id}/receipt` | 顾客本人、当单骑手和同城调度可查已签收回单。 |
-| `POST /orders/settlement?kind=goods` | 预览特产订单，订水和水票分别用 `water` 和 `ticket`。预览不扣库存 |
+| `POST /orders/settlement?kind=goods` | 预览特产订单，订水和水票分别用 `water` 和 `ticket`。预览不扣库存。特产从购物车结算时，预览和正式提交均传 `from_cart: true`。默认按立即购买处理，保留购物车。购物车数量不足会返回 `409 CART_CHANGED` |
+| `POST /work/applications/preview` | 传入 `form` 获取含加签的 `route` 与 `revision`，提交审批时带上 `rule_revision`。补件预览带原 `application_id` 和 `version` |
+| `POST /merchant-applications`、`GET /merchant-applications/mine`、`POST /merchant-applications/{id}/resubmit` | 会员提交、查看进度、补件。营业执照上传使用 `kind=license`，补件带当前版本。管理端用 `GET /admin/merchant-applications` 和 `POST /admin/merchant-applications/{id}/decision` 审核 |
+| `POST /orders/{id}/refunds`、`GET /orders/{id}` | 会员提交退款申请、查询售后进度。管理端用 `GET /refunds` 和 `POST /refunds/{id}/decision` 审核 |
 | `POST /orders`、`POST /water/orders`、`POST /water/tickets` | 正式提交带上 `quote_hash` 和 `idempotency_key`。原请求重试复用提交键，报价变化返回 `409 QUOTE_CHANGED`，重新确认后再提交 |
 
 ## 重新构建
@@ -141,15 +146,19 @@ $qa = "jianyun_server-master\verification"
 python -u "$qa\verify.py"
 python -u "$qa\verify.py" --only platform
 python -u "$qa\verify.py" --only business
+python -u "$qa\verify.py" --only commerce
 python -u "$qa\verify.py" --only burst
 python -u "$qa\verify.py" --only teams
 python -u "$qa\verify.py" --only profiles
 python -u "$qa\verify.py" --only office
 python -u "$qa\verify.py" --only mobile
 python -u "$qa\verify.py" --only ui
+# 单独验证商家入驻、退款及审批加签，可追加 --only onboarding、--only refund 或 --only approval
+python -u "$qa\r8_clients.py"
 python -u "$qa\verify.py" --only roles
 python -u "$qa\mobile.py" --only signature
 python -u "$qa\mobile.py" --only print
+python -u "$qa\mobile.py" --only tickets
 python -u "$qa\verify.py" --only preview
 python -u "$qa\verify.py" --only wechat
 python -u "$qa\verify.py" --only walk
@@ -160,7 +169,8 @@ python -u "$qa\verify.py" --only walk
 
 | 验收 | 检查方式 |
 | --- | --- |
-| 接口兼容 | [ApiRoutesTest](../src/test/java/cn/jianyun/mall/ApiRoutesTest.java) 使用 Spring MVC 解析编译后的控制器，逐项对照 [原 156 条接口](../docs/接口迁移清单.md) 和 23 条扩展接口的 HTTP 方法及路径。包含岗位、商城报价、支付与纸票素材。路由匹配本身不验证各接口的全部业务逻辑。 |
+| 接口兼容 | [ApiRoutesTest](../src/test/java/cn/jianyun/mall/ApiRoutesTest.java) 使用 Spring MVC 解析编译后的控制器，逐项对照 [原 156 条接口](../docs/接口迁移清单.md) 和 30 条扩展接口的 HTTP 方法及路径。包含岗位、审批预览、商家入驻、商城报价、支付与纸票素材。路由匹配本身不验证各接口的全部业务逻辑。 |
+| 商家与交易 | [R8 业务复测](../docs/R8业务复测.md) 涵盖升级库上的入驻补件、并发审批、票务冻结、退款报表、快递收货、送达回单、退款分页及账本差错。单独执行 `python verification/r8_commerce.py --fresh` 可核验全新数据库。 |
 | 生产模式 | `--only profiles` 在临时项目用独立连接配置打包，复跑 Java 用例并检查两种包的配置隔离。验证生产模式登录 Cookie、拒绝模拟支付、保留待付款并允许取消，全程使用临时 MySQL。 |
 | 并发冲突 | 16 人争抢 5 件商品、重试提交和取消、支付取消竞争、两名骑手抢单、跨门店和骑手重复核票、多人争同一审批版本。核对数据库最终数量和流水。 |
 | 每轮 100 个账号 | `--only burst` 在同一个临时库建立 400 个独立身份和测试会话。每组 100 个客户端在同一处等待，全部到齐后同时发起一次请求。分别争抢配送任务、确认装车、核销同一张纸票、主管审批、财务复核、购买限量商品。前五组各 1 次写入成功，最后一组限 20 件。其他请求须逐项返回约定的 403 或 409 与对应业务错误码，再核查接单人、签收及结算、核销记录、审批历史、付款草稿、预算与取消后的库存。任何其他拒绝或服务器错误都会导致测试失败。 |
@@ -192,7 +202,7 @@ python -u "$qa\verify.py" --wechat --legacy --endurance
 python -u "$qa\report.py"
 ```
 
-`--only legacy` 单独执行原版 Web、原生小程序合约和发布检查、Python 全套测试和 MySQL API 复测。Python 统计用例生成 20 万条临时订单，MySQL 复测与全套用例部分重复。各项结果保存在 `target/verification-results`，三组 k6 数据在 `target/k6-summary.json`、`target/k6-teams.json` 和 `target/k6-office.json`，截图在 `target/acceptance`。原始日志供本机排查。百人冲突测试的 `target/burst-results.json` 单独统计 600 个竞争请求，各轮的 `peak` 为客户端实测同时在途请求峰值，`window_ms` 为首末请求开始时差，`p95_ms` 含客户端连接及处理耗时。完整报告脚本检查 23 个阶段、55 张业务截图、19 张实际登录的手机工作台、联调窗口截图和每轮指标的时间对应关系，使用 Chrome 以 1440、390、320 三种宽度离线核对图片、筛选、放大和键盘浏览。可在本机生成 `澧沄臻品-新版骑手与移动办公验收.html`。本轮公网测试结果和限制见[联调与容量验收](../../deploy/liyun/联调与容量验收.md)。
+`--only legacy` 单独执行原版 Web、原生小程序合约和发布检查、Python 全套测试和 MySQL API 复测。Python 统计用例生成 20 万条临时订单，MySQL 复测与全套用例部分重复。各项结果保存在 `target/verification-results`，三组 k6 数据在 `target/k6-summary.json`、`target/k6-teams.json` 和 `target/k6-office.json`，截图在 `target/acceptance`。原始日志供本机排查。百人冲突测试的 `target/burst-results.json` 单独统计 600 个竞争请求，各轮的 `peak` 为客户端实测同时在途请求峰值，`window_ms` 为首末请求开始时差，`p95_ms` 含客户端连接及处理耗时。完整报告脚本检查 25 个阶段、55 张业务截图、19 张实际登录的手机工作台、联调窗口截图和每轮指标的时间对应关系，使用 Chrome 以 1440、390、320 三种宽度离线核对图片、筛选、放大和键盘浏览。可在本机生成 `澧沄臻品-新版骑手与移动办公验收.html`。本轮公网测试结果和限制见[联调与容量验收](../../deploy/liyun/联调与容量验收.md)。
 
 ### 单独试用模拟地图
 

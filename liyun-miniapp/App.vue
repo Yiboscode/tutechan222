@@ -1,5 +1,15 @@
 <script>
-  export default { name: 'LiyunApp' };
+  import { receivePromotion } from './pages/promotion-entry.js';
+
+  export default {
+    name: 'LiyunApp',
+    onLaunch(options) {
+      receivePromotion(options?.query);
+    },
+    onShow(options) {
+      receivePromotion(options?.query);
+    },
+  };
 </script>
 
 <style lang="scss">

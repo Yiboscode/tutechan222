@@ -6,7 +6,12 @@ function rows(data){return Array.isArray(data)?data:(data&&data.items)||[];}
 function product(p){const price=money(p.price_cents).split('.');return {...p,price_text:money(p.price_cents),price_int:price[0],price_dec:price[1],images:(p.images||[]).map(m=>({...m,url:api.absolute(m.url)})),video:p.video?{...p.video,url:api.absolute(p.video.url)}:null};}
 const KIND_NAMES={goods:'商品订单',water:'社区订水',gift:'满赠赠水',ticket:'水票'};
 function ticketStatus(o){const t=o.ticket||{};if(o.status==='paid')return '水票剩余 '+(t.remaining||0)+' 张';if(o.status==='completed')return '水票已全部核销';return null;}
-function order(o){const items=o.items||[];const ticketText=o.kind==='ticket'?ticketStatus(o):null;return {...o,kind_text:KIND_NAMES[o.kind]||'订单',ticket_redeemed:o.ticket?Number(o.ticket.redeemed||0):0,total_text:money(o.total_cents),created_text:date(o.created_at),status_text:ticketText||statusNames[o.status]||o.status,item_count:items.reduce((n,i)=>n+(Number(i.quantity)||0),0),refund:o.refund?{...o.refund,status_text:statusNames[o.refund.status]||o.refund.status}:o.refund,items:items.map(i=>({...i,price_text:money(i.price_cents)})),address_text:o.address?[o.address.name,o.address.phone,o.address.detail].filter(Boolean).join(' · '):''};}
+function canRefund(o) {
+  if (o.kind === 'gift' || (o.refund && o.refund.status !== 'rejected')) return false;
+  if (o.kind === 'ticket') return o.status === 'paid' && Number(o.ticket && o.ticket.remaining) > 0;
+  return ['paid', 'shipped', 'delivering', 'delivered', 'completed'].includes(o.status);
+}
+function order(o){const items=o.items||[];const ticketText=o.kind==='ticket'?ticketStatus(o):null;return {...o,can_refund:canRefund(o),kind_text:KIND_NAMES[o.kind]||'订单',ticket_redeemed:o.ticket?Number(o.ticket.redeemed||0):0,total_text:money(o.total_cents),created_text:date(o.created_at),status_text:ticketText||statusNames[o.status]||o.status,item_count:items.reduce((n,i)=>n+(Number(i.quantity)||0),0),refund:o.refund?{...o.refund,status_text:statusNames[o.refund.status]||o.refund.status}:o.refund,items:items.map(i=>({...i,price_text:money(i.price_cents)})),address_text:o.address?[o.address.name,o.address.phone,o.address.detail].filter(Boolean).join(' · '):''};}
 function feedback(page,error){page.setData({error:error.message||'请求未完成',busy:false,loading:false});}
 function confirm(content){return new Promise(resolve=>wx.showModal({title:'请确认',content,success:r=>resolve(r.confirm),fail:()=>resolve(false)}));}
 // Tab pages cannot be opened with navigateTo; route them through switchTab (no query string allowed there).

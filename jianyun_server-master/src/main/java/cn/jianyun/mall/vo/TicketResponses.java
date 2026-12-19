@@ -15,15 +15,16 @@ public final class TicketResponses {
     @JsonNaming(SnakeCaseStrategy.class)
     public record ProgressVo(long paidCompletedQuantity, long earnedGifts, long claimedGifts, long availableGifts, long giftDebt) {}
 
-    public record SummaryVo(long total, List<StoreBalanceVo> stores, List<TicketOrderVo> orders,
+    @JsonNaming(SnakeCaseStrategy.class)
+    public record SummaryVo(long total, long frozenTotal, List<StoreBalanceVo> stores, List<TicketOrderVo> orders,
                             @JsonInclude(JsonInclude.Include.NON_NULL) List<RecentRedemptionVo> redemptions) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
-    public record StoreBalanceVo(String storeId, String storeName, long remaining) {}
+    public record StoreBalanceVo(String storeId, String storeName, long remaining, long frozen) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     public record TicketOrderVo(String orderId, String number, String storeId, Long paidAt, long quantity,
-                                long redeemed, long voided, long remaining) {}
+                                long redeemed, long voided, long remaining, long frozen) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     public record RecentRedemptionVo(String batchId, String storeId, String storeName, long quantity, long createdAt) {}

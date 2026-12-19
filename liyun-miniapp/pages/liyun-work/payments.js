@@ -1,24 +1,37 @@
-import { confirm, request, path, preview } from './work.js';
+import { confirm, request, path, preview, configured } from './work.js';
 import { money } from './model.js';
 import { alipayForm, pendingPayment, wechatH5Url } from './shopping.js';
 
-const pendingKey = 'liyun.checkout.pending.v1';
+// Store one key per endpoint, account and order. A second tab cannot overwrite another checkout.
+const prefix = (buyer) => 'liyun.checkout.pending.v2:' +
+  encodeURIComponent(configured || 'same-origin') + ':' + encodeURIComponent(buyer) + ':';
+const pendingKey = (buyer, id) => prefix(buyer) + encodeURIComponent(id);
 
-export function resumePayment(buyer) {
-  if (preview()) return null;
-  const row = uni.getStorageSync(pendingKey);
-  const pending = pendingPayment(row, buyer, Date.now());
-  if (row && !pending) uni.removeStorageSync(pendingKey);
-  return pending;
+export function resumePayment(buyer, id) {
+  if (preview() || !buyer) return null;
+  const now = Date.now();
+  const keys = id ? [pendingKey(buyer, id)] :
+    uni.getStorageInfoSync().keys.filter((key) => key.startsWith(prefix(buyer)));
+  let latest = null;
+  for (const key of keys) {
+    const row = uni.getStorageSync(key);
+    const pending = pendingPayment(row, buyer, now);
+    if (!pending || key !== pendingKey(buyer, pending.id)) {
+      if (row) uni.removeStorageSync(key);
+      continue;
+    }
+    if (!latest || pending.at >= latest.at) latest = pending;
+  }
+  return latest;
 }
 
-export function clearPayment(id) {
-  if (uni.getStorageSync(pendingKey)?.id === id) uni.removeStorageSync(pendingKey);
+export function clearPayment(id, buyer) {
+  if (id && buyer) uni.removeStorageSync(pendingKey(buyer, id));
 }
 
 function remember(order, method) {
-  // The browser return URL is never evidence of payment. Only the authenticated query may confirm it.
-  uni.setStorageSync(pendingKey, { id: order.id, buyer: order.user_id, method, at: Date.now() });
+  uni.setStorageSync(pendingKey(order.user_id, order.id),
+    { id: order.id, buyer: order.user_id, method, at: Date.now() });
 }
 
 export function refreshPayment(id, method) {

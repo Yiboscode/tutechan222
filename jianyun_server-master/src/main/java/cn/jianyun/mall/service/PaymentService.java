@@ -72,28 +72,34 @@ public class PaymentService {
         Order order = id == null ? null : orders.requireOrder(id, false);
         if (order != null) {
             orders.access(user, order, true);
-            if (!"pending_payment".equals(order.getStatus()) || order.getTotalCents() <= 0
-                    || order.getExpiresAt() == null || order.getExpiresAt() <= now()) return new MethodsVo(List.of(), simulation());
+            if (!"pending_payment".equals(order.getStatus()) || order.getTotalCents() <= 0)
+                return new MethodsVo(List.of(), simulation(), null);
         }
+        // Recover the original channel even after the browser cache is lost or the checkout expires.
+        boolean startedAli = id != null && dao.latestAlipay(id, false) != null;
+        boolean startedWx = id != null && attempts.attempt("payment", id) != null;
+        String pending = startedWx ? "wechat" : startedAli ? "alipay" : null;
+        if (order != null && (order.getExpiresAt() == null || order.getExpiresAt() <= now()))
+            return new MethodsVo(List.of(), simulation(), pending);
         List<PaymentMethodVo> methods = new ArrayList<>();
         boolean confirmed = flag(db.settings().get("rules_confirmed"));
         var wxRoutes = channels.wechatRoutes();
         if (confirmed && wechat.configured() && !channels.wechatProducts().isEmpty()
                 && (order == null ? !wxRoutes.isEmpty() : order.getMerchantId() != null
-                    && wxRoutes.containsKey(order.getMerchantId()) && dao.latestAlipay(id, false) == null))
+                    && wxRoutes.containsKey(order.getMerchantId()) && !startedAli))
             methods.add(new PaymentMethodVo("wechat", "微信支付", "real", null, channels.wechatProducts()));
 
         List<AlipayGateway> accounts = order == null ? alipay.accounts()
                 : java.util.stream.Stream.ofNullable(alipay.merchant(order.getMerchantId())).toList();
         var products = accounts.stream().filter(AlipayGateway::configured).flatMap(a -> a.products().stream()).distinct().toList();
-        if (confirmed && !products.isEmpty() && (id == null || attempts.attempt("payment", id) == null)) {
+        if (confirmed && !products.isEmpty() && !startedWx) {
             boolean sandbox = alipay.sandbox();
             methods.add(new PaymentMethodVo("alipay", sandbox ? "支付宝（沙箱环境）" : "支付宝", "gateway", sandbox, products));
         } else if (simulation() && "simulated".equals(alipayMode())) {
             methods.add(new PaymentMethodVo("alipay", "支付宝（模拟）", "simulated", true, null));
         }
         if (simulation()) methods.add(new PaymentMethodVo("bankcard", "银行卡（模拟）", "simulated", true, null));
-        return new MethodsVo(methods, simulation());
+        return new MethodsVo(methods, simulation(), pending);
     }
 
     public AlipayTradeVo createAlipay(Map<String, Object> user, String id, String channel) {

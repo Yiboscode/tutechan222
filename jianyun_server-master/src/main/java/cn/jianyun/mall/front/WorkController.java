@@ -122,6 +122,12 @@ public class WorkController {
         return data(service.detail(auth.current(request,response),id));
     }
 
+    @PostMapping("/applications/preview")
+    ApiResponse<Map<String,Object>> preview(@RequestBody Map<String,Object> input,HttpServletRequest request,
+                                            HttpServletResponse response) {
+        return data(service.preview(auth.current(request,response), input));
+    }
+
     @PostMapping("/applications")
     ApiResponse<Map<String,Object>> create(@RequestBody Map<String,Object> input,HttpServletRequest request,
                                           HttpServletResponse response) {

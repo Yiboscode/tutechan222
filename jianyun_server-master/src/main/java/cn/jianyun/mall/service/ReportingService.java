@@ -121,11 +121,11 @@ public class ReportingService {
         }
     }
 
-    private record ReportRange(long lower, long upper) {}
+    record ReportRange(long lower, long upper) {}
 
-    private ReportRange range(String from, String to) {
-        long lower = from.isEmpty() ? 0 : date(from).toEpochSecond(REPORT_ZONE);
-        long upper = to.isEmpty() ? now() + 1 : date(to).plusDays(1).toEpochSecond(REPORT_ZONE);
+    static ReportRange range(String from, String to) {
+        long lower = from.isEmpty() ? 0 : boundary(from, false);
+        long upper = to.isEmpty() ? now() + 1 : boundary(to, true);
         require(lower < upper, "DATE", "开始日期不得晚于结束日期");
         return new ReportRange(lower, upper);
     }
@@ -145,17 +145,24 @@ public class ReportingService {
                 responseMapper.toViews(products, ProductSalesVo.class), from, to, city);
     }
 
-    private LocalDateTime date(String input) {
+    // A date includes its entire local day. Explicit timestamps delimit [from, to).
+    private static long boundary(String input, boolean upper) {
         try {
-            if (input.length() == 10) return LocalDate.parse(input).atStartOfDay();
-            String normalized = input.replace(' ', 'T');
-            try {
-                return OffsetDateTime.parse(normalized).toLocalDateTime();
-            } catch (DateTimeParseException e) {
-                return LocalDateTime.parse(normalized);
+            if (input.length() == 10) {
+                LocalDate day = LocalDate.parse(input);
+                return (upper ? day.plusDays(1) : day).atStartOfDay().toEpochSecond(REPORT_ZONE);
             }
-        } catch (DateTimeParseException e) {
-            throw new Api.Error("DATE", "日期须为YYYY-MM-DD", 400);
+            String normalized = input.replace(' ', 'T');
+            Instant instant;
+            try {
+                instant = OffsetDateTime.parse(normalized).toInstant();
+            } catch (DateTimeParseException e) {
+                instant = LocalDateTime.parse(normalized).toInstant(REPORT_ZONE);
+            }
+            // Event times are stored as whole Unix seconds.
+            return instant.getEpochSecond() + (instant.getNano() == 0 ? 0 : 1);
+        } catch (DateTimeException e) {
+            throw new Api.Error("DATE", "请输入 YYYY-MM-DD 或 ISO 日期时间", 400);
         }
     }
 }

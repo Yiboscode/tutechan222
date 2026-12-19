@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 @Component
@@ -40,6 +41,8 @@ public class DataStore {
     private final TransactionTemplate transaction;
     private final StringRedisTemplate redis;
     private final boolean cacheSettings;
+    private static final long RETRY_NANOS = Duration.ofSeconds(3).toNanos();
+    private final AtomicLong redisRetryAt = new AtomicLong();
     private final Map<String, Object> defaultSettings;
     private final String defaultSettingsDigest;
 
@@ -70,24 +73,49 @@ public class DataStore {
 
     public Map<String, Object> settings() {
         List<Setting> rows = settingsMapper.selectList(Wrappers.<Setting>lambdaQuery().orderByAsc(Setting::getKey));
-        String key = cacheSettings ? "jianyun:settings:" + digest(defaultSettingsDigest + encode(rows)) : null;
-        if (key != null) {
-            try {
-                String cached = redis.opsForValue().get(key);
-                if (cached != null) return object(cached);
-            } catch (DataAccessException | IllegalArgumentException ignored) {
-                // MySQL remains available if the cache is unreachable or incompatible.
-            }
+        if (!cacheSettings) return decodeSettings(rows);
+
+        // Each request reads its current MySQL view first. During an outage only one caller
+        // per retry interval probes Redis; all others decode their own rows without waiting.
+        long retryAt = redisRetryAt.get();
+        long probe = 0;
+        if (retryAt != 0) {
+            long now = System.nanoTime();
+            if (now - retryAt < 0) return decodeSettings(rows);
+            probe = now + RETRY_NANOS;
+            if (!redisRetryAt.compareAndSet(retryAt, probe)) return decodeSettings(rows);
         }
+        String key = "jianyun:settings:" + digest(defaultSettingsDigest + encode(rows));
+        try {
+            String cached = redis.opsForValue().get(key);
+            if (cached != null) {
+                Map<String, Object> settings = object(cached);
+                if (settings != null && settings.keySet().containsAll(defaultSettings.keySet())
+                        && rows.stream().allMatch(row -> settings.containsKey(row.getKey()))) {
+                    if (probe != 0) redisRetryAt.compareAndSet(probe, 0);
+                    return settings;
+                }
+            }
+        } catch (DataAccessException ignored) {
+            // A failed GET must not incur a second network timeout on SET.
+            redisRetryAt.set(System.nanoTime() + RETRY_NANOS);
+            return decodeSettings(rows);
+        } catch (IllegalArgumentException ignored) {
+            // Replace an incompatible cached document with a freshly decoded copy.
+        }
+        Map<String, Object> settings = decodeSettings(rows);
+        try {
+            redis.opsForValue().set(key, encode(settings), Duration.ofMinutes(5));
+            if (probe != 0) redisRetryAt.compareAndSet(probe, 0);
+        } catch (DataAccessException ignored) {
+            redisRetryAt.set(System.nanoTime() + RETRY_NANOS);
+        }
+        return settings;
+    }
+
+    private Map<String, Object> decodeSettings(List<Setting> rows) {
         Map<String, Object> settings = new LinkedHashMap<>(defaultSettings);
         for (Setting row : rows) settings.put(row.getKey(), decode(row.getValue()));
-        if (key != null) {
-            try {
-                redis.opsForValue().set(key, encode(settings), Duration.ofMinutes(5));
-            } catch (DataAccessException ignored) {
-                // Cache population is best-effort.
-            }
-        }
         return settings;
     }
 

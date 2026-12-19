@@ -27,7 +27,8 @@ final class MallMaintenance {
             case "init-db" -> {
                 new ResourceDatabasePopulator(new ClassPathResource("mall-db/001-schema.sql"),
                         new ClassPathResource("mall-db/002-work.sql"),
-                        new ClassPathResource("mall-db/003-platform.sql"))
+                        new ClassPathResource("mall-db/003-platform.sql"),
+                        new ClassPathResource("mall-db/005-merchant-applications.sql"))
                         .execute(app.getBean(DataSource.class));
                 System.out.println("MySQL schema initialized");
                 yield 0;
@@ -42,9 +43,11 @@ final class MallMaintenance {
                 yield 0;
             }
             case "check-ledger" -> {
-                long balance = app.getBean(ReportingMapper.class).ledgerBalance();
-                System.out.println(app.getBean(DataStore.class).encode(map("ledger_balance_cents", balance)));
-                yield balance == 0 ? 0 : 1;
+                ReportingMapper reports = app.getBean(ReportingMapper.class);
+                var checks = reports.ledgerDiscrepancies();
+                checks.put("ledger_balance_cents", reports.ledgerBalance());
+                System.out.println(app.getBean(DataStore.class).encode(checks));
+                yield checks.values().stream().allMatch(amount -> number(amount) == 0) ? 0 : 1;
             }
             case "worker" -> {
                 MallWorker.Result result = app.getBean(MallWorker.class).runOnce();

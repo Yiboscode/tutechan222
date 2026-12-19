@@ -45,6 +45,37 @@ function loadPage(name){let definition;global.Page=value=>definition=value;const
   assert.deepEqual(calls.filter(c=>c.path.includes('/payment')).map(c=>c.path),['/orders/order-qa/payment','/orders/order-qa/payment/refresh']);
   assert.deepEqual(calls[0].data,{mode:'jsapi',wx_code:'unit-test-code'});
   assert.equal(calls[0].header.Authorization,'Bearer unit-test-token');
+  app.globalData.capabilities.payment_methods=[{id:'wechat', name:'微信支付'}];
+  fixture['/orders/order-qa']={id:'order-qa',kind:'goods',status:'pending_payment',total_cents:8900,items:[]};
+  const cashierWx=loadPage('pay');
+  cashierWx.onLoad({id:'order-qa'});
+  await cashierWx.onShow();
+  await cashierWx.submit();
+  assert.equal(cashierWx.data.paid,false);
+  assert.equal(cashierWx.data.awaiting,true);
+  assert.match(cashierWx.data.notice,/尚未确认/);
+  const beforeRetry=calls.length;
+  await cashierWx.submit();
+  assert.equal(calls.length,beforeRetry);
+  for (const status of ['paid','completed','cancelled','refund_pending','refunded']) {
+    const result={...fixture['/orders/order-qa'],status,paid_at:1};
+    fixture['/orders/order-qa']=result;
+    const confirmed=['paid','completed'].includes(status);
+    cashierWx.finishPayment(result);
+    assert.equal(cashierWx.data.paid,confirmed);
+    assert.equal(cashierWx.data.notice.includes('付款成功'),confirmed);
+    await cashierWx.refresh();
+    assert.equal(cashierWx.data.paid,confirmed);
+    assert.equal(cashierWx.data.order.status,status);
+    assert.equal(cashierWx.data.notice,'');
+  }
+  const partial={kind:'ticket',status:'paid',ticket:{quantity:4,redeemed:1,remaining:3}};
+  assert.equal(view.order(partial).can_refund,true);
+  assert.equal(view.order({...partial,refund:{status:'requested'}}).can_refund,false);
+  assert.equal(view.order({...partial,refund:{status:'rejected'}}).can_refund,true);
+  assert.equal(view.order({...partial,ticket:{remaining:0}}).can_refund,false);
+  assert.equal(view.order({...partial,status:'completed'}).can_refund,false);
+  assert.equal(view.order({kind:'gift',status:'paid'}).can_refund,false);
   const refreshed=calls.filter(c=>c.path.endsWith('/payment/refresh')).length;
   wx.requestPayment=options=>options.fail({errMsg:'requestPayment:fail cancel'});
   await assert.rejects(api.pay('order-qa'),/取消/);

@@ -2,6 +2,16 @@
 
 社区订水、土特产商城与企业协同系统。当前项目包含小程序与 H5、运营管理后台、Java 服务、数据库建表脚本、部署配置和测试。预览场景使用模拟数据，支付、分账与核销结果不能作为真实交易凭证。
 
+## 2026-12-20 R8 本地修复版
+
+本目录在 R7 源码基础上修正交易、配送、票务和对账，增加跨端商家入驻与售后流程。下方的公网链接仍指向历史预览站，本次本地变更没有发布到该站点。
+
+- [商家入驻、退款与履约口径](jianyun_server-master/docs/R8业务复测.md) 和 [数据库变更顺序](jianyun_server-master/db/README.md)
+- [真实 Elasticsearch 节点与两万会话测试](jianyun_server-master/verification/R8-搜索与在线验收.md)
+- [端到端测试](jianyun_server-master/verification/README.md)，包括手机、后台、纸票与电子票
+
+单独部署前需复核环境和外部渠道配置。联调 JAR 只适用于隔离测试。两万个会话的结果与并发交易能力、同时登录能力要分开验收。
+
 ## 2026-12-19 客户预览版
 
 [手机预览](https://liyunzp.ltd/) · [电脑导航](https://liyunzp.ltd/ui/) · [管理端](https://liyunzp.ltd/mall/) · [交互图册](https://liyunzp.ltd/view/) · [已测范围与上线限制](deploy/liyun/联调与容量验收.md)

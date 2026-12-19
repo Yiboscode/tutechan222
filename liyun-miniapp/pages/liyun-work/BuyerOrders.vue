@@ -57,6 +57,12 @@
       <button v-if="row.kind !== 'ticket' && ['shipped','delivered','completed'].includes(row.status)
         && (row.tracking_no || row.carrier_code === 'community' || ['water','gift'].includes(row.kind))"
         class="btn plain gap" :disabled="busy" :class="{ 'is-busy': busy }" @tap="act(row, 'tracking')">查看物流</button>
+      <view v-if="!preview() && (row.refund || canRefund(row))" class="spread gap">
+        <text class="muted">{{ row.refund ? (refundState[row.refund.status] || '售后处理中') : '售后服务' }}</text>
+        <button class="btn soft sm" :disabled="busy" @tap="act(row, 'refund')">
+          {{ row.refund ? '售后进度' : '申请退款' }}
+        </button>
+      </view>
       <ReceiptDetails
         v-if="
           (row.status === 'delivered' || row.status === 'completed') &&
@@ -73,6 +79,7 @@
   import { dateText, money } from './model.js';
   import { stateText, canReceive } from './shopping.js';
   import ReceiptDetails from './ReceiptDetails.vue';
+  import { canRefund, refundState } from './refunds.js';
   defineProps({ orders: Array, more: Boolean, busy: Boolean });
   const emit = defineEmits(['act', 'more', 'refresh']);
   const act = (row, action) => emit('act', row, action);

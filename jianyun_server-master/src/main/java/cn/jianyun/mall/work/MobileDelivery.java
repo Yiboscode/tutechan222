@@ -184,9 +184,7 @@ public class MobileDelivery {
             orders.communityStore(order);
             require(delivery.acceptTask(target,id)==1,"TASK_TAKEN","任务已被接取或暂不可用",409);
             if (delivery.reopenReleasedTask(target,id,now())==0) {
-                jdbc.update("""
-                    INSERT INTO delivery_proofs(order_id,rider_id,phase,version,updated_at) VALUES(?,?,'accepted',1,?)
-                    """,id,target,now());
+                delivery.createAcceptedProof(target, id, now());
             }
             event(id,actor,assign ? "assigned" : "accepted",assign ? "调度已安排配送员" : "配送员已接单");
             return map("id",id,"phase","accepted");

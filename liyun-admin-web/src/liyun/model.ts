@@ -36,6 +36,7 @@ export interface Context {
 export interface Action {
   label: string
   from?: readonly string[]
+  available?(row: Row): boolean
   fields?: Field[]
   confirm?: string
   run(row: Row, input: Values, ctx: Context): void

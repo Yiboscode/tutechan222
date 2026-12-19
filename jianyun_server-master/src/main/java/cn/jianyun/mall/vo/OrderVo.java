@@ -31,7 +31,7 @@ public record OrderVo(String id, String number, String checkoutId, String kind, 
     @JsonNaming(SnakeCaseStrategy.class)
     public record FollowupVo(String id, String note, long createdAt) {}
 
-    public record TicketBalanceVo(long quantity, long redeemed, long voided, long remaining) {}
+    public record TicketBalanceVo(long quantity, long redeemed, long voided, long remaining, long frozen) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     public record CheckoutVo(List<OrderVo> orders, String checkoutId, long totalCents) {}

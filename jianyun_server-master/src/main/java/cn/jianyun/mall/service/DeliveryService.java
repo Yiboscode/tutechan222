@@ -70,7 +70,9 @@ public class DeliveryService {
             require("shipped".equals(order.getStatus()) && order.getRiderId() == null,
                     "TASK_TAKEN", "任务已被接取或不在待配送状态", 409);
             require(mapper.acceptTask(rider, id)==1,"TASK_TAKEN","任务已被接取",409);
-            mapper.reopenReleasedTask(rider,id,now());
+            if (mapper.reopenReleasedTask(rider, id, now()) == 0) {
+                mapper.createAcceptedProof(rider, id, now());
+            }
             event(id, rider, "accepted", "配送员已接单", "delivery.accept");
             return data(responseMapper.toView(orders.details(id), OrderVo.class));
         });

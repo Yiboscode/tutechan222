@@ -226,12 +226,41 @@ public class WorkService {
                 """, city, dept, period, cents).isEmpty();
     }
 
+    @Transactional(readOnly = true)
+    public Map<String,Object> preview(Map<String,Object> user, Map<String,Object> input) {
+        allowed(input, "form", "application_id", "version");
+        Staff staff = member(user);
+        Plan plan = plan(inputForm(input));
+        FlowRoutes.Snapshot rule;
+        Object period = YearMonth.now(ZoneId.of("Asia/Shanghai")).toString();
+        if (input.containsKey("application_id")) {
+            String id = string(input, "application_id", 1, 128);
+            var saved = row(id, false);
+            require(staff.id().equals(saved.get("applicant_id")) && staff.city().equals(saved.get("city_id"))
+                    && staff.department().equals(saved.get("department")), "FORBIDDEN", "仅可查看自己的补件流程", 403);
+            require(number(saved.get("status")) == RUNNING && "revision".equals(saved.get("stage"))
+                    && number(saved.get("version")) == integer(input, "version", 1, Integer.MAX_VALUE-1),
+                    "STALE", "该申请已更新，请刷新后重试", 409);
+            require(plan.kind().equals(saved.get("kind")), "FORM", "补件不能改变申请类别");
+            rule = flows.binding(id);
+            period = saved.get("budget_period");
+        } else {
+            rule = flows.current(plan.kind());
+        }
+        var route = new ArrayList<>(rule.route(plan));
+        // Preview never reserves funds. The actual submission rechecks the balance.
+        if (plan.budget() && !planHold(Hold.DEFER, staff.city(), staff.department(), period, plan.cents())) {
+            route.add(0, "budget");
+        }
+        return map("route", route, "revision", rule.revision());
+    }
+
     public Map<String,Object> submit(Map<String,Object> user,Map<String,Object> input) {
         return write(mode -> submit(user, input, mode));
     }
 
     private Map<String,Object> submit(Map<String,Object> user,Map<String,Object> input,Hold mode) {
-        allowed(input,"form","idempotency_key");
+        allowed(input,"form","idempotency_key","rule_revision");
         Staff staff = requireMember(directory.lockStaff(user,true));
         var form = inputForm(input);
         Plan plan = plan(form);
@@ -245,6 +274,10 @@ public class WorkService {
             return withHistory(staff,existing.get(0));
         }
         var rule = flows.current(plan.kind());
+        if (input.containsKey("rule_revision")) {
+            require(rule.revision() == integer(input, "rule_revision", 0, Integer.MAX_VALUE),
+                    "FLOW_CHANGED", "审批流程已更新，请重新确认后提交", 409);
+        }
         var route = rule.route(plan);
         String id = uid("oa_");
         String period = plan.budget() ? YearMonth.now(ZoneId.of("Asia/Shanghai")).toString() : null;

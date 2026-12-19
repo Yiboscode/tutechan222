@@ -28,9 +28,9 @@ const empty = (): Snapshot => ({ overrides: {}, audit: [] })
 const text = (value: unknown) => String(value ?? '').trim()
 const has = (value: object, name: string) => Object.prototype.hasOwnProperty.call(value, name)
 
-function restore(storage: Storage): Snapshot {
+function restore(raw: string | null): Snapshot {
   try {
-    const value = JSON.parse(storage.read() || 'null') as Snapshot | null
+    const value = JSON.parse(raw || 'null') as Snapshot | null
     if (value?.overrides && Array.isArray(value.audit)) return value
   } catch {
     // A malformed local snapshot falls back to the original sample records.
@@ -64,7 +64,9 @@ export function createWorkspace(groups: ModuleGroup[], storage: Storage) {
     }
   }
 
-  let snapshot = restore(storage)
+  let persisted: string | null = null
+  try { persisted = storage.read() ?? null } catch { /* Read-only browser sessions still see the samples. */ }
+  let snapshot = restore(persisted)
   const seeded = new Map<string, Row[]>()
   const listeners = new Set<() => void>()
 
@@ -164,7 +166,12 @@ export function createWorkspace(groups: ModuleGroup[], storage: Storage) {
     }
 
     const result = task(ctx, draft)
-    storage.write(JSON.stringify(draft))
+    // A form may have been left open while another tab posted a transaction.
+    // Refuse to replay its assumptions against changed rows or overwrite the other tab's audit.
+    if ((storage.read() ?? null) !== persisted) throw new Error('其他窗口已更新资料，请刷新页面并核对后重新办理')
+    const serialized = JSON.stringify(draft)
+    storage.write(serialized)
+    persisted = serialized
     snapshot = draft
     listeners.forEach((listener) => listener())
     return result
@@ -204,7 +211,7 @@ export function createWorkspace(groups: ModuleGroup[], storage: Storage) {
         const values = { ...previous, ...changes }
         validateFields(resource.fields, values)
         resource.validate?.(values, ctx, previous)
-        const row = ctx.update(slug, id, changes)
+        const row = ctx.update(slug, id, values)
         appendAudit(draft, ctx, slug, row, '编辑')
         return row
       })
@@ -227,7 +234,7 @@ export function createWorkspace(groups: ModuleGroup[], storage: Storage) {
         const action = resource.actions?.find((item) => item.label === label)
         if (!action) throw new Error('未找到该业务操作')
         const row = ctx.find(slug, id)
-        if (!row || (action.from && !action.from.includes(row.status))) throw new Error('当前状态不支持该操作')
+        if (!row || (action.from && !action.from.includes(row.status)) || action.available?.(row) === false) throw new Error('当前状态不支持该操作')
         validateFields(action.fields ?? [], values)
         action.run(row, values, ctx)
         appendAudit(draft, ctx, slug, row, label)

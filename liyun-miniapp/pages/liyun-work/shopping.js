@@ -24,9 +24,16 @@ export function stateText(order) {
 }
 export const canReceive = (o) =>
   o.status === 'delivered' ||
-  (o.status === 'shipped' && o.kind === 'goods' && o.carrier_code !== 'community');
+  (o.status === 'shipped' && ['goods', 'water', 'gift'].includes(o.kind) &&
+    !!o.carrier_code?.trim() && o.carrier_code !== 'community' && !!o.tracking_no?.trim());
 
-export function purchaseBody(kind, items, address, key) {
+export function nextQuantity(current, delta, stock, ticket = false) {
+  const max = Math.min(stock, ticket ? 1000 : 10000);
+  if (max < 1) return 0;
+  return Math.max(1, Math.min(max, current + delta));
+}
+
+export function purchaseBody(kind, items, address, key, fromCart = false) {
   if (!address) throw new Error('请先选择收货地址');
   if (!Array.isArray(items) || !items.length || items.length > 100)
     throw new Error('请选择 1 至 100 种商品');
@@ -42,7 +49,7 @@ export function purchaseBody(kind, items, address, key) {
     return { product_id: item.product_id || item.id, quantity };
   });
   const base = { address_id: address, idempotency_key: key };
-  if (kind === 'goods') return { ...base, items: lines };
+  if (kind === 'goods') return { ...base, items: lines, ...(fromCart ? { from_cart: true } : {}) };
   if (!['water', 'ticket'].includes(kind) || lines.length !== 1)
     throw new Error('订水或购买水票时请选择一种产品');
   return { ...base, ...lines[0] };

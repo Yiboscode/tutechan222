@@ -42,7 +42,7 @@ public class WaterService {
         Object city = user.get("city_id");
         Object id = user.get("id");
         List<Map<String, Object>> visible = mapper.availableProducts(city);
-        List<Map<String, Object>> recent = mapper.recentWaterOrders(id).stream().map(row -> orders.details(row.get("id"))).toList();
+        List<Map<String, Object>> recent = orders.detailsForPage(mapper.recentWaterOrders(id), false);
         List<Map<String, Object>> redemptions = mapper.recentRedemptions(id);
         Map<String, Object> tickets = orders.ticketSummary(id);
         tickets.put("redemptions", redemptions);

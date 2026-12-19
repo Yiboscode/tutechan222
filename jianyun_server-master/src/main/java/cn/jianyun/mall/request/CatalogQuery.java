@@ -9,7 +9,7 @@ public record CatalogQuery(String city, String category, String search, int page
         Api.query(SessionService.length(search) <= 100);
     }
 
-    public String term() { return "%" + search + "%"; }
+    public String term() { return "%" + search.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"; }
 
     public long offset() { return (long) (page - 1) * size; }
 }

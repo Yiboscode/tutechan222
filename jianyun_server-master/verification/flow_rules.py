@@ -42,6 +42,10 @@ def check(api):
     original, _ = binding(previous)
     [saved] = exactly(race(8, lambda _: change({"roles": ["buyer"], "revision": 1})), 1, "STALE")
     assert saved == {"kind": "leave", "revision": 2, "roles": ["buyer"]}
+    current_flow = api.call(APPS + "/preview", "employee", {"form": F})
+    assert current_flow == {"route": ["manager", "buyer", "hr"], "revision": 2}
+    api.call(APPS, "employee", {"form": F, "rule_revision": 1, "idempotency_key": "stale-flow-test"},
+             expected=409, code="FLOW_CHANGED")
     current = submit("current")
     task(current, "manager", 2)
     endpoint = APPS + "/" + previous + "/decision"
@@ -56,6 +60,10 @@ def check(api):
     approve(previous, "manager", 1, "legal")
     api.call(endpoint, "buyer", {"action": "approve", "version": 2}, expected=403)
     api.call(endpoint, "legal", {"action": "return", "version": 2, "note": "请补充交接安排"})
+    task(previous, "revision", 1)
+    corrected = {"application_id": previous, "version": 3, "form": dict(F, deputy="陈宇")}
+    assert api.call(APPS + "/preview", "employee", corrected) == {"route": ["manager", "legal", "hr"], "revision": 1}
+    api.call(APPS + "/preview", "manager", corrected, expected=403)
     task(previous, "revision", 1)
     api.call(endpoint, "employee", {
         "action": "resubmit", "version": 3, "note": "已补充", "form": dict(F, deputy="陈宇")

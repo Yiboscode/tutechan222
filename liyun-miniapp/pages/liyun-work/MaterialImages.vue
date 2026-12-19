@@ -24,14 +24,14 @@
         @tap="choose"
       >
         <uni-icons type="camera" size="23" color="#08786d" /><text>{{
-          limit === 1 ? '拍照回单' : '添加图片'
+          buttonText || (limit === 1 ? '拍照回单' : '添加图片')
         }}</text>
       </button>
     </view>
     <text v-if="editable" class="evidence-hint">{{
       local
         ? '模拟图片仅本次打开可看，请使用测试素材。'
-        : '选填，可拍照或从相册添加。每张不超过 5 MB。'
+        : hint || '选填，可拍照或从相册添加。每张不超过 5 MB。'
     }}</text>
   </view>
 </template>
@@ -42,6 +42,8 @@
   const props = defineProps({
     title: { type: String, default: '申请凭证' },
     limit: { type: Number, default: 3 },
+    buttonText: String,
+    hint: String,
     editable: Boolean,
     disabled: Boolean,
     modelValue: { type: Array, default: () => [] },

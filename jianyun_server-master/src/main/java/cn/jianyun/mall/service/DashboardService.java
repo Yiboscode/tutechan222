@@ -51,7 +51,7 @@ public class DashboardService {
 
     private DashboardVo.Summary summary(long lower, long upper, String city) {
         Map<String, Object> row = mapper.summary(lower, upper, city);
-        long orders = number(row.get("order_count"));
+        long orders = number(row.get("billable_orders"));
         long paid = number(row.get("paid_orders"));
         long cents = number(row.get("paid_cents"));
         row.put("avg_order_cents", paid == 0 ? 0 : cents / paid);

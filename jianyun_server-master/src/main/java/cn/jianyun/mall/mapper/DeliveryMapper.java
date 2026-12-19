@@ -16,6 +16,9 @@ public interface DeliveryMapper {
     int reopenReleasedTask(@Param("riderId") Object riderId, @Param("orderId") Object orderId,
                            @Param("time") long time);
 
+    int createAcceptedProof(@Param("riderId") Object riderId, @Param("orderId") Object orderId,
+                            @Param("time") long time);
+
     int markDelivered(@Param("orderId") Object orderId);
 
     long countDelivering(@Param("riderId") Object riderId);

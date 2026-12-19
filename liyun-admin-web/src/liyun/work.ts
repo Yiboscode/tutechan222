@@ -74,14 +74,20 @@ export type WorkApi = <T>(path: string, body?: object, method?: 'POST' | 'PUT') 
 export function workApi(csrf: () => string, transport: typeof fetch = fetch): WorkApi {
   return async function call<T>(path: string, body?: object, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
     const onboarding =
+      (body === undefined && /^\/admin\/merchant-applications(?:\?|$)/.test(path)) ||
+      (body !== undefined && method === 'POST' && /^\/admin\/merchant-applications\/[\w-]+\/decision$/.test(path)) ||
       (path === '/cities' && body === undefined) ||
       (path === '/admin/users' && body !== undefined && method === 'POST')
+    const refund =
+      body === undefined
+        ? /^\/refunds(?:\?|$)/.test(path)
+        : method === 'POST' && /^\/refunds\/[a-zA-Z0-9_-]+\/decision$/.test(path)
     const paper =
       body === undefined
         ? /^\/admin\/paper-tickets(?:\/(options|batches))?(?:\?|$)/.test(path)
         : method === 'POST' &&
           /^\/admin\/paper-tickets\/(?:batches|(?:batches\/)?[a-zA-Z0-9_-]+\/void)$/.test(path)
-    if ((!onboarding && !paper && !/^\/(auth|work)\//.test(path)) || path.includes('..'))
+    if ((!onboarding && !paper && !refund && !/^\/(auth|work)\//.test(path)) || path.includes('..'))
       throw new WorkFailure('业务路径无效')
     const token = csrf()
     const write = body !== undefined

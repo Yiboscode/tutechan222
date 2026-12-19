@@ -12,6 +12,20 @@ const contractRef = () => ref('contractId', '主合同', 'merchant-contracts')
 const result = (ctx: Context, slug: string, row: Row, status: string, input: Values = {}) =>
   ctx.update(slug, row.id, { ...input, status, reviewedBy: ctx.actor, reviewedAt: ctx.now })
 
+const merchantCode = (code: unknown) => requiredText(code, '信用代码').replace(/\s+/g, '').toUpperCase()
+const materialKeys = ['title', 'city', 'creditCode', 'bank', 'representative', 'office', 'category', 'invoice', 'proof']
+const materialEntry = (row: Values, ctx: Context, step: string) =>
+  [row.materialHistory, [ctx.now, ctx.actor, step, row.creditCode, row.bank, row.proof, row.submissionProof,
+    row.initialProof, row.financeProof, row.correction].filter(Boolean).join(' · ')].filter(Boolean).join('\n')
+
+function checkMerchant(code: unknown, ctx: Context, id?: string) {
+  const normalized = merchantCode(code)
+  ensure(!ctx.rows('merchant-onboarding').some(r =>
+    r.id !== id && r.status !== '已退出' && merchantCode(r.creditCode) === normalized),
+    '该信用代码已有入驻档案，请在原档案上补件或更新资料')
+  return normalized
+}
+
 const onboarding: Resource = {
   slug: 'merchant-onboarding', title: '商家入驻与退出',
   description: '资料提交、三工作日初审、品控与财务复核、签约开通和退出交接。',
@@ -23,7 +37,12 @@ const onboarding: Resource = {
     text('deliveryAddress', '合同送达地址'), choice('category', '主营品类', CATEGORIES),
     text('warehouse', '仓库地址及日发货能力'), text('supportContact', '售后联系人'),
     text('invoice', '发票抬头和税号', { required: false }), text('bank', '经核对的对公账户尾号'),
-    proof('承诺书、授权书及资质附件编号'), text('reviewDue', '初审截止', { readonly: true }),
+    proof('承诺书、授权书及资质附件编号'),
+    text('submissionProof', '最近提交凭证', { readonly: true }),
+    text('initialProof', '初审核对凭证', { readonly: true }),
+    text('financeProof', '财务核对凭证', { readonly: true }),
+    note('materialHistory', '历次材料与复核记录', { readonly: true }),
+    text('reviewDue', '初审截止', { readonly: true }),
     note('correction', '补件记录', { required: false, readonly: true }), text('exitDue', '尾账及交接截止', { readonly: true })
   ],
   seed: (i) => ({
@@ -34,17 +53,38 @@ const onboarding: Resource = {
     proof: 'RZ-FJ-' + seq(i), reviewDue: workingAfter(mockDate(i), 3),
     status: pick(['已开通', '待初审', '待品控', '待财务', '待签约', '待补件'], i)
   }),
+  validate(values, ctx, previous) {
+    ensure(!previous || !['退出交接', '已退出'].includes(previous.status), '已开始退出，不能继续修改入驻资料')
+    values.creditCode = checkMerchant(values.creditCode, ctx, previous?.id)
+    values.status = previous?.status ?? '草稿'
+    if (!previous || !materialKeys.some(key => String(previous[key] ?? '').trim() !== String(values[key] ?? '').trim())) return
+    values.materialHistory = materialEntry(previous, ctx, '资料变更前')
+    if (previous.status === '草稿' || previous.status === '待补件') return
+    if (previous.status === '已开通') {
+      ctx.rows('merchant-skus').filter(sku => sku.merchantId === previous.id && sku.status === '已上架')
+        .forEach(sku => ctx.update('merchant-skus', sku.id, { status: '待书面确认' }))
+    }
+    Object.assign(values, { status: '待补件', submissionProof: '', initialProof: '', financeProof: '',
+      reviewDue: '', correction: '主体、账户或资质材料已改变，请重新提交审核' })
+  },
   actions: [
     { label: '提交入驻', from: ['草稿', '待补件'], fields: [proof()], run: (row, input, ctx) => {
-      requiredText(row.creditCode, '信用代码')
+      checkMerchant(row.creditCode, ctx, row.id)
       requiredText(row.bank, '对公账户')
-      result(ctx, 'merchant-onboarding', row, '待初审', { proof: input.proof, reviewDue: workingAfter(ctx.now, 3) })
+      result(ctx, 'merchant-onboarding', row, '待初审', {
+        submissionProof: input.proof, initialProof: '', financeProof: '', reviewDue: workingAfter(ctx.now, 3),
+        materialHistory: materialEntry({ ...row, submissionProof: input.proof }, ctx, '提交入驻')
+      })
     }},
     { label: '一次性通知补件', from: ['待初审', '待品控', '待财务'], fields: [note('correction', '完整补件清单和理由')], run: (row, input, ctx) => {
-      result(ctx, 'merchant-onboarding', row, '待补件', { correction: input.correction })
+      result(ctx, 'merchant-onboarding', row, '待补件', {
+        correction: input.correction, materialHistory: materialEntry({ ...row, correction: input.correction }, ctx, '通知补件')
+      })
     }},
     { label: '确认资质初审', from: ['待初审'], fields: [proof('原件核对及盖章件编号')], run: (row, input, ctx) => {
-      result(ctx, 'merchant-onboarding', row, '待品控', { proof: input.proof })
+      checkMerchant(row.creditCode, ctx, row.id)
+      result(ctx, 'merchant-onboarding', row, '待品控', { initialProof: input.proof,
+        materialHistory: materialEntry({ ...row, initialProof: input.proof }, ctx, '确认资质初审') })
     }},
     { label: '通过品控审核', from: ['待品控'], run: (row, _, ctx) => {
       ensure(ctx.rows('merchant-licenses').some((license) => license.merchantId === row.id &&
@@ -52,9 +92,11 @@ const onboarding: Resource = {
       result(ctx, 'merchant-onboarding', row, '待财务')
     }},
     { label: '通过财务审核', from: ['待财务'], fields: [proof('对公账户、户名与开票核对凭证')], run: (row, input, ctx) => {
-      result(ctx, 'merchant-onboarding', row, '待签约', { financeProof: input.proof })
+      result(ctx, 'merchant-onboarding', row, '待签约', { financeProof: input.proof,
+        materialHistory: materialEntry({ ...row, financeProof: input.proof }, ctx, '通过财务审核') })
     }},
     { label: '签约并开通', from: ['待签约'], run: (row, _, ctx) => {
+      checkMerchant(row.creditCode, ctx, row.id)
       ensure(ctx.rows('merchant-contracts').some((contract) => contract.merchantId === row.id &&
         contract.status === '已生效' && dayValue(contract.starts) <= dayValue(ctx.now) && dayValue(contract.ends) >= dayValue(ctx.now)), '须关联已生效的主合同')
       result(ctx, 'merchant-onboarding', row, '已开通')
@@ -201,6 +243,7 @@ const priceList: Resource = {
         freightOwner: service ? '商家' : '平台', serviceRate: service ? 20 : 0, version: row.version || 'V1.0' })
     }},
     { label: '按书面确认启用', from: ['待书面确认'], run: (row, _, ctx) => {
+      ensure(record(ctx, 'merchant-onboarding', row.merchantId, '商家档案').status === '已开通', '商家尚未通过复核开通')
       const contract = record(ctx, 'merchant-contracts', row.contractId, '已签主合同')
       const license = record(ctx, 'merchant-licenses', row.licenseId, '有效资质')
       const current = dayValue(ctx.now)

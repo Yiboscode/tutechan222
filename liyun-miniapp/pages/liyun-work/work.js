@@ -315,10 +315,10 @@ export const listApplications = (me, tab, page = 1, query = '', kind = '') =>
       );
 export const application = (me, id) =>
   preview() ? localOffice.detail(me, id) : request('/work/applications/' + path(id));
-export const sendForm = (me, form, key) =>
+export const sendForm = (me, form, key, revision) =>
   preview()
     ? localOffice.submit(me, form, key)
-    : request('/work/applications', { form, idempotency_key: key });
+    : request('/work/applications', { form, idempotency_key: key, rule_revision: revision });
 export const decide = (me, id, input) =>
   preview()
     ? localOffice.decide(me, id, input)

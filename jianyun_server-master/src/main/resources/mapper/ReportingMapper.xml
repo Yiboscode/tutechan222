@@ -1,12 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jianyun.mall.mapper.ReportingMapper">
+    <!-- Apply ticket adjustments only after actual refund completion. An approval can precede payment. -->
+    <sql id="orderAmounts">
+        orders o LEFT JOIN ticket_voids v ON o.status='refunded'
+            AND v.order_id=o.id AND v.refund_id=o.refund_id
+    </sql>
+    <sql id="actualPayment">o.paid_at IS NOT NULL AND o.paid_cents &gt; 0</sql>
+    <sql id="revenue">CASE WHEN o.status='completed' THEN o.paid_cents ELSE COALESCE(v.consumed_cents,0) END</sql>
+    <sql id="refund">CASE WHEN o.status='refunded' THEN COALESCE(v.refund_cents,o.paid_cents) ELSE 0 END</sql>
+    <sql id="activeSale">
+        <include refid="cn.jianyun.mall.mapper.ReportingMapper.actualPayment"/>
+        AND (o.status IN ('paid','shipped','delivering','delivered','completed') OR v.consumed_cents &gt; 0)
+    </sql>
+    <sql id="netPaid">(o.paid_cents - COALESCE(v.refund_cents,0))</sql>
+
     <select id="orderSummary" resultType="map">
-        SELECT COUNT(*) AS order_count,COUNT(DISTINCT user_id) AS purchasing_users,
-            COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_cents ELSE 0 END),0) AS paid_cents,
-            COALESCE(SUM(CASE WHEN status='completed' THEN paid_cents ELSE 0 END),0) AS revenue_cents,
-            COALESCE(SUM(CASE WHEN status='refunded' THEN paid_cents ELSE 0 END),0) AS refunded_cents
-        FROM orders WHERE created_at&gt;=#{lower} AND created_at&lt;#{upper} AND (#{city}='' OR city_id=#{city})
+        SELECT COUNT(*) AS order_count,
+            COUNT(DISTINCT CASE WHEN <include refid="actualPayment"/> THEN o.user_id END) AS purchasing_users,
+            COALESCE(SUM(CASE WHEN <include refid="actualPayment"/> THEN o.paid_cents ELSE 0 END),0) AS paid_cents,
+            COALESCE(SUM(<include refid="revenue"/>),0) AS revenue_cents,
+            COALESCE(SUM(<include refid="refund"/>),0) AS refunded_cents
+        FROM <include refid="orderAmounts"/>
+        WHERE o.created_at&gt;=#{lower} AND o.created_at&lt;#{upper} AND (#{city}='' OR o.city_id=#{city})
     </select>
 
     <select id="createdUsers" resultType="long">
@@ -19,20 +35,22 @@
     </select>
 
     <select id="dailyOrders" resultType="map">
-        SELECT LEFT(TIMESTAMPADD(SECOND,created_at+28800,'1970-01-01'),10) AS day,
+        SELECT LEFT(TIMESTAMPADD(SECOND,o.created_at+28800,'1970-01-01'),10) AS day,
             COUNT(*) AS order_count,
-            COALESCE(SUM(CASE WHEN status='completed' THEN paid_cents ELSE 0 END),0) AS revenue_cents
-        FROM orders WHERE created_at&gt;=#{lower} AND created_at&lt;#{upper} AND (#{city}='' OR city_id=#{city}) GROUP BY day ORDER BY day
+            COALESCE(SUM(<include refid="revenue"/>),0) AS revenue_cents
+        FROM <include refid="orderAmounts"/>
+        WHERE o.created_at&gt;=#{lower} AND o.created_at&lt;#{upper} AND (#{city}='' OR o.city_id=#{city}) GROUP BY day ORDER BY day
     </select>
 
     <select id="productSales" resultType="map">
         SELECT p.id,p.name,p.category,COALESCE(a.quantity,0) AS quantity,COALESCE(a.revenue_cents,0) AS revenue_cents
         FROM products p LEFT JOIN (
-            SELECT j.pid,SUM(j.quantity) AS quantity,SUM(j.quantity*j.price_cents) AS revenue_cents
-            FROM orders o, JSON_TABLE(o.items,'$[*]' COLUMNS(
+            SELECT j.pid,SUM(COALESCE(v.redeemed_quantity,j.quantity)) AS quantity,
+                   SUM(COALESCE(v.consumed_cents,j.quantity*j.price_cents)) AS revenue_cents
+            FROM <include refid="orderAmounts"/>, JSON_TABLE(o.items,'$[*]' COLUMNS(
                 pid VARCHAR(96) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin PATH '$.product_id',
                 quantity BIGINT PATH '$.quantity',price_cents BIGINT PATH '$.price_cents')) j
-            WHERE o.status='completed' AND o.created_at&gt;=#{lower} AND o.created_at&lt;#{upper} AND (#{city}='' OR o.city_id=#{city})
+            WHERE (o.status='completed' OR v.consumed_cents &gt; 0) AND o.paid_cents &gt; 0 AND o.created_at&gt;=#{lower} AND o.created_at&lt;#{upper} AND (#{city}='' OR o.city_id=#{city})
             GROUP BY j.pid
         ) a ON a.pid=p.id
         WHERE (#{city}='' OR p.city_id=#{city}) ORDER BY quantity DESC,p.id
@@ -71,12 +89,51 @@
     </select>
 
     <select id="totalRefunded" resultType="long">
-        SELECT COALESCE(SUM(original_total_cents),0) FROM refunds WHERE status='refunded'
+        SELECT COALESCE(SUM(COALESCE(v.refund_cents,r.original_total_cents)),0)
+        FROM refunds r LEFT JOIN ticket_voids v ON v.order_id=r.order_id AND v.refund_id=r.id
+        WHERE r.status='refunded'
     </select>
 
     <select id="ledgerBalance" resultType="long">
         SELECT COALESCE(SUM(amount_cents),0) FROM ledgers
     </select>
+    <select id="ledgerDiscrepancies" resultType="map">
+        SELECT (SELECT COUNT(*) FROM
+                (SELECT event_key FROM ledgers GROUP BY event_key HAVING SUM(amount_cents) &lt;&gt; 0) e) AS unbalanced_events,
+               (SELECT COUNT(*) FROM
+                (SELECT order_id FROM ledgers WHERE order_id IS NOT NULL GROUP BY order_id HAVING SUM(amount_cents) &lt;&gt; 0) o) AS unbalanced_orders,
+               (SELECT COUNT(*) FROM orders o
+                LEFT JOIN ledgers p ON p.event_key=CONCAT('payment:',o.id) AND p.order_id=o.id AND p.kind='payment'
+                  AND p.owner_type='external' AND p.owner_id=o.payment_provider
+                LEFT JOIN ledgers e ON e.event_key=CONCAT('payment:',o.id) AND e.order_id=o.id AND e.kind='payment'
+                  AND e.owner_type='escrow' AND e.owner_id=o.id
+                WHERE o.paid_cents &gt; 0 AND (o.paid_at IS NULL OR p.id IS NULL OR e.id IS NULL
+                      OR p.amount_cents &lt;&gt; -o.paid_cents OR e.amount_cents &lt;&gt; o.paid_cents)
+               ) AS payment_mismatches,
+               (SELECT COUNT(DISTINCT s.order_id) FROM settlements s
+                LEFT JOIN JSON_TABLE(IF(JSON_VALID(s.allocations),s.allocations,'[]'),'$[*]' COLUMNS(
+                    owner_type VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin PATH '$[0]',
+                    owner_id VARCHAR(96) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin PATH '$[1]',
+                    amount_cents BIGINT PATH '$[2]')) a ON TRUE
+                LEFT JOIN ledgers l ON l.event_key=CONCAT('settlement:',s.order_id) AND l.order_id=s.order_id
+                    AND l.kind='settlement' AND l.owner_type=a.owner_type AND l.owner_id=a.owner_id
+                LEFT JOIN ledgers e ON e.event_key=CONCAT('settlement:',s.order_id) AND e.order_id=s.order_id
+                    AND e.kind='settlement' AND e.owner_type='escrow' AND e.owner_id=s.order_id
+                LEFT JOIN ledgers r ON s.reversed=1 AND r.event_key=CONCAT('refund:',s.order_id) AND r.order_id=s.order_id
+                    AND r.kind='refund' AND r.owner_type=a.owner_type AND r.owner_id=a.owner_id
+                WHERE l.id IS NULL OR a.amount_cents IS NULL OR l.amount_cents &lt;&gt; a.amount_cents
+                    OR e.id IS NULL OR e.amount_cents &lt;&gt; -s.total_cents
+                    OR (s.reversed=1 AND (r.id IS NULL OR r.amount_cents &lt;&gt; -a.amount_cents))
+               ) AS settlement_mismatches,
+               (SELECT COUNT(*) FROM refunds r
+                 JOIN orders o ON o.id=r.order_id
+                 LEFT JOIN ticket_voids v ON v.order_id=r.order_id AND v.refund_id=r.id
+                 LEFT JOIN ledgers l ON l.event_key=CONCAT('refund:',r.order_id) AND l.order_id=r.order_id
+                   AND l.owner_type='external' AND l.owner_id=o.payment_provider AND l.kind='refund'
+                 WHERE r.status='refunded' AND (l.id IS NULL OR l.amount_cents &lt;&gt; COALESCE(v.refund_cents,r.original_total_cents))
+               ) AS refund_mismatches
+    </select>
+
     <select id="exportProducts" resultType="map">
         SELECT id,name,category,city_id,merchant_id,price_cents,stock,status,sales_count FROM products
         WHERE (#{city}='' OR city_id=#{city}) AND name LIKE CONCAT('%',#{query},'%')

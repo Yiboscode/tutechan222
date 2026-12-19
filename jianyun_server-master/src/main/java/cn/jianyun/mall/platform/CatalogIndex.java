@@ -129,7 +129,14 @@ public class CatalogIndex {
                 String placeholders=String.join(",",Collections.nCopies(ids.size(),"?"));
                 bulk(jdbc.queryForList(SELECT+" AND p.id IN ("+placeholders+")",ids.toArray()),ids,generation);
             }
-            call("POST","/_refresh",null);
+            JsonNode refresh = call("POST","/_refresh",null).path("_shards");
+            if (refresh.path("failed").asInt(-1) != 0 || refresh.path("successful").asInt(0) < 1)
+                throw new IllegalStateException("Incomplete index refresh");
+            // A write during a bulk rebuild must be picked up before this snapshot is advertised.
+            if (revision() != revision) {
+                current = null;
+                return;
+            }
             current=new Snapshot(revision,generation);
             ready.set(1);
             metrics.counter("liyun.search.indexed","mode",full?"full":"incremental").increment();
@@ -147,7 +154,7 @@ public class CatalogIndex {
     }
     public Optional<Page> find(CatalogQuery q) {
         Snapshot index=current;
-        if(index==null || q.offset()+q.size()>10000 || q.search().matches("(?s).*[%_\\\\].*")) return Optional.empty();
+        if(index==null || q.offset()+q.size()>10000) return Optional.empty();
         try {
             if(revision()!=index.revision()) return Optional.empty();
             var filters=new ArrayList<Object>();
@@ -162,12 +169,16 @@ public class CatalogIndex {
             if(response.path("timed_out").asBoolean(true) || response.path("_shards").path("failed").asInt(-1)!=0)
                 throw new IllegalStateException("Incomplete search");
             var hits=response.path("hits");
+            if (!"eq".equals(hits.path("total").path("relation").asText()) || !hits.path("hits").isArray())
+                throw new IllegalStateException("Missing exact result count");
             long total=hits.path("total").path("value").asLong(-1);
             List<String> ids=new ArrayList<>();
             hits.path("hits").forEach(hit->ids.add(hit.path("_id").asText()));
             if(total<0 || ids.size()!=Math.min(q.size(),Math.max(0,total-q.offset()))) return Optional.empty();
             List<Map<String,Object>> rows=ids.isEmpty()?List.of():catalog.searchPage(q.city(),q.category(),q.term(),ids);
-            if(rows.size()!=ids.size() || revision()!=index.revision()) return Optional.empty();
+            if (index != current || revision() != index.revision()) return Optional.empty();
+            if (!rows.stream().map(row -> String.valueOf(row.get("id"))).toList().equals(ids))
+                throw new IllegalStateException("Search page no longer matches visible goods");
             return Optional.of(new Page(rows,total));
         } catch(Exception e) {
             if(e instanceof InterruptedException) Thread.currentThread().interrupt();

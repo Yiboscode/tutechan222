@@ -87,6 +87,9 @@ class MysqlSchema {
                 if (!tables.containsAll(Set.of("ly_flow_rule","ly_flow_template","ly_flow_binding","ly_event","ly_order_message","ly_catalog_epoch","ly_catalog_change"))) {
                     ScriptUtils.executeSqlScript(connection, new ClassPathResource("mall-db/003-platform.sql"));
                 }
+                if (!tables.containsAll(Set.of("merchant_applications", "merchant_application_actions"))) {
+                    ScriptUtils.executeSqlScript(connection, new ClassPathResource("mall-db/005-merchant-applications.sql"));
+                }
                 LOGGER.info("MySQL schema verified database={} extensions_created={}", database, missing.size());
             }
         };

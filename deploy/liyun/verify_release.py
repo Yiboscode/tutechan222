@@ -16,6 +16,7 @@ from ui_delta import entries, BASE
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "jianyun_server-master"
 PINS = {
+    "035eb409ec6a420affaffdc671d90c05bb68b1fa29c23d118516f81c84e4b526": "1220-r8",
     "b807d61cc8c3af4db03a8ff91f545244ee54e2a57b6ae4c493740abf62d3a3af": "1219-r7",
     "54819be74723fdc233617fac2a279601998e6bc35402a970e6126212d05df548": "1219-r5",
     "03fde091036fbf319646e4798d9560ded180c73fc693860579b12fd740216c19": "1219-r4",
@@ -156,6 +157,8 @@ def run(release, record, groups, flow_enabled=True, buffer_mib=None, redo_mib=No
             (record / "run.json").write_text(json.dumps(info, indent=2), encoding="utf8")
         save()
         for group in groups:
+            output = record / group if len(groups) > 1 else record
+            output.mkdir(exist_ok=True)
             try:
                 subprocess.run([sys.executable, "-u", "verification/verify.py", "--only", group],
                                cwd=java, env=env, check=True, timeout=1200)
@@ -166,7 +169,17 @@ def run(release, record, groups, flow_enabled=True, buffer_mib=None, redo_mib=No
                 for item in GROUPS[group]:
                     report = java / "target" / item
                     if item.endswith(".json") and report.is_file():
-                        shutil.copyfile(report, record / ("failed-" + report.name))
+                        shutil.copyfile(report, output / ("failed-" + report.name))
+                        try:
+                            budget = measured_budgets("cities" if item == "city-journeys.json" else group,
+                                                      json.loads(report.read_text("utf8")))
+                        except ValueError:
+                            continue
+                        if budget:
+                            info["budgets"][group] = budget
+                            if budget["missed"]:
+                                print("MISSED", group, budget["missed"], flush=True)
+                save()
                 raise
             for item in GROUPS[group]:
                 report = java / "target" / item if item.endswith(".json") else (
@@ -179,7 +192,9 @@ def run(release, record, groups, flow_enabled=True, buffer_mib=None, redo_mib=No
                     budget = measured_budgets(metric_group, data)
                     if budget is not None:
                         info["budgets"][group] = budget
-                shutil.copyfile(report, record / report.name)
+                # Retire each result from the disposable target so another group cannot
+                # publish it as its own if it fails before emitting a fresh report.
+                shutil.move(str(report), str(output / report.name))
             info["passed"].append(group)
             info["updated"] = datetime.now(UTC).isoformat(timespec="seconds")
             save()

@@ -11,7 +11,9 @@ import java.util.Map;
 public final class PaymentResponses {
     private PaymentResponses() {}
 
-    public record MethodsVo(List<PaymentMethodVo> methods, boolean simulation) {}
+    @JsonNaming(SnakeCaseStrategy.class)
+    public record MethodsVo(List<PaymentMethodVo> methods, boolean simulation,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) String pendingProvider) {}
 
     @JsonNaming(SnakeCaseStrategy.class)
     public record CardVo(String id, String bankName, String cardType, String last4, String holder, String phoneMasked,

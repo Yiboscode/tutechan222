@@ -46,12 +46,12 @@ public class PromotionCodes {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public enum Kind {
-        COMPANY("c", "pages/home/index", "公司推广码", "公司统一推广码。客户扫码进入商城，不绑定个人，不产生个人提成。"),
-        REFERRAL("r", "pages/login/index", "推荐码（发展团队）", "新用户扫码后进入注册页并自动填入您的推荐码，注册成功即成为您的直属成员。"),
-        CUSTOMER("s", "pages/mall/index", "客户码（计业绩）", "客户扫码进入澧沄商城并绑定为您的客户，之后的消费计入您的业绩，按规则产生推广提成。"),
-        TICKET("w", "pages/water/index", "门店核销码（已停用）", "水票改为门店或送水员扫描客户出示的核销码。"),
-        HOLDER("h", "pages/water/index", "水票核销码", "请向门店或送水员出示，由对方扫码核销。核销码几分钟后失效，可随时刷新。"),
-        PAPER("t", "pages/water/index", "纸质水票", "送水时由送水员或门店用小程序扫码核销，一张票只能核销一次。");
+        COMPANY("c", "pages/liyun-shop/home", "公司推广码", "公司统一推广码。客户扫码进入商城，不绑定个人，不产生个人提成。"),
+        REFERRAL("r", "pages/liyun-work/index", "推荐码（发展团队）", "新用户扫码后进入注册页并自动填入您的推荐码，注册成功即成为您的直属成员。"),
+        CUSTOMER("s", "pages/liyun-work/index", "客户码（计业绩）", "客户扫码登录并确认后可绑定为您的客户。已绑定的客户保留原关系，消费按规则计业绩和提成。"),
+        TICKET("w", "pages/liyun-work/index", "门店核销码（已停用）", "水票改为门店或送水员扫描客户出示的核销码。"),
+        HOLDER("h", "pages/liyun-work/index", "水票核销码", "请向门店或送水员出示，由对方扫码核销。核销码几分钟后失效，可随时刷新。"),
+        PAPER("t", "pages/liyun-work/index", "纸质水票", "送水时由送水员或门店用小程序扫码核销，一张票只能核销一次。");
 
         public final String prefix;
         public final String page;
