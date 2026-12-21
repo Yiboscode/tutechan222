@@ -7,6 +7,7 @@ import {
   waterStores,
 } from './waterFixtures.js';
 import { WATER_CARD_VALID_DAYS } from './waterCardContent.js';
+import { supportsWallet } from '../utils/payment-wallets.js';
 
 export * from './waterFixtures.js';
 
@@ -308,7 +309,7 @@ export function createWaterStore(storage, clock = Date.now) {
         if (order.status === 'paid' || order.paidAt) return order;
         requireThat(order.status === 'pending_payment', '订单当前无法付款');
         if (demoWallet !== undefined) {
-          requireThat(['wechat', 'alipay'].includes(demoWallet), '模拟支付方式无效');
+          requireThat(supportsWallet(demoWallet), '模拟支付方式无效');
           order.demoWallet = demoWallet;
         }
         order.status = 'paid';

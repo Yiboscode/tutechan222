@@ -107,7 +107,7 @@ async function checkFilledShop(mp, navigate, loaded, inspect, reports, scoped) {
         'checkout',
         '.checkout-line',
         '?id=' + id,
-        ['永定区模拟收货点', '微信支付', '支付宝支付', '73.6', '16.4'],
+        ['永定区模拟收货点', '微信支付', '73.6', '16.4'],
       ],
       ['orders', '.order-item', '', ['73.6', '待发货／待消费']],
       ['order-detail', '.detail-line', '?id=' + id, [id, '73.6', '微信支付', '模拟付款成功', '验货后请签收']],
@@ -115,7 +115,8 @@ async function checkFilledShop(mp, navigate, loaded, inspect, reports, scoped) {
     for (const [page, selector, params, words] of pages) {
       const route = 'pages/liyun-shop/flow/' + page
       assert.equal(await navigate('/' + route + params), 'reLaunch:ok')
-      await loaded(route, [product, ...words])
+      const rendered = await loaded(route, [product, ...words])
+      assert.doesNotMatch(JSON.stringify(rendered.data), /支付宝|alipay/i, page + ' should only offer WeChat Pay')
       let box
       const end = Date.now() + 4500
       do {

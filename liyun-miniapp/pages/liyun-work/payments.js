@@ -1,6 +1,10 @@
 import { confirm, request, path, preview, configured } from './work.js';
 import { money } from './model.js';
-import { alipayForm, pendingPayment, wechatH5Url } from './shopping.js';
+import { pendingPayment } from './shopping.js';
+import { supportsWallet } from '../../utils/payment-wallets.js';
+// #ifdef H5
+import { alipayForm, wechatH5Url } from './shopping.js';
+// #endif
 // #ifdef APP-PLUS
 import { appPayment, installedPayments, openAppPayment } from './app-pay.js';
 // #endif
@@ -18,6 +22,7 @@ export function resumePayment(buyer, id) {
   let latest = null;
   for (const key of keys) {
     const row = uni.getStorageSync(key);
+    if (row?.method && !supportsWallet(row.method)) continue;
     const pending = pendingPayment(row, buyer, now);
     if (!pending || key !== pendingKey(buyer, pending.id)) {
       if (row) uni.removeStorageSync(key);
@@ -48,9 +53,13 @@ function checkPaymentContext(id, method, order) {
 }
 
 export async function refreshPayment(id, method, expected) {
-  if (!['alipay', 'wechat'].includes(method) || preview()) throw new Error('请进入业务订单查询');
+  if (!supportsWallet(method) || preview()) throw new Error('请进入原支付渠道查询');
   const amount = expected && checkPaymentContext(id, method, expected);
-  const result = await request('/orders/' + path(id) + '/payment/' + (method === 'alipay' ? 'alipay/' : '') + 'refresh', {});
+  let endpoint = '/payment/refresh';
+  // #ifndef MP-WEIXIN
+  if (method === 'alipay') endpoint = '/payment/alipay/refresh';
+  // #endif
+  const result = await request('/orders/' + path(id) + endpoint, {});
   // The provider is absent on an unpaid order. Once money is recorded it must match the attempted wallet.
   if (expected && (result?.id !== id || result.user_id !== expected.user_id || !result.status ||
       !Number.isSafeInteger(result.total_cents) || result.total_cents <= 0 ||
@@ -88,6 +97,8 @@ export async function payOrder(order, method, current = () => true) {
   if (preview() || !order?.user_id || !order.id || order.status !== 'pending_payment' ||
       !Number.isSafeInteger(order.total_cents) || order.total_cents <= 0)
     throw new Error('请先刷新并确认待付款订单');
+  if (!supportsWallet(method?.id) && !(method?.id === 'test' && method.simulated))
+    throw new Error('当前客户端暂不支持该支付方式');
   const base = '/orders/' + path(order.id);
   const hint = method.simulated || method.sandbox
     ? '仅用于测试订单流程，不会扣款。'
@@ -118,12 +129,14 @@ export async function payOrder(order, method, current = () => true) {
   }
   // #endif
   if (method.id === 'test' && method.simulated) return request(base + '/sandbox-pay', {});
+  // #ifndef MP-WEIXIN
   if (method.id === 'alipay' && method.simulated) {
     const trade = await request(base + '/payment/alipay', {});
     if (trade.mode !== 'simulated' || trade.amount_cents !== order.total_cents)
       throw new Error('支付信息已变更，请重新核对');
     return request(base + '/payment/alipay/confirm', { trade_no: trade.trade_no });
   }
+  // #endif
   // #ifdef H5
   if (method.id === 'alipay' && ['page', 'wap'].includes(method.channel)) {
     const trade = await request(base + '/payment/alipay', { channel: method.channel });

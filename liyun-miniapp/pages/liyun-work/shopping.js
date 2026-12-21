@@ -1,3 +1,5 @@
+import { supportsWallet } from '../../utils/payment-wallets.js';
+
 export const shoppingTabs = {
   water: '订水',
   goods: '特产',
@@ -57,7 +59,9 @@ export function purchaseBody(kind, items, address, key, fromCart = false) {
 
 export function browserKind(agent) {
   if (/MicroMessenger/i.test(agent)) return 'wechat-browser';
+  // #ifdef H5
   if (/AlipayClient/i.test(agent)) return 'alipay-browser';
+  // #endif
   return /Android|iPhone|iPad|iPod|Mobile/i.test(agent) ? 'mobile' : 'desktop';
 }
 
@@ -74,6 +78,9 @@ export function allowedPayments(capabilities, client) {
   else if (capabilities?.sandbox)
     methods.push({ id: 'test', name: '微信支付（模拟）', simulated: true });
 
+  // The server shares a method list across clients, including sandbox methods.
+  if (client === 'mp-weixin') return methods;
+  // #ifndef MP-WEIXIN
   const alipay = list.find((m) => m?.id === 'alipay');
   const ali = { mobile: 'wap', 'alipay-browser': 'wap', desktop: 'page', app: 'app' }[client];
   if (ali && alipay?.mode === 'gateway' && Array.isArray(alipay.channels) && alipay.channels.includes(ali) &&
@@ -84,6 +91,7 @@ export function allowedPayments(capabilities, client) {
     });
   if (alipay?.mode === 'simulated' && capabilities?.sandbox)
     methods.push({ id: 'alipay', name: '支付宝（模拟）', simulated: true });
+  // #endif
   return methods;
 }
 
@@ -91,19 +99,22 @@ export function allowedPayments(capabilities, client) {
 export function retryPayments(methods, provider, state) {
   if (provider === 'wechat' && state === 'NOT_FOUND')
     return methods.filter((m) => m.id === 'wechat' && m.channel === 'app' && !m.simulated && !m.sandbox);
-  const unpaid = provider === 'wechat' && state === 'NOTPAY' ||
-    provider === 'alipay' && ['WAIT_BUYER_PAY', 'NOT_FOUND'].includes(state);
+  let unpaid = provider === 'wechat' && state === 'NOTPAY';
+  // #ifndef MP-WEIXIN
+  if (provider === 'alipay') unpaid = ['WAIT_BUYER_PAY', 'NOT_FOUND'].includes(state);
+  // #endif
   return unpaid ? methods.filter((m) => m.id === provider && !m.simulated && m.channel) : [];
 }
 
 export function pendingPayment(row, buyer, now) {
   if (!buyer || row?.buyer !== buyer || !/^[\w-]{1,96}$/.test(row?.id || '') ||
-      !['wechat', 'alipay'].includes(row?.method) || !Number.isSafeInteger(row.at) ||
+      !supportsWallet(row?.method) || !Number.isSafeInteger(row.at) ||
       (row.total_cents !== undefined && (!Number.isSafeInteger(row.total_cents) || row.total_cents <= 0)) ||
       row.at > now || now - row.at > 3600000) return null;
   return row;
 }
 
+// #ifdef H5
 export function wechatH5Url(url, origin) {
   const target = new URL(url);
   if (target.origin !== 'https://wx.tenpay.com' || target.pathname !== '/cgi-bin/mmpayweb-bin/checkmweb' ||
@@ -135,6 +146,7 @@ export function alipayForm(trade, order, channel, sandbox) {
       biz.total_amount !== amount) throw error;
   return { action, fields };
 }
+// #endif
 
 export function cover(item, endpoint) {
   const url = item.images?.[0]?.url;

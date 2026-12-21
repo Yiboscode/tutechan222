@@ -78,12 +78,9 @@ import { authorizeShop, go, paths, shopAuthorized, toast } from '../shop-ui.js';
 import AuthSheet from '../components/AuthSheet.vue';
 import OnlineOrderEntry from '../../liyun-shared/OnlineOrderEntry.vue';
 import { useDemoOrder } from '../../liyun-shared/demo-order.js';
+import { demoWallets as channels } from '../../../utils/payment-wallets.js';
 
 const { online, inDemo } = useDemoOrder();
-const channels = [
-  { id: 'wechat', label: '微信支付（模拟）', mark: '微' },
-  { id: 'alipay', label: '支付宝支付（模拟）', mark: '支' },
-];
 const draft = ref(null);
 const address = ref(null);
 const note = ref('');
@@ -139,5 +136,7 @@ function submit(payNow) {
 .checkout-line-price { font-size: 32rpx; }
 .checkout-pay-icon { height: 42rpx; width: 42rpx; border-radius: 11rpx; display: grid; place-items: center; color: white; font-weight: 700; }
 .checkout-pay-icon.wechat { background: #087d50; }
+/* #ifndef MP-WEIXIN */
 .checkout-pay-icon.alipay { background: #1476a1; }
+/* #endif */
 </style>

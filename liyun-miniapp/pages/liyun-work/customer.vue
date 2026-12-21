@@ -259,7 +259,7 @@
           <template v-else>
             <view v-if="checking" class="gap">
               <text v-if="methods.length" class="muted center">订单暂未付款，可继续使用原支付方式。若已扣款，请先查询结果。</text>
-              <text v-else class="muted center">已发起{{ checking === 'wechat' ? '微信' : '支付宝' }}支付，请先核对付款结果。</text>
+              <text v-else class="muted center">已发起{{ walletName(checking) }}，请先核对付款结果。</text>
               <button class="btn gap" @tap="checkPaid" :disabled="busy">查询付款结果</button>
             </view>
             <text class="notice" v-else-if="!methods.length">{{ paymentHint }}</text>
@@ -345,6 +345,7 @@
   import { allowedPayments, retryPayments, browserKind, shoppingTabs, checkoutPath, purchaseBody, nextQuantity, cover } from './shopping.js';
   import { canRefund, refundRequest, refundState } from './refunds.js';
   import { payOrder, refreshPayment, resumePayment, clearPayment } from './payments.js';
+  import { supportsWallet, walletName } from '../../utils/payment-wallets.js';
   // #ifdef APP-PLUS
   import { installedPayments } from './app-pay.js';
   // #endif
@@ -420,8 +421,9 @@
     // #endif
     const pending = resumePayment(account, row.id);
     const provider = info.pending_provider || verifiedProvider || pending?.method || '';
-    if ((provider && !['wechat', 'alipay'].includes(provider)) ||
-        (verifiedProvider && verifiedProvider !== provider) || (pending && pending.method !== provider) ||
+    if (provider && !supportsWallet(provider))
+      throw new Error('订单已在其他渠道发起付款，请回到原支付渠道核对结果，避免重复付款');
+    if ((verifiedProvider && verifiedProvider !== provider) || (pending && pending.method !== provider) ||
         (pending?.total_cents != null && pending.total_cents !== row.total_cents))
       throw new Error('支付渠道或订单已变更，请重新核对');
     available.value = options;

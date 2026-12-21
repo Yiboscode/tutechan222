@@ -32,7 +32,7 @@
         <text class="ly-subtitle">订单信息</text>
         <view class="ly-between ly-detail-row"><text>订单编号</text><text class="ly-muted" @tap="copyId">{{ order.id }} 复制</text></view>
         <view class="ly-between ly-detail-row"><text>下单时间</text><text class="ly-muted">{{ dayLabel(order.at) }}</text></view>
-        <view v-if="order.payment" class="ly-between ly-detail-row"><text>支付方式</text><text class="ly-muted">{{ order.payment === 'wechat' ? '微信支付' : '支付宝支付' }}（模拟）</text></view>
+        <view v-if="order.payment" class="ly-between ly-detail-row"><text>支付方式</text><text class="ly-muted">{{ walletName(order.payment) }}（模拟）</text></view>
         <view v-if="order.note" class="ly-between ly-detail-row"><text>买家留言</text><text class="ly-muted">{{ order.note }}</text></view>
       </view>
 
@@ -90,6 +90,7 @@ import { payableShop } from '@/mock/shop-pay.js';
 import { dayLabel, go, paths, toast } from '../shop-ui.js';
 import OnlineOrderEntry from '../../liyun-shared/OnlineOrderEntry.vue';
 import { useDemoOrder } from '../../liyun-shared/demo-order.js';
+import { demoWallets, walletName } from '../../../utils/payment-wallets.js';
 
 const { online, inDemo } = useDemoOrder();
 const id = ref('');
@@ -118,9 +119,10 @@ function copyId() { uni.setClipboardData({ data: id.value }); }
 function pay() {
   if (!inDemo()) return;
   uni.showActionSheet({
-    itemList: ['微信支付（模拟）', '支付宝支付（模拟）'],
+    itemList: demoWallets.map((item) => item.label),
     success(result) {
-      if (act('pay', { payment: result.tapIndex === 0 ? 'wechat' : 'alipay' })) toast('模拟支付成功');
+      const channel = demoWallets[result.tapIndex];
+      if (channel && act('pay', { payment: channel.id })) toast('模拟支付成功');
     },
   });
 }

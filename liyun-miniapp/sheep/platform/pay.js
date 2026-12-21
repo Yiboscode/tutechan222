@@ -1,14 +1,14 @@
 import sheep from '@/sheep';
 // #ifdef H5
 import $wxsdk from '@/sheep/libs/sdk-h5-weixin';
-// #endif
 import { getRootUrl } from '@/sheep/helper';
+// #endif
 import PayOrderApi from '@/sheep/api/pay/order';
 
 /**
  * 支付
  *
- * @param {String} payment = ['wechat','alipay','wallet','mock']  	- 支付方式
+ * @param {String} payment - 支付方式标识
  * @param {String} orderType = ['goods','recharge','groupon']  	- 订单类型
  * @param {String} id					- 订单号
  */
@@ -23,6 +23,7 @@ export default class SheepPay {
 
   payAction() {
     const payAction = {
+      // #ifndef MP-WEIXIN
       WechatOfficialAccount: {
         wechat: () => {
           this.wechatOfficialAccountPay();
@@ -37,13 +38,16 @@ export default class SheepPay {
           this.mockPay();
         },
       },
+      // #endif
       WechatMiniProgram: {
         wechat: () => {
           this.wechatMiniProgramPay();
         },
+        // #ifndef MP-WEIXIN
         alipay: () => {
           this.copyPayLink();
         },
+        // #endif
         wallet: () => {
           this.walletPay();
         },
@@ -51,6 +55,7 @@ export default class SheepPay {
           this.mockPay();
         },
       },
+      // #ifndef MP-WEIXIN
       App: {
         wechat: () => {
           this.wechatAppPay();
@@ -79,8 +84,17 @@ export default class SheepPay {
           this.mockPay();
         },
       },
+      // #endif
     };
-    return payAction[sheep.$platform.name][this.payment]();
+    const actions = payAction[sheep.$platform.name];
+    // #ifdef MP-WEIXIN
+    // 旧订单可能仍保留当前小程序不支持的支付方式。
+    if (!actions || !Object.prototype.hasOwnProperty.call(actions, this.payment)) {
+      sheep.$helper.toast('当前小程序不支持该支付方式');
+      return;
+    }
+    // #endif
+    return actions[this.payment]();
   }
 
   // 预支付
@@ -209,6 +223,7 @@ export default class SheepPay {
     code === 0 && this.payResult('success');
   }
 
+  // #ifndef MP-WEIXIN
   // 支付宝复制链接支付（通过支付宝 wap 支付实现）
   async copyPayLink() {
     let { code, data } = await this.prepay('alipay_wap');
@@ -293,6 +308,8 @@ export default class SheepPay {
     });
   }
 
+  // #endif
+
   // 支付结果跳转,success:成功，fail:失败
   payResult(resultType) {
     goPayResult(this.id, this.orderType, resultType);
@@ -312,12 +329,14 @@ export function getPayMethods(channels) {
       value: 'wechat',
       disabled: true,
     },
+    // #ifndef MP-WEIXIN
     {
       icon: '/static/img/shop/pay/alipay.png',
       title: '支付宝支付',
       value: 'alipay',
       disabled: true,
     },
+    // #endif
     {
       icon: '/static/img/shop/pay/wallet.png',
       title: '余额支付',
@@ -340,7 +359,7 @@ export function getPayMethods(channels) {
   const platform = sheep.$platform.name;
 
   // 1. 处理【微信支付】
-  const wechatMethod = payMethods[0];
+  const wechatMethod = payMethods.find((item) => item.value === 'wechat');
   if (
     (platform === 'WechatOfficialAccount' && channels.includes('wx_pub')) ||
     (platform === 'WechatMiniProgram' && channels.includes('wx_lite')) ||
@@ -349,8 +368,9 @@ export function getPayMethods(channels) {
     wechatMethod.disabled = false;
   }
 
+  // #ifndef MP-WEIXIN
   // 2. 处理【支付宝支付】
-  const alipayMethod = payMethods[1];
+  const alipayMethod = payMethods.find((item) => item.value === 'alipay');
   if (
     (platform === 'H5' && channels.includes('alipay_wap')) ||
     (platform === 'WechatOfficialAccount' && channels.includes('alipay_wap')) ||
@@ -359,14 +379,15 @@ export function getPayMethods(channels) {
   ) {
     alipayMethod.disabled = false;
   }
+  // #endif
   // 3. 处理【余额支付】
-  const walletMethod = payMethods[2];
+  const walletMethod = payMethods.find((item) => item.value === 'wallet');
   if (channels.includes('wallet')) {
     walletMethod.disabled = false;
   }
   // 4. 处理【苹果支付】TODO 芋艿：未来接入
   // 5. 处理【模拟支付】
-  const mockMethod = payMethods[4];
+  const mockMethod = payMethods.find((item) => item.value === 'mock');
   if (channels.includes('mock')) {
     mockMethod.disabled = false;
   }

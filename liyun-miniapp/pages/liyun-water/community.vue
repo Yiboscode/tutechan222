@@ -202,6 +202,7 @@
   import WaterScope from './WaterScope.vue';
   import OnlineOrderEntry from '../liyun-shared/OnlineOrderEntry.vue';
   import { useDemoOrder } from '../liyun-shared/demo-order.js';
+  import { demoWallets as wallets } from '../../utils/payment-wallets.js';
   import {
     grantWaterAuthorization,
     isWaterAuthorized,
@@ -239,10 +240,6 @@
   // #ifdef H5
   appPreview = window.__LIYUN_ANDROID_REVIEW__ === true;
   // #endif
-  const wallets = [
-    { id: 'wechat', label: '微信支付（模拟）', mark: '微' },
-    { id: 'alipay', label: '支付宝支付（模拟）', mark: '支' },
-  ];
   const wallet = ref('wechat');
   const walletLabel = (id) => wallets.find((m) => m.id === id)?.label || '模拟支付';
   const orders = ref([]);
@@ -407,7 +404,9 @@
   .wallet-option.selected { border-color: #087d70; background: #effbf6; font-weight: 600; }
   .wallet-mark { color: white; border-radius: 8rpx; height: 35rpx; width: 35rpx; }
   .wallet-mark.wechat { background: #078853; }
+  /* #ifndef MP-WEIXIN */
   .wallet-mark.alipay { background: #157ad2; }
+  /* #endif */
   .community-hero {
     min-height: 214rpx;
     position: relative;

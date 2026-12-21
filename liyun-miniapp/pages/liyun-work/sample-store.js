@@ -286,8 +286,13 @@ export function simulate(db, user, url, body, method = body === undefined ? 'GET
     }
     return { items: db.cart, total_cents: total(db.cart) };
   }
-  if (path === '/payments/methods')
-    return { methods: [{ id: 'alipay', mode: 'simulated' }], simulation: true };
+  if (path === '/payments/methods') {
+    const methods = [];
+    // #ifndef MP-WEIXIN
+    methods.push({ id: 'alipay', mode: 'simulated' });
+    // #endif
+    return { methods, simulation: true };
+  }
   if (path === '/orders/settlement') return quote(body, params.kind);
   if (path === '/orders' && !body) return list(db.orders.filter((x) => x.user_id === user.id));
   if (['/orders', '/water/orders', '/water/tickets', '/water/redeem'].includes(path)) {

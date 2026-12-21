@@ -1,7 +1,8 @@
+import { supportsWallet } from '../utils/payment-wallets.js';
+
 const CART = 'liyun:shop-cart';
 const ORDERS = 'liyun:shop-orders';
 const DRAFT = 'liyun:shop-draft';
-const METHODS = ['wechat', 'alipay'];
 const orderMessages = {
   paidCard: '模拟付款成功，电子水卡已发放',
   paid: '模拟付款成功',
@@ -178,7 +179,7 @@ function verifyStock(lines, line, quantity) {
 }
 
 function validatePayment(method) {
-  if (!METHODS.includes(method)) throw new Error('请选择微信支付或支付宝支付');
+  if (!supportsWallet(method)) throw new Error('请选择当前可用的支付方式');
 }
 
 export const orderStatuses = {

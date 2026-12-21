@@ -14,7 +14,9 @@ import { isEmpty } from '@/sheep/helper/lodash';
 import { isWxBrowser } from '@/sheep/helper/utils';
 // #endif
 import wechat from './provider/wechat/index.js';
+// #ifndef MP-WEIXIN
 import alipay from './provider/alipay/index';
+// #endif
 import apple from './provider/apple';
 import share from './share';
 import Pay from './pay';
@@ -78,17 +80,22 @@ if (isEmpty(name)) {
 const load = () => {
   if (provider === 'wechat') {
     wechat.load();
-  } else if (provider === 'alipay') {
+  }
+  // #ifndef MP-WEIXIN
+  if (provider === 'alipay') {
     alipay.load();
   }
+  // #endif
 };
 
-// 使用厂商独占sdk name = 'wechat' | 'alipay' | 'apple'
+// 使用指定平台的 SDK
 const useProvider = (_provider = '') => {
   if (_provider === '') _provider = provider;
   if (_provider === 'wechat') return wechat;
   if (_provider === 'apple') return apple;
+  // #ifndef MP-WEIXIN
   if (_provider === 'alipay') return alipay;
+  // #endif
 };
 
 // 支付服务转发
