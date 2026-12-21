@@ -8,6 +8,10 @@
     "prettier": "prettier --write  \"{pages,sheep}/**/*.{js,json,tsx,css,less,scss,vue,html,md}\"",
     "dev:h5": "node scripts/uni.cjs h5",
     "build:h5": "node scripts/uni.cjs h5 build",
+    "build:app": "node scripts/android.cjs app",
+    "test:app": "node scripts/android.cjs fixture",
+    "build:app:release": "node scripts/android.cjs release",
+    "build:apk:preview": "node scripts/android.cjs preview",
     "preview:customer": "npm run build:h5 && node scripts/customer-preview.cjs",
     "build:mp-weixin": "node scripts/uni.cjs mp-weixin build",
     "test": "node --test tests/*.test.mjs"
@@ -94,6 +98,7 @@
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-alpha-5030820261124002",
+    "@dcloudio/uni-app-plus": "3.0.0-alpha-5030820261124002",
     "@dcloudio/uni-components": "3.0.0-alpha-5030820261124002",
     "@dcloudio/uni-h5": "3.0.0-alpha-5030820261124002",
     "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5030820261124002",
@@ -107,9 +112,10 @@
     "weixin-js-sdk": "^1.6.0"
   },
   "devDependencies": {
-    "jimp": "0.10.3",
     "@dcloudio/types": "3.4.31",
     "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5030820261124002",
+    "@resvg/resvg-js": "2.6.2",
+    "jimp": "0.10.3",
     "prettier": "^2.8.7",
     "sass": "1.77.8",
     "vconsole": "^3.15.0",

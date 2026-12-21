@@ -34,7 +34,7 @@ export function createSupportChat(storage, now = Date.now) {
     const orderNumber = String(relatedOrder ?? '').trim().slice(0, 40);
     const time = now();
     const current = messages();
-    const sequence = (current.at(-1)?.sequence || 0) + 1;
+    const sequence = (current[current.length - 1]?.sequence || 0) + 1;
     const next = [
       ...current,
       { id: 'customer-' + sequence, sequence, sender: 'customer', text, orderNumber, time },

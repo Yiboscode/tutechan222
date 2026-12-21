@@ -76,7 +76,21 @@ public class PaymentChannels {
         return company().stream().collect(Collectors.toMap(id -> id, id -> ""));
     }
     List<String> wechatProducts() {
-        return products("WECHATPAY_CHANNELS", "jsapi", "h5", "native").stream()
+        return products("WECHATPAY_CHANNELS", "jsapi", "h5", "native", "app").stream()
+                .filter(s -> !"app".equals(s) || androidWechatReady())
                 .filter(s -> !"jsapi".equals(s) || !value("WECHAT_MINIAPP_SECRET").isBlank()).toList();
+    }
+
+    // The Android app has its own registration. Existing profit-sharing policies are
+    // bound to the original app identifier and cannot be reused for a mobile app.
+    private boolean androidWechatReady() {
+        String mobile = value("WECHATPAY_ANDROID_APP_ID");
+        return "direct".equals(value("WECHATPAY_MODE"))
+                && value("WECHATPAY_SUB_MERCHANTS").isEmpty()
+                && "disabled".equals(OrderService.profitsharingMode())
+                && Set.of("", "disabled").contains(value("MALL_PROFITSHARING_PROVIDER"))
+                && mobile.matches("wx[A-Za-z0-9]{16}")
+                && !mobile.equals(value("WECHATPAY_APP_ID"))
+                && !mobile.equals(value("WECHAT_MINIAPP_APP_ID"));
     }
 }

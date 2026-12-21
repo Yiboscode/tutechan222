@@ -345,6 +345,9 @@
   import { allowedPayments, retryPayments, browserKind, shoppingTabs, checkoutPath, purchaseBody, nextQuantity, cover } from './shopping.js';
   import { canRefund, refundRequest, refundState } from './refunds.js';
   import { payOrder, refreshPayment, resumePayment, clearPayment } from './payments.js';
+  // #ifdef APP-PLUS
+  import { installedPayments } from './app-pay.js';
+  // #endif
   import WorkState from './WorkState.vue';
   import ShopSheet from '../liyun-shared/ShopSheet.vue';
   import TrackingSheet from './TrackingSheet.vue';
@@ -384,6 +387,9 @@
   // #ifdef MP-WEIXIN
   client = 'mp-weixin';
   // #endif
+  // #ifdef APP-PLUS
+  client = 'app';
+  // #endif
   const paymentHint = client === 'wechat-browser'
     ? '请进入微信小程序完成支付，或在手机浏览器中打开商城。'
     : '该商家在当前客户端暂无可用的支付方式，订单已保留。';
@@ -400,18 +406,30 @@
   const methods = computed(() => checking.value
     ? retryPayments(available.value, checking.value, order.value.provider_state)
     : available.value);
-  async function cashier(row) {
+  async function cashier(row, verifiedProvider = '') {
     const current = loadSequence;
+    if (row.user_id !== account) throw new Error('账户已切换，请重新核对订单');
     const info = await request('/payments/methods?orderId=' + path(row.id));
     if (current !== loadSequence) return;
-    available.value = allowedPayments({
+    let options = allowedPayments({
       payment_methods: info.methods, payments: true, sandbox: info.simulation && caps.value.sandbox,
     }, client);
-    order.value = row;
-    qr.value = '';
+    // #ifdef APP-PLUS
+    options = preview() || info.simulation || caps.value.sandbox ? [] : await installedPayments(options);
+    if (current !== loadSequence) return;
+    // #endif
     const pending = resumePayment(account, row.id);
-    checking.value = ['wechat', 'alipay'].includes(info.pending_provider)
-      ? info.pending_provider : pending?.method || '';
+    const provider = info.pending_provider || verifiedProvider || pending?.method || '';
+    if ((provider && !['wechat', 'alipay'].includes(provider)) ||
+        (verifiedProvider && verifiedProvider !== provider) || (pending && pending.method !== provider) ||
+        (pending?.total_cents != null && pending.total_cents !== row.total_cents))
+      throw new Error('支付渠道或订单已变更，请重新核对');
+    available.value = options;
+    // A list row, SDK callback or cached record cannot authorize a retry. Only a fresh server query can.
+    order.value = { ...row };
+    if (!verifiedProvider) delete order.value.provider_state;
+    qr.value = '';
+    checking.value = provider;
     drawer.value = 'pay';
   }
   const hasSimulation = computed(() => methods.value.some((m) => m.simulated));
@@ -526,8 +544,8 @@
     else clearCode();
   }
   onHide(leave);
-  onUnload(leave);
-  const { me, error, busy, refresh, run } = useWork('customer', async (person) => {
+  onUnload(() => { leave(); close(); });
+  const { me, error, busy, refresh, run, currentSession } = useWork('customer', async (person) => {
     const current = ++loadSequence;
     ++readSequence;
     close();
@@ -571,17 +589,21 @@
       const pending = resumePayment(person.id);
       if (pending) {
         try {
-          const row = await refreshPayment(pending.id, pending.method);
-          if (row.id !== pending.id || row.user_id !== person.id) throw new Error('账户已切换，请刷新订单');
-          if (row.status === 'pending_payment') await cashier(row);
+          const known = list.value.find((item) => item.id === pending.id);
+          if (known && known.user_id !== person.id) throw new Error('账户已切换，请刷新订单');
+          const row = await refreshPayment(pending.id, pending.method,
+            known || { id: pending.id, user_id: person.id, total_cents: pending.total_cents });
+          if (current !== loadSequence) return;
+          if (row.status === 'pending_payment') await cashier(row, pending.method);
           else await paid(row, person);
         } catch (e) {
-          if (e.status === 404) clearPayment(pending.id, person.id);
+          // A transport 404 does not certify that the provider has no transaction.
+          if (e.status === 404 && client !== 'app') clearPayment(pending.id, person.id);
           toast('付款状态待确认，请从订单中重新查询');
         }
       }
     }
-  });
+  }, () => client === 'app' && busy.value && drawer.value === 'pay');
 
   let readSequence = 0;
   async function read(person, number = 1, mode = tab.value) {
@@ -865,25 +887,31 @@
     if (result.paid_at && ['paid', 'shipped', 'delivered', 'completed'].includes(result.status)) toast('付款已确认');
     else toast('订单状态已更新，请核对订单详情');
   }
-  function pay(method) {
+  function pay(selection) {
     run(async (person) => {
       const current = order.value;
+      const method = methods.value.find((m) => m.id === selection.id && m.channel === selection.channel);
+      if (current.user_id !== person.id || !method)
+        throw new Error('请重新确认订单和支付方式');
       if (preview()) {
         if (!method.simulated || !(await confirm('确认模拟支付', method.name + ' · ' + money(current.total_cents) + '，不会产生实际扣款。', '确认支付'))) return;
         const sample = await request('/orders/' + path(current.id) + '/pay-sample', { name: method.name });
         return paid(sample, person);
       }
       let result;
+      // Returning from a native wallet can re-open the page with a different session.
+      const active = () => method.channel !== 'app' || (currentSession() &&
+        drawer.value === 'pay' && account === person.id && order.value.id === current.id);
       try {
-        result = await payOrder(current, method);
+        result = await payOrder(current, method, active);
       } finally {
-        const pending = resumePayment(person.id, current.id);
+        const pending = active() && resumePayment(person.id, current.id);
         if (pending) {
           checking.value = pending.method;
           order.value = { ...current, provider_state: null };
         }
       }
-      if (!result) return;
+      if (!result || !active()) return;
       if (result.redirected || result.qr) checking.value = method.id;
       if (result.redirected) return;
       if (result.qr) {
@@ -896,9 +924,13 @@
   }
   function checkPaid() {
     run(async (person) => {
-      const id = order.value.id;
-      const result = await refreshPayment(id, checking.value);
-      if (result?.id !== id) throw new Error('订单信息有变化，请刷新核对');
+      const expected = order.value;
+      const provider = checking.value;
+      if (expected.user_id !== person.id) throw new Error('账户已切换，请重新核对订单');
+      order.value = { ...expected, provider_state: null };
+      const result = await refreshPayment(expected.id, provider, expected);
+      if (!currentSession() || drawer.value !== 'pay' || order.value.id !== expected.id ||
+          checking.value !== provider) return;
       await paid(result, person);
     });
   }

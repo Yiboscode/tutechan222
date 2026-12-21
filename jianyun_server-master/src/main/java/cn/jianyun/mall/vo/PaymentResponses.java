@@ -36,5 +36,12 @@ public final class PaymentResponses {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonNaming(SnakeCaseStrategy.class)
     public record AlipayTradeVo(String method, String mode, String tradeNo, long amountCents, String title,
-                                 String note, Boolean sandbox, String qrCode, String qrImage, CashierForm form) {}
+                                 String note, Boolean sandbox, String qrCode, String qrImage, CashierForm form,
+                                 String channel, String orderId, String orderInfo, String appId) {
+        public AlipayTradeVo(String method, String mode, String tradeNo, long amountCents, String title,
+                             String note, Boolean sandbox, String qrCode, String qrImage, CashierForm form) {
+            this(method, mode, tradeNo, amountCents, title, note, sandbox, qrCode, qrImage, form,
+                    null, null, null, null);
+        }
+    }
 }

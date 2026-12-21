@@ -113,6 +113,17 @@
           <text class="water-muted">商品金额</text>
           <text class="water-price">¥{{ waterMoney(total) }}</text>
         </view>
+        <view v-if="appPreview" class="wallet-preview">
+          <text class="water-field-label">支付方式</text>
+          <view class="wallet-options">
+            <button v-for="method in wallets" :key="method.id" class="wallet-option"
+              :class="{ selected: wallet === method.id }" @tap="wallet = method.id">
+              <text class="wallet-mark" :class="method.id">{{ method.mark }}</text>
+              <text>{{ method.label }}</text>
+            </button>
+          </view>
+          <text class="water-muted">仅供体验，付款不会扣款或安排配送。</text>
+        </view>
         <text v-if="feedback" class="water-notice" :class="{ error: feedbackError }">{{
           feedback
         }}</text>
@@ -142,6 +153,9 @@
             }}</text>
           </view>
           <view v-if="item.address" class="water-muted">{{ item.address }}</view>
+          <view v-if="appPreview && item.demoWallet" class="water-muted">
+            {{ walletLabel(item.demoWallet) }}
+          </view>
           <view
             v-if="item.status === 'pending_payment' || item.status === 'delivered'"
             class="water-actions"
@@ -218,6 +232,19 @@
   const accountAddress = ref('');
   const productId = ref(waterProducts[0].id);
   const quantity = ref(1);
+  let appPreview = false;
+  // #ifdef APP-PLUS
+  appPreview = true;
+  // #endif
+  // #ifdef H5
+  appPreview = window.__LIYUN_ANDROID_REVIEW__ === true;
+  // #endif
+  const wallets = [
+    { id: 'wechat', label: '微信支付（模拟）', mark: '微' },
+    { id: 'alipay', label: '支付宝支付（模拟）', mark: '支' },
+  ];
+  const wallet = ref('wechat');
+  const walletLabel = (id) => wallets.find((m) => m.id === id)?.label || '模拟支付';
   const orders = ref([]);
   const progress = ref(online.value ? {} : water.giftProgress(waterCustomer()));
   const stockSnapshot = ref({});
@@ -347,14 +374,15 @@
 
   async function transition(order, action) {
     if (!inDemo()) return;
+    const method = appPreview && action === 'pay' ? wallet.value : undefined;
     const content = {
-      pay: ['模拟支付', '确认模拟支付 ¥' + waterMoney(order.totalCents) + '，本次操作不会扣款。'],
+      pay: [walletLabel(method), '确认模拟支付 ¥' + waterMoney(order.totalCents) + '，本次操作不会扣款。'],
       cancel: ['取消订单', '取消后，已预留的桶装水将释放。'],
       receive: ['确认收货', '确认已收到桶装水，订单将完成。'],
     };
     if (!(await waterConfirm(...content[action])) || !inDemo()) return;
     try {
-      water.transition(order.id, action, waterCustomer());
+      water.transition(order.id, action, waterCustomer(), method);
       refresh();
       uni.showToast({
         title: { pay: '模拟支付完成', cancel: '订单已取消', receive: '收货已确认' }[action],
@@ -368,6 +396,18 @@
 
 <style scoped lang="scss">
   @import './water.scss';
+  .wallet-preview { margin: 24rpx 0; }
+  .wallet-options { display: flex; gap: 12rpx; margin: 14rpx 0; }
+  .wallet-option {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 7rpx;
+    border: 2rpx solid #dce9e5; color: #254d46; border-radius: 16rpx;
+    padding: 18rpx 0; background: #fff; line-height: 1.5; font-size: 23rpx;
+  }
+  .wallet-option::after { border: none; }
+  .wallet-option.selected { border-color: #087d70; background: #effbf6; font-weight: 600; }
+  .wallet-mark { color: white; border-radius: 8rpx; height: 35rpx; width: 35rpx; }
+  .wallet-mark.wechat { background: #078853; }
+  .wallet-mark.alipay { background: #157ad2; }
   .community-hero {
     min-height: 214rpx;
     position: relative;

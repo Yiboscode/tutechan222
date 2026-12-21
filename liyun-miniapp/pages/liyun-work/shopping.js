@@ -63,17 +63,21 @@ export function browserKind(agent) {
 
 export function allowedPayments(capabilities, client) {
   const methods = [];
-  const list = capabilities?.payment_methods || [];
-  const wechat = list.find((m) => m.id === 'wechat' && m.mode === 'real');
-  const wx = { 'mp-weixin': 'jsapi', mobile: 'h5', desktop: 'native' }[client];
-  if (wx && capabilities?.payments && Array.isArray(wechat?.channels) && wechat.channels.includes(wx))
+  const app = client === 'app';
+  if (app && capabilities?.sandbox) return [];
+  const list = Array.isArray(capabilities?.payment_methods) ? capabilities.payment_methods : [];
+  const wechat = list.find((m) => m?.id === 'wechat' && m.mode === 'real');
+  const wx = { 'mp-weixin': 'jsapi', mobile: 'h5', desktop: 'native', app: 'app' }[client];
+  if (wx && capabilities?.payments && Array.isArray(wechat?.channels) && wechat.channels.includes(wx) &&
+      !(app && wechat.sandbox))
     methods.push({ id: 'wechat', name: '微信支付', channel: wx });
   else if (capabilities?.sandbox)
     methods.push({ id: 'test', name: '微信支付（模拟）', simulated: true });
 
-  const alipay = list.find((m) => m.id === 'alipay');
-  const ali = { mobile: 'wap', 'alipay-browser': 'wap', desktop: 'page' }[client];
-  if (ali && alipay?.mode === 'gateway' && Array.isArray(alipay.channels) && alipay.channels.includes(ali))
+  const alipay = list.find((m) => m?.id === 'alipay');
+  const ali = { mobile: 'wap', 'alipay-browser': 'wap', desktop: 'page', app: 'app' }[client];
+  if (ali && alipay?.mode === 'gateway' && Array.isArray(alipay.channels) && alipay.channels.includes(ali) &&
+      !(app && alipay.sandbox))
     methods.push({
       id: 'alipay', name: alipay.sandbox ? '支付宝（沙箱）' : '支付宝',
       channel: ali, sandbox: !!alipay.sandbox,
@@ -85,6 +89,8 @@ export function allowedPayments(capabilities, client) {
 
 // A redirect, a cancelled native dialog or a timeout cannot establish whether money moved.
 export function retryPayments(methods, provider, state) {
+  if (provider === 'wechat' && state === 'NOT_FOUND')
+    return methods.filter((m) => m.id === 'wechat' && m.channel === 'app' && !m.simulated && !m.sandbox);
   const unpaid = provider === 'wechat' && state === 'NOTPAY' ||
     provider === 'alipay' && ['WAIT_BUYER_PAY', 'NOT_FOUND'].includes(state);
   return unpaid ? methods.filter((m) => m.id === provider && !m.simulated && m.channel) : [];
@@ -93,6 +99,7 @@ export function retryPayments(methods, provider, state) {
 export function pendingPayment(row, buyer, now) {
   if (!buyer || row?.buyer !== buyer || !/^[\w-]{1,96}$/.test(row?.id || '') ||
       !['wechat', 'alipay'].includes(row?.method) || !Number.isSafeInteger(row.at) ||
+      (row.total_cents !== undefined && (!Number.isSafeInteger(row.total_cents) || row.total_cents <= 0)) ||
       row.at > now || now - row.at > 3600000) return null;
   return row;
 }

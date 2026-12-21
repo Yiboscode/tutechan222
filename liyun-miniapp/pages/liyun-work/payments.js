@@ -1,6 +1,9 @@
 import { confirm, request, path, preview, configured } from './work.js';
 import { money } from './model.js';
 import { alipayForm, pendingPayment, wechatH5Url } from './shopping.js';
+// #ifdef APP-PLUS
+import { appPayment, installedPayments, openAppPayment } from './app-pay.js';
+// #endif
 
 // Store one key per endpoint, account and order. A second tab cannot overwrite another checkout.
 const prefix = (buyer) => 'liyun.checkout.pending.v2:' +
@@ -29,14 +32,32 @@ export function clearPayment(id, buyer) {
   if (id && buyer) uni.removeStorageSync(pendingKey(buyer, id));
 }
 
-function remember(order, method) {
+function remember(order, method, channel) {
   uni.setStorageSync(pendingKey(order.user_id, order.id),
-    { id: order.id, buyer: order.user_id, method, at: Date.now() });
+    { id: order.id, buyer: order.user_id, method, at: Date.now(),
+      ...(channel === 'app' ? { total_cents: order.total_cents } : {}) });
 }
 
-export function refreshPayment(id, method) {
+function checkPaymentContext(id, method, order) {
+  const pending = resumePayment(order.user_id, id);
+  if (order.id !== id || !order.user_id || (order.payment_provider != null && order.payment_provider !== method) ||
+      (pending && pending.method !== method) ||
+      (pending?.total_cents != null && order.total_cents != null && pending.total_cents !== order.total_cents))
+    throw new Error('支付渠道或订单已变更，请重新核对');
+  return order.total_cents ?? pending?.total_cents;
+}
+
+export async function refreshPayment(id, method, expected) {
   if (!['alipay', 'wechat'].includes(method) || preview()) throw new Error('请进入业务订单查询');
-  return request('/orders/' + path(id) + '/payment/' + (method === 'alipay' ? 'alipay/' : '') + 'refresh', {});
+  const amount = expected && checkPaymentContext(id, method, expected);
+  const result = await request('/orders/' + path(id) + '/payment/' + (method === 'alipay' ? 'alipay/' : '') + 'refresh', {});
+  // The provider is absent on an unpaid order. Once money is recorded it must match the attempted wallet.
+  if (expected && (result?.id !== id || result.user_id !== expected.user_id || !result.status ||
+      !Number.isSafeInteger(result.total_cents) || result.total_cents <= 0 ||
+      (amount != null && result.total_cents !== amount) ||
+      ((result.payment_provider != null || result.paid_at || result.status === 'paid') && result.payment_provider !== method)))
+    throw new Error('付款结果与订单不一致，请再次查询');
+  return result;
 }
 
 // #ifdef H5
@@ -63,7 +84,7 @@ function checkWechat(response, order, channel) {
     throw new Error('微信收银信息与当前订单不一致，请刷新订单');
 }
 
-export async function payOrder(order, method) {
+export async function payOrder(order, method, current = () => true) {
   if (preview() || !order?.user_id || !order.id || order.status !== 'pending_payment' ||
       !Number.isSafeInteger(order.total_cents) || order.total_cents <= 0)
     throw new Error('请先刷新并确认待付款订单');
@@ -74,6 +95,28 @@ export async function payOrder(order, method) {
     ? '将使用当前微信身份付款，未关联时将与本账号关联。'
     : '请核实收款商家和金额。发起后请使用同一支付方式继续。';
   if (!(await confirm(method.name, '应付 ' + money(order.total_cents) + '。' + hint, '继续'))) return;
+  // #ifdef APP-PLUS
+  if (method.channel === 'app') {
+    const assertCurrent = () => {
+      if (preview() || !current()) throw new Error('账户或订单已切换，请重新核对');
+    };
+    if (!(await installedPayments([method])).length)
+      throw new Error('当前设备无法使用所选支付方式，请检查应用安装及配置');
+    assertCurrent();
+    checkPaymentContext(order.id, method.id, order);
+    const result = method.id === 'wechat'
+      ? await request(base + '/payment', { mode: 'app' })
+      : await request(base + '/payment/alipay', { channel: 'app' });
+    assertCurrent();
+    const payment = appPayment(result, order, method.id);
+    remember(order, method.id, method.channel);
+    await openAppPayment(payment);
+    assertCurrent();
+    const verified = await refreshPayment(order.id, method.id, order);
+    assertCurrent();
+    return verified;
+  }
+  // #endif
   if (method.id === 'test' && method.simulated) return request(base + '/sandbox-pay', {});
   if (method.id === 'alipay' && method.simulated) {
     const trade = await request(base + '/payment/alipay', {});

@@ -62,7 +62,11 @@ public class WechatPaymentService {
         require(flag(db.settings().get("rules_confirmed")), "RULES_UNCONFIRMED", "平台尚未确认分账与赔付规则，暂不能启用真实支付", 503);
         gateway.requireConfigured();
         require(channels.wechatProducts().contains(mode), "PAYMENT_MODE", "商户尚未开通该微信支付方式", 409);
-        String sub = recipient(order);
+        Payee payee = recipient(order, "app".equals(mode));
+        if (payee.app()) {
+            require(code == null || code.isEmpty(), "PAYMENT_MODE", "APP 支付无需小程序登录凭证");
+            require("disabled".equals(OrderService.profitsharingMode()), "PAYMENT_MODE", "APP 支付暂不支持自动分账", 409);
+        }
         String userId = (String) user.get("id");
         String openid = null;
         if ("jsapi".equals(mode)) {
@@ -76,14 +80,19 @@ public class WechatPaymentService {
                             && order.getTotalCents().equals(locked.getTotalCents()) && order.getMerchantId().equals(locked.getMerchantId()),
                     "ORDER_STATE", "请重新确认订单状态", 409);
             require(paymentDao.latestAlipay(id, false) == null, "PAYMENT_STARTED", "订单已发起支付宝支付，请先查询原支付结果", 409);
-            mapper.ensure("payment", id, orderNumber(locked, sub), now());
+            String number = orderNumber(locked, payee);
+            mapper.ensure("payment", id, number, now());
             var current = mapper.attempt("payment", id);
-            verifyRecipient(locked, current);
+            require(isAppPayment(current) == payee.app(), "PAYMENT_STARTED", "请回到原发起支付的应用继续付款或查询结果", 409);
+            require(current != null && number.equals(current.getExternalNo()),
+                    "PAYMENT_CHANGED", "订单原收款配置不一致，请联系商家核实", 409);
+            // The existing sharing policy binds receivers to the mini-program AppID.
+            if (payee.app()) require(!shares.prepare(locked), "PAYMENT_MODE", "APP 支付暂不支持自动分账", 409);
             return current;
         });
         Prepay payment;
         try {
-            payment = prepay(order, attempt, mode, ip, openid, sub);
+            payment = prepay(order, attempt, mode, ip, openid, payee);
         } catch (RuntimeException exception) {
             db.transaction(() -> mapper.updateAttempt("payment", id, db.encode(Map.of("provider_state", "PREPAY_UNCERTAIN")), null, now()));
             throw exception;
@@ -108,35 +117,46 @@ public class WechatPaymentService {
         });
     }
 
-    private String recipient(Order order) {
+    private record Payee(String sub, String appId, boolean app) {}
+
+    private Payee recipient(Order order, boolean app) {
         String sub = order.getMerchantId() == null ? null : channels.wechatRoutes().get(order.getMerchantId());
         require(sub != null && !sub.equals(gateway.merchantId()), "PAYMENT_MERCHANT", "此商户尚未开通微信支付", 409);
-        return sub;
+        String appId = app ? gateway.androidAppId() : gateway.appId();
+        require(!app || (!channels.partner() && sub.isEmpty() && appId != null && !appId.isBlank()
+                        && !appId.equals(gateway.appId())), "PAYMENT_CHANGED", "APP 收款配置不一致，请联系商家核实", 409);
+        return new Payee(sub, appId, app);
     }
 
-    private String orderNumber(Order order, String sub) {
+    // This immutable number is reserved before contacting WeChat. A timeout or an early
+    // callback cannot erase the application binding. Existing P numbers are unchanged.
+    static boolean isAppPayment(IntegrationAttempt attempt) {
+        return attempt != null && attempt.getExternalNo() != null && attempt.getExternalNo().startsWith("A");
+    }
+
+    private String orderNumber(Order order, Payee payee) {
         String identity = order.getId() + "|" + order.getMerchantId() + "|" + gateway.merchantId()
-                + "|" + gateway.appId() + "|" + sub;
-        return "P" + digest(identity).substring(0, 31);
+                + "|" + payee.appId() + "|" + payee.sub();
+        return (payee.app() ? "A" : "P") + digest(identity).substring(0, 31);
     }
 
-    private String verifyRecipient(Order order, IntegrationAttempt attempt) {
-        String sub = recipient(order);
-        require(attempt != null && orderNumber(order, sub).equals(attempt.getExternalNo()),
+    private Payee verifyRecipient(Order order, IntegrationAttempt attempt) {
+        Payee payee = recipient(order, isAppPayment(attempt));
+        require(attempt != null && orderNumber(order, payee).equals(attempt.getExternalNo()),
                 "PAYMENT_CHANGED", "订单原收款配置不一致，请联系商家核实", 409);
-        return sub;
+        return payee;
     }
 
-    private Prepay prepay(Order order, IntegrationAttempt attempt, String mode, String ip, String openid, String sub) {
-        require(Set.of("native", "h5", "jsapi").contains(mode), "PAYMENT_MODE", "不支持的支付方式");
+    private Prepay prepay(Order order, IntegrationAttempt attempt, String mode, String ip, String openid, Payee payee) {
+        require(Set.of("native", "h5", "jsapi", "app").contains(mode), "PAYMENT_MODE", "不支持的支付方式");
         Map<String, Object> payload = map("description", "澧沄臻品商城订单 " + order.getNumber(), "out_trade_no", attempt.getExternalNo(),
                 "notify_url", gateway.origin() + "/mall-api/payments/wechat/notify",
                 "amount", map("total", order.getTotalCents(), "currency", "CNY"));
         if (channels.partner()) {
-            payload.putAll(map("sp_mchid", gateway.merchantId(), "sp_appid", gateway.appId(), "sub_mchid", sub));
+            payload.putAll(map("sp_mchid", gateway.merchantId(), "sp_appid", payee.appId(), "sub_mchid", payee.sub()));
         } else {
-            payload.putAll(map("mchid", gateway.merchantId(), "appid", gateway.appId()));
-            if (db.transaction(() -> shares.prepare(orders.requireOrder(order.getId(), true))))
+            payload.putAll(map("mchid", gateway.merchantId(), "appid", payee.appId()));
+            if (!payee.app() && db.transaction(() -> shares.prepare(orders.requireOrder(order.getId(), true))))
                 payload.put("settle_info", map("profit_sharing", true));
         }
         payload.put("time_expire", DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(Instant.ofEpochSecond(order.getExpiresAt()).atOffset(ZoneOffset.UTC)));
@@ -146,22 +166,28 @@ public class WechatPaymentService {
         String nativeUrl = null;
         String qr = null;
         String h5Url = null;
-        Jsapi jsapi = null;
+        PaymentParams params = null;
         switch (mode) {
             case "native" -> {
                 nativeUrl = field(result, "code_url", "PAYMENT_PROVIDER", "支付服务未返回付款二维码", 502);
                 qr = QrImage.dataUrl(nativeUrl);
             }
             case "h5" -> h5Url = field(result, "h5_url", "PAYMENT_PROVIDER", "支付服务未返回付款链接", 502);
-            case "jsapi" -> {
-                String packageValue = "prepay_id=" + field(result, "prepay_id", "PAYMENT_PROVIDER", "支付服务未返回预支付单", 502);
+            case "jsapi", "app" -> {
+                String prepayId = field(result, "prepay_id", "PAYMENT_PROVIDER", "支付服务未返回预支付单", 502);
+                require(!prepayId.isBlank() && prepayId.length() <= 64 && prepayId.chars().noneMatch(Character::isWhitespace),
+                        "PAYMENT_PROVIDER", "支付服务返回的预支付单无效", 502);
+                String packageValue = payee.app() ? prepayId : "prepay_id=" + prepayId;
                 String timestamp = Long.toString(now());
                 String nonce = SessionService.random(24);
-                String signature = gateway.sign(gateway.appId() + "\n" + timestamp + "\n" + nonce + "\n" + packageValue + "\n");
-                jsapi = new Jsapi(gateway.appId(), timestamp, nonce, packageValue, "RSA", signature);
+                String signature = gateway.sign(payee.appId() + "\n" + timestamp + "\n" + nonce + "\n" + packageValue + "\n");
+                params = payee.app()
+                        ? new AppParams(payee.appId(), gateway.merchantId(), prepayId, "Sign=WXPay", nonce, timestamp, signature)
+                        : new Jsapi(payee.appId(), timestamp, nonce, packageValue, "RSA", signature);
             }
         }
-        return new Prepay("wechatpay", mode, order.getId(), "pending_payment", nativeUrl, qr, h5Url, h5Url, jsapi);
+        return new Prepay("wechatpay", mode, order.getId(), "pending_payment", nativeUrl, qr, h5Url, h5Url, params,
+                payee.app() ? order.getTotalCents() : null);
     }
 
     public OrderVo refresh(Map<String, Object> user, String id) {
@@ -172,7 +198,7 @@ public class WechatPaymentService {
         require(attempt != null, "PAYMENT_TRADE", "尚未发起微信付款", 404);
         JsonNode reply = query(order, attempt);
         if (!"SUCCESS".equals(reply.path("trade_state").textValue())) return orders.paymentView(id, reply.path("trade_state").textValue());
-        return db.transaction(() -> orders.view(accept(reply)));
+        return db.transaction(() -> orders.view(accept(reply, ReplyKind.QUERY)));
     }
 
     public Reconcile reconcile() {
@@ -184,7 +210,7 @@ public class WechatPaymentService {
                 try {
                     JsonNode status = query(orders.requireOrder(id, false), attempt);
                     String accepted = db.transaction(() -> {
-                        Order order = "SUCCESS".equals(status.path("trade_state").textValue()) ? accept(status) : null;
+                        Order order = "SUCCESS".equals(status.path("trade_state").textValue()) ? accept(status, ReplyKind.QUERY) : null;
                         Map<String, Object> updated = db.object(attempt.getResponse());
                         updated.put("provider_state", status.path("trade_state").textValue());
                         mapper.updateAttempt("payment", id, db.encode(updated), null, now());
@@ -202,32 +228,54 @@ public class WechatPaymentService {
     }
 
     private JsonNode query(Order order, IntegrationAttempt attempt) {
-        String sub = verifyRecipient(order, attempt);
+        Payee payee = verifyRecipient(order, attempt);
         String trade = attempt.getExternalNo();
         JsonNode reply = channels.partner()
                 ? gateway.request("GET", "/v3/pay/partner/transactions/out-trade-no/" + trade
-                        + "?sp_mchid=" + gateway.merchantId() + "&sub_mchid=" + sub, null)
+                        + "?sp_mchid=" + gateway.merchantId() + "&sub_mchid=" + payee.sub(), null)
                 : gateway.query(trade);
-        require(trade.equals(reply.path("out_trade_no").textValue()) && subject(reply, true, sub),
+        // Keep the original attempt and its APP binding. A retry always uses the same merchant order number.
+        if (payee.app() && reply.isMissingNode()) return json.createObjectNode().put("trade_state", "NOT_FOUND");
+        require(!"NOT_FOUND".equals(reply.path("trade_state").textValue())
+                        && trade.equals(reply.path("out_trade_no").textValue()) && subject(reply, ReplyKind.QUERY, payee),
                 "PAYMENT_QUERY_MISMATCH", "支付查询响应主体或订单不一致", 502);
+        if (payee.app()) {
+            require(reply.path("trade_state").isTextual() && !reply.path("trade_state").textValue().isBlank(),
+                    "PAYMENT_QUERY_MISMATCH", "支付查询缺少交易状态", 502);
+            // An unpaid query can omit amount or its components. Never accept conflicting values.
+            JsonNode amount = reply.path("amount");
+            if (!amount.isMissingNode()) {
+                require(amount.isObject() && (!amount.has("currency") || "CNY".equals(amount.path("currency").textValue()))
+                                && (!amount.has("total") || cents(amount.path("total"))
+                                && amount.path("total").longValue() == order.getTotalCents()),
+                        "PAYMENT_QUERY_MISMATCH", "支付查询币种或金额与订单不一致", 502);
+            }
+        }
         return reply;
     }
 
-    private boolean subject(JsonNode reply, boolean needApp, String sub) {
+    private enum ReplyKind { QUERY, NOTIFICATION, REFUND }
+
+    private boolean subject(JsonNode reply, ReplyKind kind, Payee payee) {
+        boolean payment = kind != ReplyKind.REFUND;
+        // WeChat makes trade_type optional on queries but mandatory on APP payment notifications.
+        if (payment && (kind == ReplyKind.NOTIFICATION || reply.has("trade_type"))
+                && payee.app() != "APP".equals(reply.path("trade_type").textValue())) return false;
         if (channels.partner()) {
             return gateway.merchantId().equals(reply.path("sp_mchid").textValue())
-                    && sub.equals(reply.path("sub_mchid").textValue())
-                    && (!needApp || gateway.appId().equals(reply.path("sp_appid").textValue()));
+                    && payee.sub().equals(reply.path("sub_mchid").textValue())
+                    && (!payment && !reply.hasNonNull("sp_appid") || payee.appId().equals(reply.path("sp_appid").textValue()));
         }
         return gateway.merchantId().equals(reply.path("mchid").textValue()) && !reply.hasNonNull("sub_mchid")
-                && (!needApp || gateway.appId().equals(reply.path("appid").textValue()));
+                && (!payment && !reply.hasNonNull("appid") || payee.appId().equals(reply.path("appid").textValue()));
     }
 
-    private Order accept(JsonNode result) {
-        IntegrationAttempt attempt = mapper.byNumber("payment", result.path("out_trade_no").textValue());
-        require(attempt != null, "PAYMENT_ORDER", "支付商户订单号未登记", 400);
+    private Order accept(JsonNode result, ReplyKind kind) {
+        String number = result.path("out_trade_no").textValue();
+        IntegrationAttempt attempt = mapper.byNumber("payment", number);
+        require(attempt != null && number != null && number.equals(attempt.getExternalNo()), "PAYMENT_ORDER", "支付商户订单号未登记", 400);
         Order order = orders.requireOrder(attempt.getEntityId(), true);
-        require(subject(result, true, verifyRecipient(order, attempt)), "PAYMENT_SUBJECT", "支付商户或应用不匹配", 400);
+        require(subject(result, kind, verifyRecipient(order, attempt)), "PAYMENT_SUBJECT", "支付商户或应用不匹配", 400);
         JsonNode amount = result.path("amount");
         require("CNY".equals(amount.path("currency").textValue()) && cents(amount.path("total")),
                 "PAYMENT_CURRENCY", "支付币种或金额格式不匹配", 400);
@@ -267,7 +315,7 @@ public class WechatPaymentService {
                 require(hash.equals(old.getBodyHash()), "WEBHOOK_CONFLICT", "同一通知标识的数据不一致", 409);
                 return null;
             }
-            String id = refund ? acceptRefund(decrypted) : accept(decrypted).getId();
+            String id = refund ? acceptRefund(decrypted) : accept(decrypted, ReplyKind.NOTIFICATION).getId();
             IntegrationEvent stored = new IntegrationEvent();
             stored.setEventId(eventId);
             stored.setKind(refund ? "refund" : "payment");
@@ -288,8 +336,8 @@ public class WechatPaymentService {
         Refund row = refundMapper.selectById(attempt.getEntityId());
         require(row != null, "NOT_FOUND", "退款不存在", 404);
         Order order = orders.requireOrder(row.getOrderId(), true);
-        String sub = verifyRecipient(order, mapper.attempt("payment", order.getId()));
-        require(subject(reply, false, sub), "PAYMENT_SUBJECT", "退款商户不匹配");
+        Payee payee = verifyRecipient(order, mapper.attempt("payment", order.getId()));
+        require(subject(reply, ReplyKind.REFUND, payee), "PAYMENT_SUBJECT", "退款商户不匹配");
         String reference = refundReference(reply, order, refunds.amount(row, order), number, 400);
         refunds.markRefunded(row, order, reference);
         return row.getId();
@@ -311,12 +359,12 @@ public class WechatPaymentService {
         String reason = refund.getReason();
         if (reason == null) reason = "订单退款";
         int length = Math.min(SessionService.length(reason), 80);
-        String sub = verifyRecipient(order, mapper.attempt("payment", order.getId()));
+        Payee payee = verifyRecipient(order, mapper.attempt("payment", order.getId()));
         Map<String,Object> fields = map("transaction_id", order.getPaidReference(), "out_refund_no", number,
                         "reason", reason.substring(0, reason.offsetByCodePoints(0, length)),
                         "notify_url", gateway.origin() + "/mall-api/refunds/wechat/notify",
                         "amount", map("refund", amount, "total", order.getPaidCents(), "currency", "CNY"));
-        if (channels.partner()) fields.put("sub_mchid", sub);
+        if (channels.partner()) fields.put("sub_mchid", payee.sub());
         return gateway.request("POST", "/v3/refund/domestic/refunds", fields);
     }
 

@@ -170,14 +170,15 @@ export function useWork(job, load, preserveDraft) {
       if (generation === serial) error.value = e.message || '加载失败';
     }
   }
+  function currentSession() {
+    return !!me.value && local.value === preview() &&
+      (local.value ? me.value.id === localActor().id : session === uni.getStorageSync(tokenKey));
+  }
   async function run(fn) {
     if (busy.value || !me.value) return;
     busy.value = true;
     try {
-      if (
-        local.value !== preview() ||
-        (preview() ? me.value.id !== localActor().id : session !== uni.getStorageSync(tokenKey))
-      ) {
+      if (!currentSession()) {
         await refresh();
         throw new Error('登录身份已改变，请重新核对');
       }
@@ -191,16 +192,10 @@ export function useWork(job, load, preserveDraft) {
   }
   onShow(() => {
     // Native photo pickers hide and show the page. Never discard the pending receipt on return.
-    if (
-      me.value &&
-      preserveDraft?.() &&
-      local.value === preview() &&
-      (local.value ? me.value.id === localActor().id : session === uni.getStorageSync(tokenKey))
-    )
-      return;
+    if (me.value && preserveDraft?.() && currentSession()) return;
     refresh();
   });
-  return { me, busy, error, local, run, refresh };
+  return { me, busy, error, local, run, refresh, currentSession };
 }
 // UniApp rewrites direct API calls at compile time. Avoid passing its global object as a store.
 const cache = {

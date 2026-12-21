@@ -3,7 +3,7 @@
 const files = import.meta.glob('./*/*.js', { eager: true });
 const api = {};
 for (const [path, apiModule] of Object.entries(files)) {
-  const name = path.split('/').at(-1).replace(/\.js$/, '');
+  const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.js$/, '');
   Object.defineProperty(api, name, { enumerable: true, configurable: true, get: () => apiModule.default });
 }
 export default api;

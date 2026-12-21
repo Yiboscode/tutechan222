@@ -299,7 +299,7 @@ export function createWaterStore(storage, clock = Date.now) {
     return order;
   }
 
-  function orderTransition(state, id, action, actor) {
+  function orderTransition(state, id, action, actor, demoWallet) {
     const order = find(state.orders, id);
     requireThat(order, '未找到订单');
     if (['pay', 'cancel', 'receive'].includes(action)) {
@@ -307,6 +307,10 @@ export function createWaterStore(storage, clock = Date.now) {
       if (action === 'pay') {
         if (order.status === 'paid' || order.paidAt) return order;
         requireThat(order.status === 'pending_payment', '订单当前无法付款');
+        if (demoWallet !== undefined) {
+          requireThat(['wechat', 'alipay'].includes(demoWallet), '模拟支付方式无效');
+          order.demoWallet = demoWallet;
+        }
         order.status = 'paid';
         order.paidAt = clock();
         if (order.kind === 'ticket') {
@@ -509,8 +513,8 @@ export function createWaterStore(storage, clock = Date.now) {
     },
     customerOrders: (customer) =>
       read().orders.filter((item) => item.customer === customer).map(displayWaterTitle),
-    transition: (id, action, actor) =>
-      displayWaterTitle(transact((state) => orderTransition(state, id, action, actor))),
+    transition: (id, action, actor, demoWallet) =>
+      displayWaterTitle(transact((state) => orderTransition(state, id, action, actor, demoWallet))),
     deliveryOrders(selectedActor) {
       const account = staff(selectedActor);
       requireThat(['store', 'rider'].includes(account.role), '仅门店或送水员可查看配送');

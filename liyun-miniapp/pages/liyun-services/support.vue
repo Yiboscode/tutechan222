@@ -84,7 +84,7 @@ const relatedOrder = ref('');
 const scrollTarget = ref('');
 
 function scrollToReply() {
-  nextTick(() => { scrollTarget.value = messages.value.at(-1)?.id || ''; });
+  nextTick(() => { scrollTarget.value = messages.value[messages.value.length - 1]?.id || ''; });
 }
 
 onLoad((options) => {

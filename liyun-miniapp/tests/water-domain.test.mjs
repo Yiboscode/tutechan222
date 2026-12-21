@@ -15,6 +15,15 @@ const customer = 'test-customer';
 const outlet = domain.waterStores[0].id;
 const actor = (key) => domain.waterActors.find((item) => item.id === key);
 
+test('订水演示只记首次模拟渠道，重复确认和无效渠道不会改写记录', () => {
+  const store = domain.createWaterStore(storage());
+  const order = store.placeOrder({ customer, storeId: outlet, productId: 'water-125',
+    quantity: 1, address: '澧水社区模拟路101室', requestId: 'demo-water-wallet' });
+  assert.throws(() => store.transition(order.id, 'pay', customer, 'other'), /模拟支付方式无效/);
+  assert.equal(store.transition(order.id, 'pay', customer, 'alipay').demoWallet, 'alipay');
+  assert.equal(store.transition(order.id, 'pay', customer, 'wechat').demoWallet, 'alipay');
+});
+
 test('社区订单只能由对应门店交接、同城骑手接取，配送员送达后客户确认才累计赠水', () => {
   const store = domain.createWaterStore(storage());
   const input = {

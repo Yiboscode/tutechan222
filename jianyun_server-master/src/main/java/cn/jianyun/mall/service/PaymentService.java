@@ -77,17 +77,21 @@ public class PaymentService {
         }
         // Recover the original channel even after the browser cache is lost or the checkout expires.
         boolean startedAli = id != null && dao.latestAlipay(id, false) != null;
-        boolean startedWx = id != null && attempts.attempt("payment", id) != null;
+        var wxAttempt = id == null ? null : attempts.attempt("payment", id);
+        boolean startedWx = wxAttempt != null;
         String pending = startedWx ? "wechat" : startedAli ? "alipay" : null;
         if (order != null && (order.getExpiresAt() == null || order.getExpiresAt() <= now()))
             return new MethodsVo(List.of(), simulation(), pending);
         List<PaymentMethodVo> methods = new ArrayList<>();
         boolean confirmed = flag(db.settings().get("rules_confirmed"));
         var wxRoutes = channels.wechatRoutes();
-        if (confirmed && wechat.configured() && !channels.wechatProducts().isEmpty()
+        var wxProducts = channels.wechatProducts().stream()
+                .filter(mode -> !startedWx || "app".equals(mode) == WechatPaymentService.isAppPayment(wxAttempt))
+                .toList();
+        if (confirmed && wechat.configured() && !wxProducts.isEmpty()
                 && (order == null ? !wxRoutes.isEmpty() : order.getMerchantId() != null
                     && wxRoutes.containsKey(order.getMerchantId()) && !startedAli))
-            methods.add(new PaymentMethodVo("wechat", "微信支付", "real", null, channels.wechatProducts()));
+            methods.add(new PaymentMethodVo("wechat", "微信支付", "real", null, wxProducts));
 
         List<AlipayGateway> accounts = order == null ? alipay.accounts()
                 : java.util.stream.Stream.ofNullable(alipay.merchant(order.getMerchantId())).toList();
@@ -125,10 +129,17 @@ public class PaymentService {
             require(trade == null || (number.equals(trade.getOutTradeNo()) && "created".equals(trade.getStatus())
                             && trade.getAmountCents().equals(order.getTotalCents())),
                     "PAYMENT_CHANGED", "订单收款信息已变更，请联系商家核实", 409);
-            return new GatewayTrade(order, trade == null ? newTrade(order, "alipay", number, null) : trade, account);
+            // App signing is local. Do it before reserving the provider so a rejected launch leaves no new trade.
+            var app = "app".equals(product) ? account.app(order, number) : null;
+            return new GatewayTrade(order, trade == null ? newTrade(order, "alipay", number, null) : trade, account, app);
         });
         PaymentTrade trade = payment.trade();
         boolean sandbox = payment.account().sandbox();
+        if (payment.app() != null) {
+            return new AlipayTradeVo("alipay", "gateway", trade.getOutTradeNo(), trade.getAmountCents(), null,
+                    "付款后请返回应用核对订单状态", sandbox, null, null, null,
+                    "app", payment.order().getId(), payment.app().orderInfo(), payment.app().appId());
+        }
         if (!"precreate".equals(product)) {
             var form = payment.account().web(payment.order(), trade.getOutTradeNo(), product);
             return new AlipayTradeVo("alipay", "gateway", trade.getOutTradeNo(), trade.getAmountCents(), null,
@@ -140,7 +151,7 @@ public class PaymentService {
                 sandbox, qr, QrImage.dataUrl(qr), null);
     }
 
-    private record GatewayTrade(Order order, PaymentTrade trade, AlipayGateway account) {}
+    private record GatewayTrade(Order order, PaymentTrade trade, AlipayGateway account, AlipayGateway.AppOrder app) {}
 
     private AlipayGateway originalAccount(Order order, PaymentTrade trade) {
         AlipayGateway account = alipay.merchant(order.getMerchantId());

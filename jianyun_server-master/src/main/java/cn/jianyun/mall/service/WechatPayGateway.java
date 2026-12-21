@@ -1,8 +1,10 @@
 package cn.jianyun.mall.service;
 
 import cn.jianyun.mall.utils.Api;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -46,6 +48,7 @@ public class WechatPayGateway {
 
     public String merchantId() { return env("WECHATPAY_MCH_ID"); }
     public String appId() { return env("WECHATPAY_APP_ID"); }
+    public String androidAppId() { return env("WECHATPAY_ANDROID_APP_ID"); }
     public String origin() { return channels.origin(); }
 
     public boolean configured() {
@@ -178,10 +181,15 @@ public class WechatPayGateway {
     }
 
     public JsonNode query(String trade) {
-        return request("GET", "/v3/pay/transactions/out-trade-no/" + encode(trade) + "?mchid=" + encode(merchantId()), null);
+        return request("GET", "/v3/pay/transactions/out-trade-no/" + encode(trade) + "?mchid=" + encode(merchantId()),
+                null, trade);
     }
 
     public JsonNode request(String method, String path, Object body) {
+        return request(method, path, body, null);
+    }
+
+    private JsonNode request(String method, String path, Object body, String queriedTrade) {
         requireConfigured();
         try {
             String payload = body == null ? "" : json.writeValueAsString(body);
@@ -199,13 +207,9 @@ public class WechatPayGateway {
             }
             HttpResponse<byte[]> response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
             HttpHeaders hdr = response.headers();
-            verify(new MessageHeaders(header(hdr, "Wechatpay-Timestamp"), header(hdr, "Wechatpay-Nonce"),
-                    header(hdr, "Wechatpay-Signature"), header(hdr, "Wechatpay-Serial")), response.body());
-            require(response.statusCode() >= 200 && response.statusCode() < 300, "PAYMENT_PROVIDER",
-                    "支付服务暂未完成请求，请查询订单或稍后重试", 502);
-            JsonNode value = response.body().length == 0 ? json.createObjectNode() : json.readTree(response.body());
-            require(value != null && value.isObject(), "PAYMENT_PROVIDER", "支付服务返回了无法验证的数据", 502);
-            return value;
+            return verifiedResponse(new MessageHeaders(header(hdr, "Wechatpay-Timestamp"), header(hdr, "Wechatpay-Nonce"),
+                    header(hdr, "Wechatpay-Signature"), header(hdr, "Wechatpay-Serial")),
+                    response.statusCode(), response.body(), queriedTrade);
         } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
             throw new Api.Error("PAYMENT_PROVIDER", "支付服务返回了无法验证的数据", 502);
         } catch (InterruptedException exception) {
@@ -214,6 +218,28 @@ public class WechatPayGateway {
         } catch (IOException exception) {
             throw new Api.Error("PAYMENT_NETWORK", "支付服务连接失败，订单状态尚未改变", 502);
         }
+    }
+
+    JsonNode verifiedResponse(MessageHeaders headers, int status, byte[] body, String queriedTrade) throws IOException {
+        verify(headers, body);
+        // Only a direct APP order-number lookup can report an absent order. A missing node
+        // cannot be supplied by a normal JSON response, which must be an object below.
+        if (status == 404 && queriedTrade != null && queriedTrade.matches("A[0-9a-f]{31}")) {
+            JsonNode error = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(body);
+            if (error != null && "ORDER_NOT_EXIST".equals(error.path("code").textValue())) {
+                var fields = error.fieldNames();
+                while (fields.hasNext()) {
+                    require(List.of("code", "message", "detail").contains(fields.next()), "PAYMENT_PROVIDER",
+                            "支付查询返回了无法验证的数据", 502);
+                }
+                return MissingNode.getInstance();
+            }
+        }
+        require(status >= 200 && status < 300, "PAYMENT_PROVIDER", "支付服务暂未完成请求，请查询订单或稍后重试", 502);
+        JsonNode value = body.length == 0 ? json.createObjectNode() : json.readTree(body);
+        require(value != null && value.isObject(), "PAYMENT_PROVIDER", "支付服务返回了无法验证的数据", 502);
+        return value;
     }
 
     static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }

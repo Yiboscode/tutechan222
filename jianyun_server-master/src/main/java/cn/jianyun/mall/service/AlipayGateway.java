@@ -65,7 +65,14 @@ public class AlipayGateway {
     public String appId() { return env("APP_ID"); }
     private String seller() { return env("SELLER_ID"); }
     public boolean sandbox() { return SANDBOX.equals(endpoint()); }
-    public List<String> products() { return channels.products(prefix + "CHANNELS", "wap", "page", "precreate"); }
+    public List<String> products() {
+        // Only the configured company app may be launched from the Android client.
+        boolean app = "ALIPAY_".equals(prefix) && "1".equals(channels.value("MALL_ENABLE_ALIPAY_APP"))
+                && appId().matches("[0-9]{16}") && appId().equals(channels.value("MALL_ALIPAY_ANDROID_APP_ID"))
+                && channels.alipayRoutes().containsValue(prefix);
+        return app ? channels.products(prefix + "CHANNELS", "wap", "page", "precreate", "app")
+                   : channels.products(prefix + "CHANNELS", "wap", "page", "precreate");
+    }
 
     AlipayGateway merchant(String merchant) {
         String route = merchant == null ? null : channels.alipayRoutes().get(merchant);
@@ -192,6 +199,22 @@ public class AlipayGateway {
                 business, true, back));
     }
 
+    record AppOrder(String appId, String orderInfo) {}
+
+    AppOrder app(Order order, String trade) {
+        require(products().contains("app") && prefix.equals(channels.alipayRoutes().get(order.getMerchantId()))
+                        && tradeNumber(order).equals(trade),
+                "ALIPAY_PRODUCT", "当前商户或应用未开通支付宝 App 支付", 409);
+        require(order.getExpiresAt() != null && order.getExpiresAt() > now(), "ORDER_EXPIRED", "订单已过期", 409);
+        var business = new TreeMap<>(Map.of("out_trade_no", trade, "total_amount", yuan(order.getTotalCents()),
+                "subject", "澧沄臻品商城订单 " + order.getNumber(), "seller_id", seller(),
+                "time_expire", LocalDateTime.ofEpochSecond(order.getExpiresAt(), 0, CHINA).format(TIME),
+                "product_code", "QUICK_MSECURITY_PAY"));
+        var fields = signed(keys(), "alipay.trade.app.pay", business, true, null);
+        // Sign the original values first. Android passes this once-encoded string to the SDK unchanged.
+        return new AppOrder(fields.get("app_id"), encodedParams(fields));
+    }
+
     public String precreate(Order order, String trade) {
         require(products().contains("precreate"), "ALIPAY_PRODUCT", "此商户未开通当面付", 409);
         JsonNode response = call("alipay.trade.precreate", Map.of("out_trade_no", trade,
@@ -298,8 +321,7 @@ public class AlipayGateway {
         String content;
         try {
             Map<String,String> params = signed(keys, method, business, notify, null);
-            String form = params.entrySet().stream().map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
-                    .collect(Collectors.joining("&"));
+            String form = encodedParams(params);
             HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(URI.create(endpoint())).timeout(Duration.ofSeconds(15))
                     .header("Content-Type", "application/x-www-form-urlencoded;charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -338,6 +360,11 @@ public class AlipayGateway {
         } catch (IOException exception) {
             throw new Api.Error("ALIPAY_RESPONSE", "支付宝响应无法解析", 502);
         }
+    }
+
+    private static String encodedParams(Map<String, String> fields) {
+        return new TreeMap<>(fields).entrySet().stream()
+                .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue())).collect(Collectors.joining("&"));
     }
 
     private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
