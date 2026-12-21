@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { ref } from 'vue';
 import { customerPage, onlinePage, shoppingEntry } from '../pages/mall-mode.js';
+import { useDemoOrder } from '../pages/liyun-shared/demo-order.js';
 
 // Run the actual page setup functions with in-memory navigation and API responses.
 // Each import below creates a new page instance. No server or developer tools required.
@@ -93,6 +94,31 @@ after(() => {
   hook.deregister();
   delete globalThis.__onlineTest;
   delete globalThis.uni;
+});
+
+test('联网时旧订单、结算和订水入口丢弃演示订单号、地址及金额', () => {
+  const old = { id: 'DEMO-1', review: 1, logistics: 1, address: 'demo', amount: '0.01', payment: 'alipay' };
+  for (const [path, tab] of [[paths.detail, 'orders'], [paths.orders, 'orders'],
+    [paths.checkout, 'cart'], [paths.water, 'water']]) {
+    state.to = '';
+    go(path, old);
+    assert.equal(state.to, onlinePage(tab));
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('演示订单只在离线模式可用，弹窗期间切到联网模式会阻止后续模拟操作', () => {
+  storage.clear();
+  const { online, inDemo } = useDemoOrder();
+  assert.equal(online.value, false);
+  assert.equal(inDemo(), true);
+  go(paths.detail, { id: 'DEMO-1' });
+  assert.equal(state.to, paths.detail + '?id=DEMO-1');
+  storage.set('liyun.work.endpoint.v1', 'server');
+  assert.equal(inDemo(), false);
+  assert.equal(online.value, true);
+  assert.equal(useDemoOrder().online.value, true);
+  assert.equal(calls.length, 0);
 });
 
 test('联网分类、搜索与水票保留本页入口，只有明确的后端商品编号能打开详情', () => {

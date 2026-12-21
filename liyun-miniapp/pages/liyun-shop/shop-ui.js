@@ -72,6 +72,7 @@ export function go(path, params = {}) {
       case paths.water: destination = 'water'; break;
       case paths.cart:
       case paths.checkout: destination = 'cart'; break;
+      case paths.detail:
       case paths.orders: destination = 'orders'; break;
       case paths.addresses: destination = 'addresses'; break;
     }

@@ -1,5 +1,6 @@
 <template>
-  <view class="ly-page ly-reference orders-page">
+  <OnlineOrderEntry v-if="online" target="orders" />
+  <view v-else class="ly-page ly-reference orders-page">
     <view class="orders-toolbar">
       <view class="orders-search ly-row ly-gap">
         <uni-icons type="search" color="#63827b" size="19" />
@@ -37,7 +38,7 @@
       </view>
       <view class="ly-row order-actions">
         <button v-if="order.refund" class="ly-button ly-button-outline" @tap.stop="go(paths.aftersale, { id: order.id })">售后进度</button>
-        <button v-else-if="order.status === 'unpaid'" class="ly-button" @tap.stop="go(paths.detail, { id: order.id })">继续付款</button>
+        <button v-else-if="order.status === 'unpaid'" class="ly-button" @tap.stop="go(paths.detail, { id: order.id })">模拟付款</button>
         <button v-else-if="order.status === 'shipped'" class="ly-button ly-button-outline" @tap.stop="go(paths.detail, { id: order.id, logistics: 1 })">查看物流</button>
         <button v-else-if="order.status === 'review'" class="ly-button ly-button-outline" @tap.stop="go(paths.detail, { id: order.id, review: 1 })">去评价</button>
         <button v-else class="ly-button ly-button-outline" @tap.stop="go(paths.detail, { id: order.id })">订单详情</button>
@@ -52,7 +53,10 @@ import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { orderStatuses, priceText, REFERENCE_MEDIA, shop } from '@/mock/shop.js';
 import { dayLabel, go, paths } from '../shop-ui.js';
+import OnlineOrderEntry from '../../liyun-shared/OnlineOrderEntry.vue';
+import { useDemoOrder } from '../../liyun-shared/demo-order.js';
 
+const { online, inDemo } = useDemoOrder();
 const orders = ref([]);
 const query = ref('');
 const status = ref('');
@@ -71,7 +75,7 @@ onLoad((options) => {
   const value = aliases[options.status] || options.status || '';
   status.value = tabs.some((item) => item.key === value) ? value : '';
 });
-onShow(() => { orders.value = shop.orders(); });
+onShow(() => { if (inDemo()) orders.value = shop.orders(); });
 const visibleOrders = computed(() => {
   const key = query.value.trim().toLowerCase();
   return orders.value.filter((order) => {

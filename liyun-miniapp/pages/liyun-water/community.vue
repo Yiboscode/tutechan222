@@ -1,5 +1,6 @@
 <template>
-  <s-layout title="社区订水" :on-share-app-message="false">
+  <OnlineOrderEntry v-if="online" target="water" />
+  <s-layout v-else title="社区订水" :on-share-app-message="false">
     <view class="water-page">
       <view class="community-hero">
         <view class="water-stack">
@@ -185,6 +186,8 @@
   import { water, waterDate, waterMoney, waterOrderLabels, waterProducts } from '@/mock/water.js';
   import WaterBottle from './WaterBottle.vue';
   import WaterScope from './WaterScope.vue';
+  import OnlineOrderEntry from '../liyun-shared/OnlineOrderEntry.vue';
+  import { useDemoOrder } from '../liyun-shared/demo-order.js';
   import {
     grantWaterAuthorization,
     isWaterAuthorized,
@@ -196,6 +199,7 @@
     waterLink,
   } from './waterUi.js';
 
+  const { online, inDemo } = useDemoOrder();
   const {
     area,
     cities,
@@ -208,14 +212,14 @@
     selectCity,
     selectCommunity,
     selectStore,
-  } = useWaterArea();
+  } = useWaterArea(online.value ? {} : undefined);
   const address = ref(area.value.address);
   const location = ref(area.value.location || null);
   const accountAddress = ref('');
   const productId = ref(waterProducts[0].id);
   const quantity = ref(1);
   const orders = ref([]);
-  const progress = ref(water.giftProgress(waterCustomer()));
+  const progress = ref(online.value ? {} : water.giftProgress(waterCustomer()));
   const stockSnapshot = ref({});
   const feedback = ref('');
   const feedbackError = ref(false);
@@ -237,6 +241,7 @@
     },
   );
   onShow(() => {
+    if (!inDemo()) return;
     area.value = water.selection();
     accountAddress.value = savedWaterAddress();
     refresh();
@@ -304,7 +309,7 @@
     if (error && scrollToError) uni.showToast({ title: message, icon: 'none' });
   }
   async function submit(gift) {
-    if (pending) return;
+    if (!inDemo() || pending) return;
     pending = true;
     try {
       if (!isWaterAuthorized()) {
@@ -313,11 +318,12 @@
           '服务地址和订单使用本机模拟数据，仅保存在当前设备。',
           '同意并继续',
         );
-        if (!approved) return;
+        if (!approved || !inDemo()) return;
         grantWaterAuthorization();
       }
       if (gift && !(await waterConfirm('兑换赠水', '在当前服务门店扣减 1 桶库存并建立配送订单。')))
         return;
+      if (!inDemo()) return;
       const input = {
         customer: waterCustomer(),
         storeId: area.value.storeId,
@@ -340,12 +346,13 @@
   }
 
   async function transition(order, action) {
+    if (!inDemo()) return;
     const content = {
       pay: ['模拟支付', '确认模拟支付 ¥' + waterMoney(order.totalCents) + '，本次操作不会扣款。'],
       cancel: ['取消订单', '取消后，已预留的桶装水将释放。'],
       receive: ['确认收货', '确认已收到桶装水，订单将完成。'],
     };
-    if (!(await waterConfirm(...content[action]))) return;
+    if (!(await waterConfirm(...content[action])) || !inDemo()) return;
     try {
       water.transition(order.id, action, waterCustomer());
       refresh();

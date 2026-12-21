@@ -1,5 +1,6 @@
 <template>
-  <view class="ly-page ly-reference ly-with-dock">
+  <OnlineOrderEntry v-if="online" target="cart" />
+  <view v-else class="ly-page ly-reference ly-with-dock">
     <template v-if="draft">
       <view v-if="needsAddress" class="ly-card checkout-address ly-between ly-gap" @tap="go(paths.addresses, { select: 1 })">
         <view class="ly-icon"><uni-icons type="location" size="21" color="#0a7666" /></view>
@@ -59,7 +60,7 @@
       <view class="ly-dock ly-row ly-gap">
         <view class="ly-grow"><text class="ly-muted">共 {{ draft.count }} 件</text><view class="ly-price"><text class="ly-yuan">¥</text>{{ priceText(draft.amount) }}</view></view>
         <button class="ly-button ly-button-outline" :disabled="busy" @tap="submit(false)">稍后付款</button>
-        <button class="ly-button" :disabled="busy" @tap="submit(true)">确认支付</button>
+        <button class="ly-button" :disabled="busy" @tap="submit(true)">模拟支付</button>
       </view>
     </template>
     <SEmpty v-else text="暂无待结算商品" icon="/static/order-empty.png" show-action action-text="返回购物车" @clickAction="go(paths.cart)" />
@@ -75,10 +76,13 @@ import { priceText, shop } from '@/mock/shop.js';
 import { availableWaterCards, checkoutWaterCustomer, defaultWaterCardStore, payableShop, waterStores } from '@/mock/shop-pay.js';
 import { authorizeShop, go, paths, shopAuthorized, toast } from '../shop-ui.js';
 import AuthSheet from '../components/AuthSheet.vue';
+import OnlineOrderEntry from '../../liyun-shared/OnlineOrderEntry.vue';
+import { useDemoOrder } from '../../liyun-shared/demo-order.js';
 
+const { online, inDemo } = useDemoOrder();
 const channels = [
-  { id: 'wechat', label: '微信支付', mark: '微' },
-  { id: 'alipay', label: '支付宝支付', mark: '支' },
+  { id: 'wechat', label: '微信支付（模拟）', mark: '微' },
+  { id: 'alipay', label: '支付宝支付（模拟）', mark: '支' },
 ];
 const draft = ref(null);
 const address = ref(null);
@@ -86,7 +90,7 @@ const note = ref('');
 const payment = ref('wechat');
 const authOpen = ref(false);
 const busy = ref(false);
-const currentStore = defaultWaterCardStore();
+const currentStore = online.value ? null : defaultWaterCardStore();
 const storeIndex = ref(Math.max(0, waterStores.findIndex((store) => store.id === currentStore?.id)));
 const selectedStore = computed(() => waterStores[storeIndex.value]);
 const hasCards = computed(() => draft.value?.lines.some((line) => line.type === 'water_card'));
@@ -95,21 +99,26 @@ const stockByCard = computed(() => Object.fromEntries((draft.value?.lines || [])
   .filter((line) => line.type === 'water_card')
   .map((line) => [line.id, availableWaterCards(selectedStore.value?.id, line.id)])));
 onLoad((options) => {
+  if (!inDemo()) return;
   const saved = shop.draft();
   if (saved && saved.id === String(options.id || '')) {
     draft.value = saved;
     authOpen.value = !shopAuthorized();
   }
 });
-onShow(() => { address.value = uni.getStorageSync('liyun:selected-address') || null; });
+onShow(() => {
+  if (!inDemo()) return;
+  address.value = uni.getStorageSync('liyun:selected-address') || null;
+});
 
 function login() {
+  if (!inDemo()) return;
   authorizeShop();
   authOpen.value = false;
   toast('本机授权完成');
 }
 function submit(payNow) {
-  if (!draft.value || busy.value) return;
+  if (!inDemo() || !draft.value || busy.value) return;
   if (!shopAuthorized()) { authOpen.value = true; return; }
   try {
     busy.value = true;

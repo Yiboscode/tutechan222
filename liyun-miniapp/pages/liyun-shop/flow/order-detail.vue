@@ -1,5 +1,6 @@
 <template>
-  <view class="ly-page ly-reference ly-with-dock">
+  <OnlineOrderEntry v-if="online" target="orders" />
+  <view v-else class="ly-page ly-reference ly-with-dock">
     <template v-if="order">
       <view class="order-hero">
         <view class="order-hero-status">{{ order.refund ? '售后处理中' : orderStatuses[order.status] }}</view>
@@ -54,7 +55,7 @@
       <view class="ly-dock ly-row ly-gap detail-dock">
         <button class="ly-button ly-button-light" @tap="go(paths.orders)">全部订单</button>
         <button v-if="order.status === 'unpaid'" class="ly-button ly-button-outline" @tap="cancel">取消订单</button>
-        <button v-if="order.status === 'unpaid'" class="ly-button" @tap="pay">继续付款</button>
+        <button v-if="order.status === 'unpaid'" class="ly-button" @tap="pay">模拟付款</button>
         <button v-if="order.refund" class="ly-button ly-button-outline" @tap="go(paths.aftersale, { id })">售后进度</button>
         <button v-else-if="order.payment && onlyWaterCards" class="ly-button ly-button-outline" @tap="go(paths.tickets, { tab: 'mine' })">申请水卡退款</button>
         <button v-else-if="order.payment" class="ly-button ly-button-outline" @tap="go(paths.aftersale, { id })">申请售后</button>
@@ -87,7 +88,10 @@ import { onLoad, onShow } from '@dcloudio/uni-app';
 import { orderStatuses, priceText, shop } from '@/mock/shop.js';
 import { payableShop } from '@/mock/shop-pay.js';
 import { dayLabel, go, paths, toast } from '../shop-ui.js';
+import OnlineOrderEntry from '../../liyun-shared/OnlineOrderEntry.vue';
+import { useDemoOrder } from '../../liyun-shared/demo-order.js';
 
+const { online, inDemo } = useDemoOrder();
 const id = ref('');
 const order = ref(null);
 const reviewOpen = ref(false);
@@ -97,8 +101,9 @@ const onlyWaterCards = computed(() => order.value?.lines.every((line) => line.ty
 const history = computed(() => [...(order.value?.history || [])].reverse());
 const latest = computed(() => history.value[0]);
 
-function reload() { order.value = shop.order(id.value) || null; }
+function reload() { if (inDemo()) order.value = shop.order(id.value) || null; }
 onLoad((options) => {
+  if (!inDemo()) return;
   id.value = String(options.id || '');
   reload();
   if (options.logistics) nextTick(() => uni.pageScrollTo({ selector: '#order-logistics', duration: 220 }));
@@ -106,10 +111,12 @@ onLoad((options) => {
 });
 onShow(reload);
 function act(action, payload) {
+  if (!inDemo()) return false;
   try { order.value = payableShop.transition(id.value, action, payload); return true; } catch (error) { toast(error); return false; }
 }
 function copyId() { uni.setClipboardData({ data: id.value }); }
 function pay() {
+  if (!inDemo()) return;
   uni.showActionSheet({
     itemList: ['微信支付（模拟）', '支付宝支付（模拟）'],
     success(result) {

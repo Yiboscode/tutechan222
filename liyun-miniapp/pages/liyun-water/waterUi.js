@@ -23,8 +23,8 @@ export const waterConfirm = (title, content, confirmText = '确认') =>
     });
   });
 
-export function useWaterArea() {
-  const area = ref(water.selection());
+export function useWaterArea(initial = water.selection()) {
+  const area = ref(initial);
   const communities = computed(() =>
     waterCommunities.filter((item) => item.cityId === area.value.cityId),
   );
