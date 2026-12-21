@@ -216,13 +216,48 @@ public class AlipayGateway {
     }
 
     public String refund(String trade, String originalReference, long amount, String requestNumber, String reason) {
+        return submitRefund(trade, originalReference, amount, requestNumber, reason,
+                (method, body) -> call(method, body, false));
+    }
+
+    static String submitRefund(String trade, String originalReference, long amount, String requestNumber, String reason,
+                               java.util.function.BiFunction<String, Map<String, String>, JsonNode> invoke) {
+        require(trade != null && !trade.isBlank() && originalReference != null && !originalReference.isBlank()
+                && requestNumber != null && !requestNumber.isBlank() && amount > 0,
+                "ALIPAY_REFUND", "原支付信息、退款请求号或金额无效", 409);
         String limitedReason = reason.substring(0, reason.offsetByCodePoints(0, Math.min(80, reason.codePointCount(0, reason.length()))));
-        JsonNode response = call("alipay.trade.refund", Map.of("out_trade_no", trade, "refund_amount", yuan(amount),
-                "out_request_no", requestNumber, "refund_reason", limitedReason), false);
+        JsonNode response = invoke.apply("alipay.trade.refund", Map.of("out_trade_no", trade, "refund_amount", yuan(amount),
+                "out_request_no", requestNumber, "refund_reason", limitedReason));
         require(success(response), "ALIPAY_REFUND", "支付宝退款未成功：" + message(response), 502);
-        require(trade.equals(string(response, "out_trade_no")) && originalReference != null
-                && originalReference.equals(string(response, "trade_no")), "ALIPAY_REFUND", "支付宝退款响应订单号不一致", 502);
-        return response.path("trade_no").asText("") + ":" + requestNumber;
+        require(trade.equals(string(response, "out_trade_no")) && originalReference.equals(string(response, "trade_no"))
+                && (!response.has("out_request_no") || requestNumber.equals(string(response, "out_request_no"))),
+                "ALIPAY_REFUND", "支付宝退款响应订单号或退款请求号不一致", 502);
+
+        String change = string(response, "fund_change");
+        if ("Y".equals(change)) {
+            // refund_fee is cumulative. Only the query identifies an individual partial refund.
+            long cumulative = refundCents(response, "refund_fee");
+            require(cumulative >= amount, "ALIPAY_REFUND", "支付宝累计退款金额不足", 502);
+            if (cumulative == amount) return originalReference + ":" + requestNumber;
+        } else {
+            require(!response.hasNonNull("fund_change") || "N".equals(change) || "".equals(change),
+                    "ALIPAY_REFUND", "支付宝退款资金状态未知", 502);
+        }
+        // An inconclusive or premature query throws. The outbox retains the original number and amount for retry.
+        JsonNode result = invoke.apply("alipay.trade.fastpay.refund.query",
+                Map.of("out_trade_no", trade, "out_request_no", requestNumber));
+        require(success(result) && "REFUND_SUCCESS".equals(string(result, "refund_status"))
+                        && trade.equals(string(result, "out_trade_no")) && originalReference.equals(string(result, "trade_no"))
+                        && requestNumber.equals(string(result, "out_request_no")) && refundCents(result, "refund_amount") == amount,
+                "ALIPAY_REFUND", "支付宝未确认本次退款的交易、请求号与金额", 502);
+        return originalReference + ":" + requestNumber;
+    }
+
+    private static long refundCents(JsonNode response, String field) {
+        String value = string(response, field);
+        require(value != null && value.matches("[0-9]{1,14}(\\.[0-9]{1,2})?"),
+                "ALIPAY_REFUND", "支付宝退款金额缺失或格式错误", 502);
+        return new java.math.BigDecimal(value).movePointRight(2).longValueExact();
     }
 
     public record Notice(String orderNumber, String reference, String amount, String state) {

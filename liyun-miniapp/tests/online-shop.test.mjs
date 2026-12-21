@@ -27,6 +27,7 @@ globalThis.__onlineTest = {
   onUnload: () => {},
   onShow: () => {},
   preview: () => !storage.has('liyun.work.endpoint.v1'),
+  toast: (message) => { state.notice = message; },
   identity: async () => state.member,
   openPage: (url) => { state.to = url; },
   useWork: (_job, load) => {
@@ -39,6 +40,7 @@ globalThis.__onlineTest = {
   },
   request: async (url, body) => {
     calls.push({ url, body });
+    if (state.checkout) return state.checkout(url, body);
     if (url.startsWith('/catalog/products/')) return state.fetchDetail();
     if (url.startsWith('/catalog/products?')) return { items: [item], total: 1 };
     if (url.startsWith('/communities?')) return { items: [] };
@@ -57,8 +59,8 @@ const hook = registerHooks({
     if (name === '@dcloudio/uni-app')
       return stub('export const { onLoad, onShow, onHide, onUnload } = globalThis.__onlineTest');
     if (name === './work.js')
-      return stub(`export const { preview, request, useWork, identity, openPage } = globalThis.__onlineTest;
-        export const configured = 'https://example.test/mall-api', path = encodeURIComponent, toast = () => {},
+      return stub(`export const { preview, request, useWork, identity, openPage, toast } = globalThis.__onlineTest;
+        export const configured = 'https://example.test/mall-api', path = encodeURIComponent,
           root = '/pages/liyun-work/', confirm = null, signOut = null, forgetSession = null, queueCounts = null,
           enter = null, listApplications = null, connect = null, canConnect = false, login = null;`);
     if (name === '@/mock/shop.js') return stub('export const shop = {}');
@@ -70,7 +72,7 @@ const hook = registerHooks({
     const setup = readFileSync(new URL(url), 'utf8').split('<script setup>')[1].split('</script>')[0];
     const fields = url.includes('index.vue?') ? 'refresh, shop' :
       'refresh, tab, list, drawer, product, query, photos, reviews, photoFailed, itemPicture, showProduct, retryProduct, ' +
-      'detailError, detailLoading, detailQuantity, remaining, add, quote, close';
+      'detailError, detailLoading, detailQuantity, remaining, add, quote, place, order, cart, more, close';
     return { shortCircuit: true, format: 'module', source: setup + '\nexport { ' + fields + ' }' };
   },
 });
@@ -85,7 +87,7 @@ beforeEach(() => {
   storage.clear();
   storage.set('liyun.work.endpoint.v1', 'server');
   calls.length = 0;
-  Object.assign(state, { member, cart: [], to: '', switched: '', fetchDetail: () => item });
+  Object.assign(state, { member, cart: [], to: '', switched: '', fetchDetail: () => item, checkout: null, notice: '' });
 });
 after(() => {
   hook.deregister();
@@ -187,6 +189,128 @@ test('购物车结算使用服务端购物车数量，不携带离线草稿或�
   assert.equal(view.drawer.value, 'quote');
   assert.equal(calls.at(-1).body.from_cart, true);
   assert.deepEqual(calls.at(-1).body.items, [{ product_id: item.id, quantity: 3 }]);
+});
+
+const pending = { id: 'o_1', user_id: member.id, total_cents: 1234, status: 'pending_payment' };
+async function checkout({ orders = [pending], readOrders, readCart, readMethods, submit } = {}) {
+  state.cart = [{ ...item, quantity: 2 }];
+  const view = await page('customer', { tab: 'cart' });
+  view.quote();
+  await state.action;
+  assert.equal(view.drawer.value, 'quote');
+  calls.length = 0;
+  state.checkout = (url, body) => {
+    if (url === '/orders') return submit ? submit(body) : { orders };
+    if (url.startsWith('/orders?')) return readOrders ? readOrders() : { items: orders, total: orders.length };
+    if (url === '/cart') return readCart ? readCart() : { items: [] };
+    if (url === '/work/inbox') return [];
+    if (url === '/payments/methods?orderId=o_1') return readMethods ? readMethods() : { methods: [] };
+    throw new Error('Unexpected request ' + url);
+  };
+  return view;
+}
+const unavailable = () => { throw new Error('读取失败'); };
+
+test('支付方式加载失败时保留已创建订单，提示在订单列表重试付款', async () => {
+  const view = await checkout({ readMethods: unavailable, readOrders: unavailable });
+  view.place();
+  await state.action;
+  assert.equal(view.drawer.value, '');
+  assert.equal(view.tab.value, 'orders');
+  assert.deepEqual(view.list.value, [pending]);
+  assert.match(state.notice, /订单已创建.*重试付款/);
+  assert.deepEqual(calls.filter(({ body }) => body).map(({ url }) => url), ['/orders']);
+});
+
+test('收银台登录失效仍由会话处理，不吞掉鉴权错误', async () => {
+  const view = await checkout({ readMethods: () => { throw Object.assign(new Error('登录失效'), { status: 401 }); } });
+  view.place();
+  await assert.rejects(state.action, /登录失效/);
+  assert.equal(view.drawer.value, '');
+  assert.equal(state.notice, '');
+});
+
+test('提交成功即按后端金额打开收银台，不等待订单列表和购物车返回，不自动付款', async () => {
+  const list = Promise.withResolvers();
+  const cart = Promise.withResolvers();
+  const view = await checkout({ readOrders: () => list.promise, readCart: () => cart.promise });
+  view.place();
+  await tick();
+  assert.equal(view.drawer.value, 'pay');
+  assert.deepEqual(view.order.value, pending);
+  list.resolve({ items: [pending, { ...pending, id: 'earlier' }], total: 2 });
+  cart.resolve({ items: [{ id: 'added-later' }] });
+  await state.action;
+  assert.equal(view.list.value.length, 2);
+  assert.equal(view.cart.value.items[0].id, 'added-later');
+  assert.equal(state.notice, '');
+  assert.deepEqual(calls.filter(({ body }) => body).map(({ url }) => url), ['/orders']);
+});
+
+for (const [source, options] of [
+  ['订单列表', { readOrders: unavailable }],
+  ['购物车', { readCart: unavailable }],
+  ['订单列表及购物车', { readOrders: unavailable, readCart: unavailable }],
+]) {
+  test(source + '刷新失败仍可付款，已结算购物车不重复提交', async () => {
+    const view = await checkout(options);
+    view.place();
+    await state.action;
+    assert.equal(view.tab.value, 'orders');
+    assert.deepEqual(view.list.value, [pending]);
+    assert.equal(view.drawer.value, 'pay');
+    assert.deepEqual(view.order.value, pending);
+    assert.deepEqual(view.cart.value.items, []);
+    assert.match(state.notice, /订单已创建/);
+    view.place();
+    await state.action;
+    assert.equal(calls.filter(({ url }) => url === '/orders').length, 1);
+  });
+}
+
+test('多商家拆单在刷新失败后仍展示所有后端订单，不擅自选择其中一笔付款', async () => {
+  const orders = [pending, { ...pending, id: 'o_2', total_cents: 789 }];
+  const view = await checkout({ orders, readOrders: unavailable, readCart: unavailable });
+  view.place();
+  await state.action;
+  assert.equal(view.tab.value, 'orders');
+  assert.deepEqual(view.list.value, orders);
+  assert.equal(view.more.value, false);
+  assert.equal(view.drawer.value, '');
+  assert.match(state.notice, /分别支付/);
+  assert.ok(!calls.some(({ url }) => url.includes('payment')));
+});
+
+test('幂等重试拿到非待付款订单时保持后端状态，不再次打开收银台', async () => {
+  const orders = [{ ...pending, status: 'cancelled' }];
+  const view = await checkout({ orders, readOrders: unavailable });
+  view.place();
+  await state.action;
+  assert.deepEqual(view.list.value, orders);
+  assert.equal(view.drawer.value, '');
+  assert.ok(!calls.some(({ url }) => url.includes('payment')));
+});
+
+test('下单请求超时不进入付款，重试保留相同的服务端报价与幂等键', async () => {
+  let attempts = 0;
+  const view = await checkout({ submit: () => {
+    if (!attempts++) throw new Error('下单请求超时');
+    return { orders: [pending] };
+  } });
+  view.place();
+  await assert.rejects(state.action, /下单请求超时/);
+  assert.equal(view.drawer.value, 'quote');
+  assert.equal(view.tab.value, 'cart');
+  assert.equal(view.cart.value.items.length, 1);
+  assert.deepEqual(calls.map(({ url }) => url), ['/orders']);
+  view.place();
+  await state.action;
+  const submissions = calls.filter(({ url }) => url === '/orders');
+  assert.equal(submissions.length, 2);
+  assert.ok(submissions[0].body.idempotency_key);
+  assert.equal(submissions[0].body.quote_hash, 'estimate');
+  assert.deepEqual(submissions[0].body, submissions[1].body);
+  assert.equal(view.drawer.value, 'pay');
 });
 
 test('订水仅将当前可供的目标水品置顶，不改变普通订水、水票或其他会员看到的顺序', async () => {

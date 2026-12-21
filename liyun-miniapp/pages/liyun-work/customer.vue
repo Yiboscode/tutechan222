@@ -401,7 +401,9 @@
     ? retryPayments(available.value, checking.value, order.value.provider_state)
     : available.value);
   async function cashier(row) {
+    const current = loadSequence;
     const info = await request('/payments/methods?orderId=' + path(row.id));
+    if (current !== loadSequence) return;
     available.value = allowedPayments({
       payment_methods: info.methods, payments: true, sandbox: info.simulation && caps.value.sandbox,
     }, client);
@@ -713,6 +715,8 @@
   function place() {
     run(async (person) => {
       if (!receipt) return;
+      const current = loadSequence;
+      const fromCart = receipt.from_cart;
       let result;
       try {
         result = await request(checkoutPath[kind.value], receipt);
@@ -724,14 +728,38 @@
         }
         throw e;
       }
+      if (current !== loadSequence) return;
       close();
-      // The order already exists even if either follow-up read fails.
-      await showTab('orders', person);
-      cart.value = await request('/cart');
-      if (result.orders.length === 1) {
-        order.value = list.value.find((o) => o.id === result.orders[0].id) || result.orders[0];
-        if (order.value.status === 'pending_payment') await cashier(order.value);
-      } else toast('订单已按商家拆分，请分别支付');
+      // The checkout response is authoritative even if a subsequent read fails.
+      const created = result.orders;
+      tab.value = 'orders';
+      list.value = created;
+      more.value = false;
+      messages.value = [];
+      quantities.value = {};
+      if (fromCart) cart.value = { items: [] };
+      let incomplete = false;
+      let cashierUnavailable = false;
+      function refreshFailed(error) {
+        if (error?.status === 401 || error?.code === 'STALE') throw error;
+        incomplete = true;
+      }
+      await Promise.all([
+        showTab('orders', person).catch(refreshFailed),
+        request('/cart').then((next) => {
+          if (current === loadSequence) cart.value = next;
+        }, refreshFailed),
+        created.length === 1 && created[0].status === 'pending_payment'
+          ? cashier(created[0]).catch((error) => {
+              refreshFailed(error);
+              cashierUnavailable = true;
+            })
+          : null,
+      ]);
+      if (current !== loadSequence) return;
+      if (created.length > 1) toast('订单已按商家拆分，请分别支付');
+      else if (cashierUnavailable) toast('订单已创建，请在订单列表重试付款');
+      else if (incomplete) toast('订单已创建，部分信息未刷新，请勿重复下单');
     });
   }
   function redeem() {

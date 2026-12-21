@@ -108,6 +108,46 @@ def reconcilable(api, before, since):
     return {row[1] for row in api.query(sql, (before, since, 20))}
 
 
+def one_cent_checkout(api, accounts, buyer):
+    # Only price a synthetic SKU in the disposable test database. The normal checkout
+    # calculates the total. Do not override an order amount or submit a gateway form.
+    assert api.base.name.startswith("liyun-isolated-") and api.scalar("SELECT DATABASE()") == "mall_test"
+    assert api.env["MALL_MYSQL_HOST"] == "127.0.0.1" and api.env["SPRING_PROFILES_ACTIVE"] == "test"
+    price = api.scalar("SELECT price_cents FROM products WHERE id=%s", (api.goods,))
+    try:
+        api.query("UPDATE products SET price_cents=1 WHERE id=%s", (api.goods,))
+        cart = goods(api, "local-one-cent-page-001")
+        order = api.call("/orders", buyer, cart)["orders"][0]
+        assert api.call("/orders", buyer, cart)["orders"][0]["id"] == order["id"]
+    finally:
+        api.query("UPDATE products SET price_cents=%s WHERE id=%s", (price, api.goods))
+    path = "/orders/" + order["id"]
+    order = api.call(path, buyer)
+    assert order["total_cents"] == 1 and order["status"] == "pending_payment"
+    issuer = accounts[order["merchant_id"]]
+    start = path + "/payment/alipay"
+    receipt = api.call(start, buyer, {"channel": "page"})
+    assert receipt["sandbox"] and receipt["amount_cents"] == 1 and receipt["form"]["action"] == ALIPAY_TEST
+    params = receipt["form"]["fields"].copy()
+    issuer[2].verify(base64.b64decode(params.pop("sign")), message(params), padding.PKCS1v15(), hashes.SHA256())
+    biz = json.loads(params["biz_content"])
+    assert params["app_id"] == issuer[0] and params["method"] == "alipay.trade.page.pay"
+    assert biz["out_trade_no"] == receipt["trade_no"] and biz["total_amount"] == "0.01"
+    assert api.call(start, buyer, {"channel": "page"})["trade_no"] == receipt["trade_no"]
+    for wrong in ("0.00", "0.02", "0.001"):
+        assert callback(api, receipt, issuer, wrong)[0] == 400
+    assert api.call(path, buyer)["status"] == "pending_payment"
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        replies = list(pool.map(lambda _: callback(api, receipt, issuer, "0.01"), range(12)))
+    assert set(replies) == {(200, "success")}
+    paid = api.call(start + "/refresh", buyer, {})
+    assert paid["status"] == "paid" and paid["paid_cents"] == 1 and paid["payment_provider"] == "alipay"
+    assert api.query("SELECT COUNT(*),MIN(amount_cents),MAX(amount_cents) FROM ledgers WHERE event_key=%s",
+                     ("payment:" + order["id"],))[0] == (2, -1, 1)
+    api.passed("Local CNY 0.01 PAGE: one order, verified signed form, three incorrect amounts rejected, "
+               "12 signed notifications, one balanced payment. No gateway submission.")
+
+
 def run(api):
     buyer = "demo_user"
     body = goods(api, "check-routing-0001")
@@ -184,6 +224,7 @@ def run(api):
         assert api.query("SELECT COUNT(*),SUM(amount_cents) FROM ledgers WHERE event_key=%s",
                          ("payment:" + late["id"],))[0] == (2, 0)
         api.passed("Cancelled transaction: 12 signed late notifications produced one refund job and one balanced ledger")
+        one_cent_checkout(api, accounts, buyer)
 
 
 if __name__ == "__main__":
