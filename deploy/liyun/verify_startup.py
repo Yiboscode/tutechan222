@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 from ip_harness import BrowserProbe, client_target
 from verify_mobile import ready_images
 
-HOME = "/static/liyun/reference-home/take-zhangjiajie.jpg"
+HOME = "/static/liyun/reference-account/promote-hills.jpg"
 SHOP = "/pages/liyun-shop/flow/static/specialty-home/zhangjiajie.jpg"
 PROBE = """() => ({
     parsed: performance.getEntriesByType("navigation")[0].domInteractive,

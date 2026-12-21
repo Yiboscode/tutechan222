@@ -108,14 +108,19 @@ def run(browser, width, height, folder):
             assert "演示" not in text and "登录同站业务后台" not in text
             assert "加载失败" not in text and "登录服务" not in text
             assert not app.evaluate("Array.from(document.images).some(i=>i.src && !i.naturalWidth)")
-            if not i:
+            entry = buttons.nth(i).text_content()
+            if i == 0:
+                assert entry == "商城首页"
+                expect(one(app, ".entry-water")).to_be_visible()
+                expect(one(app, ".entry-tickets")).to_be_visible()
+            if entry == "我要推广":
                 all_codes(page, app, folder)
-            elif i == 1:
+            elif entry == "推广明细":
                 visible(app, "我的客户").click()
                 expect(visible(app, "周晓雨")).to_be_visible()
                 visible(app, "直属团队").click()
                 expect(visible(app, "宋嘉禾")).to_be_visible()
-            elif i == 2:
+            elif entry == "商城首页":
                 mascot = one(app, "uni-tabbar .uni-tabbar__icon:has(img[src*='discover-mascot'])")
                 expect(mascot).to_have_css("width", "54px")
         assert not failures, failures[:4]

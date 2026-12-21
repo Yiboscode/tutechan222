@@ -74,7 +74,7 @@ class Capture:
     self.g='订水首页'
     self.go('home','.billboard')
     self.shot('订水和特产入口')
-    for i,t in [(1,'好水直达'),(2,'探秘八大公山')]:
+    for i,t in [(1,'会员专享礼'),(2,'探秘水源')]:
         self.click('.hero-dot',i)
         self.shot('轮播切换 · '+t,'页面',740)
     self.scroll('.home-water-entry')

@@ -10,8 +10,9 @@
     {
       "path": "pages/liyun-shop/home",
       "style": {
-        "navigationBarTitleText": "首页",
-        "navigationBarBackgroundColor": "#FFFFFF"
+        "navigationBarTitleText": "澧沄臻品",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#DBF5EB"
       }
     },
     {

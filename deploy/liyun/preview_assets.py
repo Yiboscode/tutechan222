@@ -10,7 +10,7 @@ SCRIPT = re.compile(r'<script type="module" crossorigin src="(/assets/index-[A-Z
 
 
 HEROES = {
-    "pages-liyun-shop-home": "/static/liyun/reference-home/take-zhangjiajie.jpg",
+    "pages-liyun-shop-home": "/static/liyun/reference-account/promote-hills.jpg",
     "pages-liyun-shop-flow-specialties": "/pages/liyun-shop/flow/static/specialty-home/zhangjiajie.jpg",
 }
 
