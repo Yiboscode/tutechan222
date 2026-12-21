@@ -60,12 +60,25 @@ export function useShopCheckout() {
 }
 
 export function go(path, params = {}) {
-  if(liveMall()){
-    const destination=path===paths.specialties?'goods':path===paths.water?'water':path===paths.tickets?'ticket':
-      path===paths.cart?'cart':path===paths.orders?'orders':path===paths.addresses?'addresses':
-      path===paths.product||path===paths.checkout||path===paths.search||path===paths.catalog?
-        (params.category?.includes('水')||/^(barrel|bottle)/.test(params.id)?'water':'goods'):null;
-    if(destination){uni.navigateTo({url:onlinePage(destination)});return;}
+  if (liveMall()) {
+    let destination;
+    switch (path) {
+      case paths.specialties: destination = 'goods'; break;
+      case paths.product:
+      case paths.reviews:
+        destination = !params.productId && !params.query &&
+          (params.category?.includes('水') || /^(barrel|bottle)/.test(params.id)) ? 'water' : 'goods';
+        break;
+      case paths.water: destination = 'water'; break;
+      case paths.cart:
+      case paths.checkout: destination = 'cart'; break;
+      case paths.orders: destination = 'orders'; break;
+      case paths.addresses: destination = 'addresses'; break;
+    }
+    if (destination) {
+      uni.navigateTo({ url: onlinePage(destination, params) });
+      return;
+    }
   }
   if (tabs.includes(path)) {
     if (path === paths.catalog && Object.keys(params).length) uni.setStorageSync(CATALOG_KEY, params);

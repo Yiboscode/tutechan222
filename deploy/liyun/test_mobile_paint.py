@@ -3,7 +3,28 @@ from io import BytesIO
 
 from PIL import Image
 
-from verify_mobile import check_paint
+from verify_mobile import MERCHANT_APPLY, MEMBER_REQUIRED, check_paint, check_preview_text, definitions
+
+
+class PreviewRoutesTest(unittest.TestCase):
+    prompt = MEMBER_REQUIRED + "\n岗位工作台\n重新加载"
+
+    def test_existing_screens_and_member_application_are_registered(self):
+        pages = definitions()
+        self.assertGreaterEqual(len(pages.keys() - {MERCHANT_APPLY}), 37)
+        self.assertEqual(pages[MERCHANT_APPLY], "商家入驻")
+        check_preview_text(MERCHANT_APPLY, self.prompt)
+
+    def test_only_the_member_application_may_show_the_gate(self):
+        for path in definitions().keys() - {MERCHANT_APPLY}:
+            with self.subTest(path=path), self.assertRaises(AssertionError):
+                check_preview_text(path, self.prompt)
+
+    def test_incomplete_or_functional_merchant_screen_fails_offline(self):
+        for text in ("正在读取岗位信息", MEMBER_REQUIRED, "我的入驻申请", self.prompt + "新建申请",
+                     self.prompt + "提交补件", self.prompt + "加载失败", self.prompt + "当前账号未开通此岗位"):
+            with self.subTest(text=text), self.assertRaises(AssertionError):
+                check_preview_text(MERCHANT_APPLY, text)
 
 
 class MediaTest(unittest.TestCase):

@@ -203,7 +203,7 @@
             { name: '我的订单', icon: 'list', url: onlinePage('orders') },
             { name: '土特产商城', icon: 'shop', url: onlinePage('goods') },
             { name: '社区订水', icon: 'home', url: onlinePage('water') },
-            { name: '水票水卡', icon: 'wallet', url: onlinePage('ticket') },
+            { name: '水票水卡', icon: 'wallet', url: TICKETS },
             { name: '收货地址', icon: 'location', url: onlinePage('addresses') },
             { name: '商家入驻', icon: 'shop', url: '/pages/liyun-work/merchant-apply' },
           ]

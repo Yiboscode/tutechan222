@@ -36,11 +36,18 @@ def prepare_copy(root: Path, release: Path, folder: Path, use_project_id: bool) 
     # Prefix calls instead of individual literal keys, so computed session names also stay isolated.
     prefix = "qa:" + temp_name + ":"
     pattern = re.compile(r'(\.(?:get|set|remove)StorageSync\()(?=[a-zA-Z0-9_$.:"-]+[,)])')
+    # The compiled payment helper derives a key from two identifiers (buyer and order).
+    payment_key = re.compile(
+        r'(\.(?:set|remove)StorageSync\()(?=[\w$]+\([\w$.]+,[\w$.]+\)[,)])'
+    )
     count = 0
     for js in folder.rglob("*.js"):
         source = js.read_text(encoding="utf8")
         text = source.replace("https://liyunzp.ltd/mall-api", origin + "/mall-api")
         text, edited = pattern.subn(lambda m: m[1] + json.dumps(prefix) + "+", text)
+        if js.relative_to(folder).as_posix() == "pages/liyun-work/payments.js":
+            text, computed = payment_key.subn(lambda m: m[1] + json.dumps(prefix) + "+", text)
+            edited += computed
         if edited != len(re.findall(r'\.(?:get|set|remove)StorageSync\(', source)) or ".clearStorageSync(" in source:
             raise ValueError("Review new storage operations before running in the IDE")
         count += edited

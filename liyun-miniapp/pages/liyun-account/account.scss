@@ -1,3 +1,5 @@
+// WeChat components only support class selectors. Pages can also target tags and attributes.
+$account-page-selectors: true !default;
 .account-screen {
   --account-ink: #153739;
   --account-muted: #526d70;
@@ -47,10 +49,12 @@
   transform: rotate(-43deg);
   box-shadow: 0 0 0 26rpx rgba(218, 248, 234, 0.05);
 }
-.hero > view,
-.hero > text {
-  position: relative;
-  z-index: 1;
+@if $account-page-selectors {
+  .hero > view,
+  .hero > text {
+    position: relative;
+    z-index: 1;
+  }
 }
 .section-title,
 .page-title,
@@ -160,9 +164,11 @@
   background: #effaf2;
   color: #195851;
 }
-.button[disabled] {
-  color: #536e69;
-  background: #e1ece8;
+@if $account-page-selectors {
+  .button[disabled] {
+    color: #536e69;
+    background: #e1ece8;
+  }
 }
 .full {
   width: 100%;

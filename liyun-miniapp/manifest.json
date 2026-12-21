@@ -2,8 +2,8 @@
   "name": "澧沄臻品",
   "appid": "",
   "description": "澧沄臻品商城和社区订水本地体验",
-  "versionName": "2026.11",
-  "versionCode": "183",
+  "versionName": "2026.12.21",
+  "versionCode": "184",
   "transformPx": false,
   "app-plus": {
     "usingComponents": true,
@@ -166,7 +166,7 @@
   },
   "quickapp": {},
   "quickapp-native": {
-    "icon": "/static/logo.png",
+    "icon": "/static/liyun/tabs/discover-mascot.png",
     "package": "com.example.demo",
     "features": [
       {
@@ -175,7 +175,7 @@
     ]
   },
   "quickapp-webview": {
-    "icon": "/static/logo.png",
+    "icon": "/static/liyun/tabs/discover-mascot.png",
     "package": "com.example.demo",
     "minPlatformVersion": 1070,
     "versionName": "1.0.0",

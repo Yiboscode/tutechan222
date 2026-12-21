@@ -106,6 +106,15 @@ def inspect(name, log):
             "Embedded H5 browser location",
             "Local preview proxy",
         ),
+        "r9-buyer": (
+            "One quoted cart produces two merchant orders",
+            "Only the reviewed merchant sees",
+            "Login preserves the search and product ID",
+            "Membership shows actual remaining tickets",
+            "All three annual plan previews",
+            "Online support links",
+            "A separate member enrolled",
+        ),
         "roles": ("All 19 H5 desks", "Small screens keep the desk cards aligned"),
         "walk": ("registered routes have visible content", "Populated offline shop checkout", "Populated offline shop order-detail"),
         "wx-live": ("WeChat touch signature", "WeChat manager and HR decisions"),
@@ -226,6 +235,7 @@ def main():
             "teams",
             "burst",
             "ui",
+            "buyer",
             "roles",
             "legacy",
             "wechat",
@@ -307,6 +317,8 @@ def main():
     if args.only in (None, "ui"):
         run("journeys", JAVA, python, "-u", BASE / "mobile.py")
         run("r8-clients", JAVA, python, "-u", BASE / "r8_clients.py")
+    if args.only in (None, "ui", "buyer"):
+        run("r9-buyer", JAVA, python, "-u", BASE / "r9_buyer.py")
     if args.only in (None, "ui", "roles"):
         run("roles", JAVA, python, "-u", BASE / "roles.py")
     if args.only in (None, "ui", "preview"):

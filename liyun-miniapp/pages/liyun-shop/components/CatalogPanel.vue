@@ -3,9 +3,9 @@
     <view class="catalog-top">
       <view v-if="showCategories" class="catalog-search ly-row ly-gap">
         <view class="catalog-trigger" aria-label="商品分类" @tap="openCategories"><uni-icons type="list" size="24" color="#204c44" /></view>
-        <view class="search-pill ly-row ly-gap ly-grow" @tap="go(paths.search)">
+        <view class="search-pill ly-row ly-gap ly-grow" @tap="go(paths.search, online ? { query } : {})">
           <uni-icons type="search" size="18" color="#50746c" />
-          <text>{{ query || '请输入想要找的商品' }}</text>
+          <text class="search-value">{{ query || '请输入想要找的商品' }}</text>
         </view>
         <view v-if="query || category" class="catalog-clear" @tap="resetSelection">全部</view>
         <view class="catalog-cart" aria-label="购物车" @tap="go(paths.cart)"><uni-icons type="cart" size="21" color="#0a7666" /></view>
@@ -21,16 +21,32 @@
         <text class="catalog-option" :class="{ active: filterActive }" @tap="openFilters">筛选</text>
       </view>
       <view v-if="category || filterActive" class="catalog-selected ly-row ly-gap">
-        <text v-if="category" class="ly-chip ly-chip-active" @tap="selectCategory('')">{{ category }}{{ volumeMl ? ' / ' + volumeLabel(volumeMl) : '' }} ×</text>
+        <text v-if="category" class="ly-chip ly-chip-active" @tap="selectCategory('')">{{ categoryLabel }}{{ volumeMl ? ' / ' + volumeLabel(volumeMl) : '' }} ×</text>
         <text v-if="filterActive" class="ly-chip ly-chip-active" @tap="clearFilters">{{ filterSummary }} ×</text>
       </view>
     </view>
 
-    <view v-if="results.length" class="catalog-results" :class="{ 'catalog-is-grid': grid }">
-      <ProductCard v-for="item in results" :key="item.listingKey || item.id" :product="item" :grid="grid" reference @open="openProduct" @sku="showSku" />
+    <view v-if="online && guest && category !== 'goods'" class="catalog-login ly-between" @tap="go(paths.water)">
+      <text>登录后查看本地送水商品</text><text class="active">去登录 ›</text>
     </view>
-    <SEmpty v-else icon="/static/goods-empty.png" text="没有找到相关商品" padding-top="125" :show-action="filterActive" action-text="清除筛选" @clickAction="clearFilters" />
-    <view v-if="results.length" class="ly-footer">澧沄臻品 · 天源森泉</view>
+    <view v-if="online && more && (sort !== 'featured' || filterActive)" class="catalog-scope">
+      排序和筛选适用于已加载的 {{ rows.length }} 件商品
+    </view>
+    <view v-if="results.length" class="catalog-results" :class="{ 'catalog-is-grid': grid }">
+      <ProductCard v-for="item in results" :key="item.listingKey || item.id" :product="item" :grid="grid" :online="online" reference @open="openProduct" @sku="showSku" />
+    </view>
+    <SEmpty v-else-if="!loading && !problem && !(online && guest && category === 'water')" icon="/static/goods-empty.png"
+      :text="more ? '已加载的商品中暂无匹配' : '没有找到相关商品'" padding-top="125"
+      :show-action="filterActive" action-text="清除筛选" @clickAction="clearFilters" />
+    <view v-if="online && (loading || problem || more)" class="catalog-status">
+      <text v-if="loading">正在加载商品…</text>
+      <template v-else-if="problem">
+        <text>{{ problem }}</text>
+        <button class="ly-button ly-button-outline" @tap="loadPage(pageNumber + 1)">重试</button>
+      </template>
+      <button v-else class="ly-button ly-button-outline" @tap="loadPage(pageNumber + 1)">加载更多</button>
+    </view>
+    <view v-else-if="results.length" class="ly-footer">澧沄臻品 · 天源森泉</view>
 
     <view v-if="showTop" class="ly-float"><view class="ly-icon ly-icon-white" aria-label="返回顶部" @tap="backToTop"><uni-icons type="arrow-up" color="#0a7666" size="19" /></view></view>
 
@@ -39,7 +55,14 @@
         <view class="drawer-head">
           <view class="ly-close" aria-label="关闭分类" @tap="categoryOpen = false"><uni-icons type="closeempty" size="20" color="#627976" /></view>
         </view>
-        <view class="category-lists">
+        <view v-if="online" class="live-categories">
+          <view class="ly-subtitle">商品分类</view>
+          <view v-for="option in catalogKinds" :key="option.label" class="category-child"
+            :class="{ active: category === option.key }" @tap="selectCategory(option.key)">
+            {{ option.label }}<uni-icons v-if="category === option.key" type="checkmarkempty" size="17" color="#e8321e" />
+          </view>
+        </view>
+        <view v-else class="category-lists">
           <scroll-view scroll-y class="category-parents">
             <view v-for="group in categories" :key="group.key" class="category-parent" :class="{ 'category-parent-active': parentKey === group.key }" @tap="parentKey = group.key">
               {{ group.label }}
@@ -75,7 +98,7 @@
             <text class="ly-muted">—</text>
             <input v-model="draft.max" class="ly-form-input ly-grow" type="digit" maxlength="9" placeholder="最高价格" />
           </view>
-          <view class="ly-strong">商品类型</view>
+          <view class="ly-strong">{{ online ? '库存状态' : '商品类型' }}</view>
           <view class="filter-types">
             <text v-for="option in types" :key="option.key" class="ly-chip" :class="{ 'ly-chip-active': draft.type === option.key }" @tap="draft.type = option.key">
               {{ option.label }}
@@ -89,24 +112,28 @@
       </view>
     </SuPopup>
 
-    <SkuSheet v-if="selected" :product="selected" :initial-spec="initialSpec" :open="skuOpen" @close="skuOpen = false" @add="add" @buy="buy" />
-    <AuthSheet :open="authOpen" @close="cancelAuth" @confirm="confirmAuth" />
+    <SkuSheet v-if="!online && selected" :product="selected" :initial-spec="initialSpec" :open="skuOpen" @close="skuOpen = false" @add="add" @buy="buy" />
+    <AuthSheet v-if="!online" :open="authOpen" @close="cancelAuth" @confirm="confirmAuth" />
   </view>
 </template>
 
 <script setup>
 import SuPopup from '@/sheep/ui/su-popup/su-popup.vue';
 import SEmpty from '@/sheep/components/s-empty/s-empty.vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import * as catalog from '@/mock/catalog.js';
 import { catalogGroups, filterProducts, productOptions, shop, volumeLabel } from '@/mock/shop.js';
 import { go, paths, toast, useShopCheckout } from '../shop-ui.js';
-import {liveMall} from '../../mall-mode.js';
+import { liveMall } from '../../mall-mode.js';
+import { hasSession, serverRequest as request } from '../../mall-client.js';
+import { catalogKind, catalogKinds, catalogResults, loadCatalog } from '../live-catalog.js';
 import AuthSheet from './AuthSheet.vue';
 import ProductCard from './ProductCard.vue';
 import SkuSheet from './SkuSheet.vue';
 
 const props = defineProps({
+  online: Boolean,
+  revision: Number,
   keyword: { type: String, default: '' },
   navigation: Object,
   showCategories: Boolean,
@@ -123,9 +150,9 @@ const filter = reactive({ min: '', max: '', type: '' });
 const draft = reactive({ min: '', max: '', type: '' });
 watch(() => props.navigation, (value) => {
   if (!value) return;
-  query.value = value.query || '';
-  category.value = value.category || '';
-  volumeMl.value = Number(value.volumeMl) || 0;
+  query.value = typeof value.query === 'string' ? value.query.trim() : '';
+  category.value = props.online ? catalogKind(value.category) : value.category || '';
+  volumeMl.value = props.online ? 0 : Number(value.volumeMl) || 0;
   if (value.resetFilters) clearFilters();
 }, { immediate: true });
 const showTop = computed(() => props.scrollTop > 320);
@@ -139,12 +166,16 @@ const sorts = [
   { key: 'featured', label: '综合' }, { key: 'sales', label: '销量' },
   { key: 'newest', label: '新品' }, { key: 'price', label: '价格' },
 ];
-const types = [
+const types = computed(() => props.online ? [
+  { key: '', label: '不限' }, { key: 'available', label: '有库存' }, { key: 'sold-out', label: '已售罄' },
+] : [
   { key: '', label: '不限' }, { key: 'physical', label: '实物商品' },
   { key: 'virtual', label: '虚拟商品' }, { key: 'overseas', label: '海淘商品' },
   { key: 'paid_coupon', label: '付费券' }, { key: 'electronic', label: '电子水卡／水票' },
-];
-const groups = catalogGroups(catalog.products);
+]);
+const categoryLabel = computed(() => props.online
+  ? catalogKinds.find((entry) => entry.key === category.value)?.label : category.value);
+const groups = props.online ? [] : catalogGroups(catalog.products);
 const volumeRank = new Map([4000, 12500, 15000, 520, 330, 500, 18900].map((value, index) => [value, index]));
 const drawerGroups = groups.flatMap((group) => {
   if (!group.volumes.length || !['桶装水', '瓶装水'].includes(group.key)) return [{ ...group, category: group.key }];
@@ -181,10 +212,61 @@ const browseItems = computed(() => {
 const filterSummary = computed(() => {
   const parts = [];
   if (filter.min !== '' || filter.max !== '') parts.push(`${filter.min || '0'}–${filter.max || '不限'} 元`);
-  if (filter.type) parts.push(types.find((option) => option.key === filter.type)?.label);
+  if (filter.type) parts.push(types.value.find((option) => option.key === filter.type)?.label);
   return parts.join(' / ');
 });
+const rows = ref([]);
+const guest = ref(props.online && !hasSession());
+const pageNumber = ref(0);
+const loading = ref(false);
+const more = ref(false);
+const problem = ref('');
+let generation = 0;
+let cityId = '';
+onBeforeUnmount(() => { generation++; });
+watch([() => props.revision, query, category], () => {
+  if (props.online && props.revision) loadPage(1);
+}, { immediate: true });
+
+async function loadPage(page) {
+  const current = ++generation;
+  const signedIn = hasSession();
+  if (page === 1) {
+    guest.value = !signedIn;
+    cityId = '';
+    pageNumber.value = 0;
+    more.value = false;
+    rows.value = [];
+  }
+  loading.value = true;
+  problem.value = '';
+  try {
+    if (page === 1 && signedIn) {
+      const me = await request('/work/me');
+      if (generation !== current) return;
+      cityId = me.city_id || '';
+    }
+    if (!signedIn && category.value === 'water') return;
+    const data = await loadCatalog(request, {
+      cityId, query: query.value, page, kind: signedIn ? category.value : 'goods',
+    });
+    if (generation !== current) return;
+    if (signedIn !== hasSession()) return loadPage(1);
+    const byId = new Map([...rows.value, ...data.items].map((item) => [item.id, item]));
+    rows.value = [...byId.values()];
+    pageNumber.value = page;
+    more.value = data.more;
+  } catch (error) {
+    if (generation !== current) return;
+    if (signedIn && error.status === 401 && !hasSession()) return loadPage(1);
+    problem.value = error.message || '商品加载失败';
+  } finally {
+    if (generation === current) loading.value = false;
+  }
+}
+
 const results = computed(() => {
+  if (props.online) return catalogResults(rows.value, sort.value, filter);
   const matches = filterProducts(browseItems.value, {
     query: query.value, category: category.value, volumeMl: volumeMl.value, order: sort.value, type: filter.type,
     minimum: filter.min === '' ? undefined : Math.round(Number(filter.min) * 100),
@@ -197,6 +279,7 @@ const results = computed(() => {
 function backToTop() { uni.pageScrollTo({ scrollTop: 0, duration: 280 }); }
 function resetSelection() { query.value = ''; selectCategory(''); }
 function openCategories() {
+  if (props.online) { categoryOpen.value = true; return; }
   const selectedGroup = drawerGroups.find((group) => group.category === category.value &&
     (!volumeMl.value || group.volumes.some((volume) => volume.key === volumeMl.value)));
   parentKey.value = selectedGroup?.key || 'all';
@@ -228,12 +311,18 @@ function applyFilter() {
   backToTop();
 }
 function showSku(product) {
-  if(liveMall()){openProduct(product);return;}
+  if (props.online || liveMall()) { openProduct(product); return; }
   selected.value = product.sourceProduct || product;
   initialSpec.value = product.sourceSpec || '';
   skuOpen.value = true;
 }
 function openProduct(product) {
+  if (props.online !== liveMall()) { toast('当前连接已变化，请重新进入商城'); return; }
+  if (props.online) {
+    if (product.kind === 'water') go(paths.water, { productId: product.id });
+    else go(paths.product, { productId: product.id, query: query.value });
+    return;
+  }
   go(paths.product, product.sourceSpec ? { id: product.id, spec: product.sourceSpec } : { id: product.id });
 }
 function add({ product, spec, quantity }) {
@@ -258,6 +347,11 @@ function buy(selection) {
 .catalog-grid-icon .catalog-cell { border: 2rpx solid #426a62; border-radius: 2rpx; }
 .search-pill { height: 67rpx; border-radius: 36rpx; background: #f4f4f4; padding: 0 16rpx; color: #8b8b8b; font-size: 25rpx; }
 .catalog-clear { color: #eb3722; font-size: 23rpx; }
+.search-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.catalog-login, .catalog-scope { font-size: 23rpx; color: #626b68; padding: 16rpx 28rpx; background: #fff; }
+.live-categories .ly-subtitle { padding: 22rpx 40rpx; }
+.catalog-status { display: flex; flex-direction: column; align-items: center; gap: 20rpx; padding: 40rpx 28rpx; font-size: 25rpx; color: #666; }
+.catalog-status .ly-button { min-width: 220rpx; border-radius: 40rpx; }
 .catalog-toolbar { padding: 10rpx 24rpx 8rpx; min-height: 66rpx; gap: 10rpx; }
 .catalog-option { font-size: 25rpx; color: #666; padding: 10rpx 2rpx; }
 .active { color: #e8321e; font-weight: 740; }

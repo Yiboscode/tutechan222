@@ -5,8 +5,8 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const production = 'https://liyunzp.ltd';
-const asset = /^(?:static\/liyun\/(?!tabs\/)|pages\/liyun-(?:account\/extra|shop\/flow|water)\/static\/)/;
-const link = /(["'`(])\/(static\/liyun\/(?!tabs\/)|pages\/liyun-(?:account\/extra|shop\/flow|water)\/static\/)/g;
+const asset = /^(?:static\/liyun\/(?!(?:tabs|figma)\/)|pages\/liyun-(?:account\/extra|shop\/flow|water)\/static\/)/;
+const link = /(["'`(])\/(static\/liyun\/(?!(?:tabs|figma)\/)|pages\/liyun-(?:account\/extra|shop\/flow|water)\/static\/)/g;
 const media = /\.(?:png|jpe?g|gif|webp|avif|mp4|mp3|ogg|wav|m4a|webm|pdf)$/i;
 
 function appId() {

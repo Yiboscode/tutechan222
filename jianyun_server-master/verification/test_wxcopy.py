@@ -40,6 +40,19 @@ class SimulatorCopyTest(unittest.TestCase):
         self.assertIn(self.origin + "/mall-api", self.js.read_text())
         self.assertNotIn("liyunzp.ltd", self.js.read_text())
 
+    def test_payment_keys_get_the_same_test_prefix(self):
+        module = self.folder / "pages/liyun-work/payments.js"
+        module.parent.mkdir(parents=True)
+        module.write_text("uni.setStorageSync(o(n.user_id,n.id),v);uni.removeStorageSync(o(t,n))")
+        prefix = prepare_copy(self.root, self.release, self.folder, False)
+        self.assertEqual(module.read_text(), f'uni.setStorageSync("{prefix}"+o(n.user_id,n.id),v);'
+                                            f'uni.removeStorageSync("{prefix}"+o(t,n))')
+
+    def test_unknown_key_expression_still_stops_the_simulator(self):
+        self.js.write_text("uni.setStorageSync(pick(a,b),data)")
+        with self.assertRaises(ValueError):
+            prepare_copy(self.root, self.release, self.folder, False)
+
     def test_release_never_changes(self):
         release = self.release / "project.config.json"
         original = release.read_bytes()

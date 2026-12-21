@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>澧沄臻品 · 设计与实测对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6f4;color:#173d35;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+header{padding:20px 4%;background:#124b41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}small,header p{opacity:.85;font-size:13px;margin:4px 0}
+main{max-width:1260px;margin:auto;padding:24px;display:grid;grid-template-columns:206px 1fr;gap:26px}
+nav{position:sticky;top:20px;overflow:auto;max-height:calc(100vh - 36px)}button,select{font:inherit;cursor:pointer;background:white;color:#285a50;border:1px solid #c9e0da;border-radius:10px;padding:7px 13px}
+nav button{display:block;text-align:left;border:none;width:100%;margin:2px auto;background:transparent}
+[aria-pressed=true],button:hover{background:#187662;color:white}
+article{min-width:0}section{background:white;border:1px solid #deebe7;padding:20px;border-radius:18px}
+h2{margin:0;font-size:21px}code{color:#60736d;overflow-wrap:anywhere}#note{padding:12px 16px;background:#f2faf6;border-left:4px solid #239784}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;text-align:center}
+figure{margin:0;width:100%}figcaption{font-size:14px;font-weight:600;margin:10px}
+img,#missing{display:block;width:100%;max-width:390px;height:auto;margin:auto;border:1px solid #dde8e4;border-radius:14px;background:#f7fafa}
+#missing{padding:70px 12px}details{margin-top:15px;overflow-wrap:anywhere}summary{font-weight:600;cursor:pointer}
+#assets{font:13px/1.9 monospace;white-space:pre-line}.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#state{color:#126753;font-size:14px;margin-left:auto}
+[hidden]{display:none!important}footer{font-size:13px;color:#50665f;padding:18px}
+@media(max-width:800px){main{padding:10px;display:block}nav{position:static;display:flex;white-space:nowrap;margin-bottom:10px}section{padding:12px}.pair{gap:6px}figcaption{font-size:12px;margin:6px 0}}
+</style>
+<header><div><h1>澧沄臻品　设计与实测对照</h1><p>R9　·　37 张设计稿　/　38 个页面　/　41 张原图</p></div>
+<div class="top"><label for="size">实测宽度</label><select id="size"><option value="390">390 px</option><option value="320">320 px</option></select></div></header>
+<main><nav aria-label="全部页面"></nav><article><section>
+<div class="top"><h2 id="page"></h2><span id="state"></span><button id="prev">上一页</button><button id="next">下一页</button></div>
+<code id="route"></code><p id="note"></p>
+<div class="pair"><figure><figcaption>Figma 原图层 · 390 px</figcaption><img id="source" alt="设计图层"><div id="missing" hidden>原稿无对应画板</div></figure>
+<figure><figcaption>uni-app · H5 实测</figcaption><img id="actual" alt="本机巡检截图"></figure></div>
+<details><summary id="items"></summary><div id="assets"></div></details>
+<details><summary>设计稿文字</summary><p id="texts"></p></details><details><summary>本次页面可读取文字</summary><p id="excerpt"></p></details>
+</section><footer>左侧按 Figma 导出的 SVG 图层独立展示，使用本机字体，保留原稿的文字与图层位置。右侧是隔离环境的首屏截图，含模拟数据。可见状态、商品和日期可能不同。通过表示页面能打开、关键元素可见，且未检测到断图、白屏或横向溢出。商家入驻单独检查未登录状态。此对照不表示像素完全一致。<br>原稿还包含独立的茶叶活动图层以及无对应商品的“￥1800元”文字。该金额未用作订单价格。</footer></article></main>
+<script>
+const pages=__PAGES__;
+const raw=Uint8Array.from(atob('__BOARD__'),c=>c.charCodeAt(0));
+const xml=new DOMParser().parseFromString(new TextDecoder().decode(raw),'image/svg+xml');
+const $=id=>document.getElementById(id);
+let idx=0, url;
+pages.forEach((s,i)=>{const b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0')+'　'+s.title;b.onclick=()=>show(i);document.querySelector('nav').append(b)});
+function show(i){
+ idx=(i+pages.length)%pages.length;
+ const p=pages[idx],state=p.cases[$('size').value];
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===idx)));
+ $('page').textContent=p.title;$('route').textContent='/pages/liyun-'+state.path;
+ $('state').textContent=state.state==='pass'?'页面检查通过':'登录拦截符合预期';
+ $('note').textContent=p.note;$('actual').src='data:image/png;base64,'+state.png;
+ $('missing').hidden=!!p.frame;$('source').hidden=!p.frame;
+ if(url) URL.revokeObjectURL(url);
+ if(p.frame){
+  const svg=xml.documentElement.cloneNode(false);
+  svg.setAttribute('viewBox',p.box.join(' '));svg.setAttribute('width',390);svg.setAttribute('height',844);
+  const g=xml.getElementById(p.frame);
+  svg.append(g.cloneNode(true),xml.querySelector('defs').cloneNode(true));
+  url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));$('source').src=url;
+ }
+ const paths=[...new Set(p.assets)];
+ $('items').textContent='原图对应文件 · '+paths.length+' 张';
+ $('assets').textContent=paths.join('\n')||'无嵌入位图';
+ $('texts').textContent=p.texts.join(' ｜ ')||'无对应稿件';$('excerpt').textContent=state.text;
+}
+$('prev').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);$('size').onchange=()=>show(idx);
+document.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key))show(idx+(e.key==='ArrowRight'?1:-1))});
+show(0);
+</script></html>

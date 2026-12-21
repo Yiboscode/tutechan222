@@ -20,7 +20,7 @@ test('Only published app media use HTTPS, with no double prefix, tab, API or cre
     assert.equal(next, '"' + origin + '/' + item + '"');
     assert.equal(assets.remoteText(next, origin), next);
   }
-  const untouched = '"/static/liyun/tabs/tab-water.png" "/mall-api/media/m_x" "/private/photo.jpg" "/pages/liyun-work/static/test.svg"';
+  const untouched = '"/static/liyun/figma/member-wave.jpg" "/static/liyun/tabs/tab-water.png" "/mall-api/media/m_x" "/private/photo.jpg" "/pages/liyun-work/static/test.svg"';
   assert.equal(assets.remoteText(untouched, origin), untouched);
   assert.equal(assets.remoteText('url(/static/liyun/image.png)', origin), 'url(' + origin + '/static/liyun/image.png)');
   assert.throws(() => assets.remoteText(untouched, 'http://liyunzp.ltd'));

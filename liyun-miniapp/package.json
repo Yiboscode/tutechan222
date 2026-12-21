@@ -1,8 +1,8 @@
 {
   "id": "shopro",
   "name": "liyun-miniapp",
-  "displayName": "芋道商城",
-  "version": "2026.11",
+  "displayName": "澧沄臻品",
+  "version": "2026.12.21",
   "description": "澧沄臻品商城 UniApp 本地体验",
   "scripts": {
     "prettier": "prettier --write  \"{pages,sheep}/**/*.{js,json,tsx,css,less,scss,vue,html,md}\"",
@@ -107,6 +107,7 @@
     "weixin-js-sdk": "^1.6.0"
   },
   "devDependencies": {
+    "jimp": "0.10.3",
     "@dcloudio/types": "3.4.31",
     "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5030820261124002",
     "prettier": "^2.8.7",

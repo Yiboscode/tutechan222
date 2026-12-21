@@ -13,28 +13,15 @@ import {
   previewTasks,
 } from './preview.js';
 import { water } from '../../mock/water.js';
+import {
+  canConnect, forgetSession, modeKey, preview, serverRequest, tokenKey,
+} from '../mall-client.js';
+export { canChoose, canConnect, configured, connection, forgetSession, preview } from '../mall-client.js';
 import { sessionLabelKey } from '../mall-mode.js';
 import { quickActions } from './navigation.js';
 
 export const root = '/pages/liyun-work/';
-const fixedApi = String(import.meta.env.SHOPRO_WORK_API || '')
-  .trim()
-  .replace(/\/$/, '');
-let wxApi = '';
-// #ifdef MP-WEIXIN
-wxApi = 'https://liyunzp.ltd/mall-api';
-// #endif
-export const configured = fixedApi || wxApi;
-const modeKey = 'liyun.work.endpoint.v1';
 const roleKey = 'liyun.work.actor.v1';
-const tokenKey = 'liyun.work.session.v1:' + (configured || 'same-origin');
-let web = false;
-// #ifdef H5
-web = typeof window === 'undefined' || !window.__LIYUN_OFFLINE_PREVIEW__;
-// #endif
-export const canConnect = (web || !!wxApi) && !fixedApi;
-export const preview = () => !fixedApi && (!canConnect || uni.getStorageSync(modeKey) !== 'server');
-export const canChoose = () => !fixedApi;
 export const path = (id) => encodeURIComponent(id);
 export const toast = (title) => uni.showToast({ title, icon: 'none', duration: 2100 });
 export const confirm = (title, content, button = '确认') =>
@@ -56,10 +43,6 @@ export const chooseActor = (id) => {
   if (preview() && actorById(id)) uni.setStorageSync(roleKey, id);
 };
 export const localActor = () => actorById(uni.getStorageSync(roleKey)) || actorById('manager');
-export function forgetSession() {
-  uni.removeStorageSync(tokenKey);
-  uni.removeStorageSync(sessionLabelKey);
-}
 export const signOut = async () => {
   try {
     if (!preview() && uni.getStorageSync(tokenKey)) await request('/auth/logout', {});
@@ -67,23 +50,6 @@ export const signOut = async () => {
     forgetSession();
   }
 };
-export function connection(anonymous = false) {
-  // #ifdef H5
-  if ((!configured || configured === '/mall-api') && !window.isSecureContext)
-    throw new Error('请使用 HTTPS 或本机地址登录');
-  // #endif
-  if (!configured && !web) throw new Error('尚未配置业务服务地址');
-  if (
-    configured &&
-    !/^https:\/\/[^/?#@]+\/mall-api$/.test(configured) &&
-    !(web && configured === '/mall-api')
-  ) {
-    throw new Error('业务接口地址配置无效');
-  }
-  const token = !anonymous && uni.getStorageSync(tokenKey);
-  if (!anonymous && !token) throw new Error('请先登录岗位账号');
-  return { base: configured || '/mall-api', token };
-}
 export async function request(
   url,
   body,
@@ -91,37 +57,7 @@ export async function request(
   anonymous = false,
 ) {
   if (preview() && !anonymous) return sampleRequest(localActor(), url, body, method);
-  const { base, token } = connection(anonymous);
-  return new Promise((resolve, reject) =>
-    uni.request({
-      url: base + url,
-      timeout: 12000,
-      method,
-      data: body,
-      header: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: 'Bearer ' + token } : {}),
-      },
-      success: (res) => {
-        if (
-          res.statusCode >= 200 &&
-          res.statusCode < 300 &&
-          res.data &&
-          typeof res.data === 'object' &&
-          'data' in res.data
-        ) {
-          resolve(res.data.data);
-          return;
-        }
-        if (res.statusCode === 401 && uni.getStorageSync(tokenKey) === token) forgetSession();
-        const err = new Error(res.data?.error?.message || '业务后台未连接，请确认服务已启动');
-        err.code = res.data?.error?.code;
-        err.status = res.statusCode;
-        reject(err);
-      },
-      fail: () => reject(new Error('网络异常，请检查连接后重试')),
-    }),
-  );
+  return serverRequest(url, body, method, anonymous);
 }
 export async function connect(enabled) {
   if (!canConnect) throw new Error('此版本的服务地址已固定');

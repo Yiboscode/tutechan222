@@ -9,6 +9,8 @@ from playwright.sync_api import expect, sync_playwright
 from ip_harness import BrowserProbe, client_target
 
 ROOT=Path(__file__).resolve().parents[2]
+MERCHANT_APPLY = "/pages/liyun-work/merchant-apply"
+MEMBER_REQUIRED = "请先连接业务后台并登录会员账号"
 
 
 # uni-image inserts a hidden img for decoding and paints a background on its own child.
@@ -116,9 +118,21 @@ def definitions():
     for group in [{"root":"", "pages":config["pages"]},*config["subPackages"]]:
         for item in group["pages"]:
             path="/"+(group["root"]+"/"+item["path"]).lstrip("/")
+            assert path not in data, ("Duplicate route", path)
             data[path]=item["style"]["navigationBarTitleText"]
-    assert len(data)==37
+    assert MERCHANT_APPLY in data
     return data
+
+
+def check_preview_text(path, text):
+    if path == MERCHANT_APPLY:
+        assert MEMBER_REQUIRED in text and "重新加载" in text and "岗位工作台" in text, path
+        assert not any(word in text for word in ("我的入驻申请", "新建申请", "提交入驻", "提交补件")), path
+        text = text.replace(MEMBER_REQUIRED, "")
+    assert not any(word in text for word in ("当前账号未开通此岗位", "请先连接业务后台", "请从岗位工作台打开",
+                                             "正在读取岗位信息", "请先登录岗位账号")), path
+    assert not any(word in text for word in ("登录同站业务后台", "演示", "没有找到该订单", "暂无待结算商品",
+                                             "加载失败", "页面打开失败")), path
 
 
 def check(release, *, public=False, screens=None, channel="alipay", width=390):
@@ -165,9 +179,11 @@ def check(release, *, public=False, screens=None, channel="alipay", width=390):
                         group,role,label=staff[job]
                         expect(body).to_contain_text(label)
                         access_states[path]=dict(role=role,view="functional",marker=label)
-                    text=body.inner_text()
-                    assert not any(k in text for k in ["当前账号未开通此岗位","请先连接业务后台","请从岗位工作台打开","正在读取岗位信息","请先登录岗位账号"]),path
-                    assert not any(token in text for token in ("登录同站业务后台","演示","没有找到该订单","暂无待结算商品","加载失败","页面打开失败")),path
+                    elif path == MERCHANT_APPLY:
+                        expect(body.get_by_text(MEMBER_REQUIRED, exact=True)).to_be_visible()
+                        expect(body.locator("input, textarea")).to_have_count(0)
+                        access_states[path]=dict(role="会员",view="gated",marker=MEMBER_REQUIRED)
+                    check_preview_text(path, body.inner_text())
                     assert not issues, issues[:4]
                     minimum = 3 if path in ("/pages/liyun-shop/home","/pages/liyun-shop/flow/specialties") else 0
                     visible_images[path] = ready_images(page,minimum)
@@ -259,13 +275,16 @@ def check(release, *, public=False, screens=None, channel="alipay", width=390):
                             expect(page.locator(".role-overlay")).to_have_count(0)
                             expect(page.locator(".crew-dept")).to_contain_text(role)
                         goto(path + (suffix.get(slug, "") if path.startswith(work) else ""))
-                assert len(access_states)==10 and all(row["view"]=="functional" for row in access_states.values())
+                assert {p for p, row in access_states.items() if row["view"]=="functional"} == {work+k for k in staff}
+                gated = {p for p, row in access_states.items() if row["view"]=="gated"}
+                assert gated == {MERCHANT_APPLY}
                 assert set(seen)==set(pages) and not issues, issues[:3]
             finally:
                 browser.close()
     return dict(sha256=sha256(release.read_bytes()).hexdigest(), pages=seen, errors=len(issues),
                 simulation=mode, media=media, visible_images=visible_images, viewport=[width,height],
-                painted=proof, work_access=access_states, functional=len(seen), gated=0, sample_purchase="Order waiting for fulfillment after page reload", network=probe.finish())
+                painted=proof, work_access=access_states, functional=len(seen)-len(gated), gated=len(gated),
+                sample_purchase="Order waiting for fulfillment after page reload", network=probe.finish())
 
 
 if __name__ == "__main__":

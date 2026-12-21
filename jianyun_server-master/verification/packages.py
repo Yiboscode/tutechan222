@@ -33,13 +33,18 @@ def verify(folder=WECHAT, write=True):
     assert {x["pagePath"] for x in config["tabBar"]["list"]}.issubset(set(config["pages"]))
     for tab in config["tabBar"]["list"]:
         for name in ("iconPath", "selectedIconPath"):
-            assert (folder / tab[name]).is_file(), tab[name]
+            assert (folder / tab[name]).is_file() and 0 < (folder / tab[name]).stat().st_size <= 40 * 1024, tab[name]
+    local = list((SOURCE / "static/liyun/figma").glob("*.*"))
+    assert len(local) == 7
+    for original in local:
+        packed = folder / original.relative_to(SOURCE)
+        assert packed.is_file() and 0 < packed.stat().st_size <= original.stat().st_size, packed
     manifest = read(folder.parent / "mp-media.json")
     public = manifest["origin"]
     meta = read(folder / "project.config.json")
     if folder == WECHAT.resolve():
         assert public == "https://liyunzp.ltd"
-        assert public + "/mall-api" in (folder / "pages/liyun-work/work.js").read_text(encoding="utf8")
+        assert public + "/mall-api" in (folder / "pages/mall-client.js").read_text(encoding="utf8")
         assert meta["setting"]["urlCheck"] is True
         assert re.fullmatch(r"wx[a-f0-9]{16}|touristappid", meta["appid"])
     else:

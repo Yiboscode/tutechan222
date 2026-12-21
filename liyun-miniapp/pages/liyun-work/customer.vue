@@ -100,6 +100,7 @@
             <input
               class="input grow"
               placeholder="搜索特产"
+              maxlength="100"
               v-model="query"
               confirm-type="search"
               @confirm="search"
@@ -113,11 +114,14 @@
             >
           </view>
           <view v-for="item in list" :key="item.id" class="block offer">
-            <view class="line">
-              <image class="picture" :src="(preview() && item.photo) || cover(item, configured)" mode="aspectFill" />
+            <view class="line" @tap="showProduct(item)">
+              <image v-if="itemPicture(item)" class="picture" :src="itemPicture(item)" mode="aspectFill"
+                :data-url="itemPicture(item)" @error="photoFailed" />
+              <view v-else class="picture photo-empty">暂无图片</view>
               <view class="grow">
                 <text class="strong">{{ item.name }}{{ tab === 'ticket' ? ' · 水票' : '' }}</text>
                 <text class="muted">{{ item.merchant_name }}</text>
+                <text v-if="canInspect" class="link product-link">商品详情与评价 ›</text>
                 <view class="spread gap"
                   ><text class="cost">{{ money(item.price_cents) }}</text>
                   <text class="mini">余 {{ item.stock }} 件</text></view
@@ -164,6 +168,49 @@
           </view>
         </template>
 
+        <ShopSheet v-if="drawer === 'product'" title="商品详情" :busy="busy" @close="close">
+          <view v-if="detailLoading" class="empty gap">正在加载商品详情…</view>
+          <view v-else-if="detailError" class="empty gap">
+            <text class="sub">{{ detailError }}</text>
+            <button class="btn soft gap" :disabled="busy" @tap="retryProduct">重新加载</button>
+          </view>
+          <view v-else-if="product" class="product-detail gap">
+            <swiper v-if="photos.length" class="product-gallery" :indicator-dots="photos.length > 1">
+              <swiper-item v-for="url in photos" :key="url">
+                <image class="detail-photo" :src="url" :data-url="url" mode="aspectFit" @error="photoFailed" />
+              </swiper-item>
+            </swiper>
+            <view v-else class="photo-empty product-missing">商品暂无图片</view>
+            <view class="spread gap">
+              <text class="cost">{{ money(product.price_cents) }}</text>
+              <text class="mini">{{ product.stock ? '库存 ' + product.stock + ' 件' : '暂时缺货' }}</text>
+            </view>
+            <text class="strong">{{ product.name }}</text>
+            <text v-if="product.merchant_name" class="muted">{{ product.merchant_name }}</text>
+            <text v-if="product.description" class="sub detail-description">{{ product.description }}</text>
+            <view class="spread divider">
+              <view class="line step">
+                <button :disabled="busy || detailQuantity <= 1" @tap="detailQuantity--">−</button>
+                <text class="num">{{ detailQuantity }}</text>
+                <button :disabled="busy || detailQuantity >= remaining" @tap="detailQuantity++">＋</button>
+              </view>
+              <button class="btn sm" :disabled="busy || !remaining" @tap="add(product, detailQuantity)">加入购物车</button>
+            </view>
+            <text v-if="product.stock && !remaining" class="mini">购物车内该商品已达可购数量</text>
+            <button class="btn plain gap" :disabled="busy" @tap="openCart">查看购物车</button>
+            <view class="divider">
+              <text class="strong">商品评价</text>
+              <text v-if="!reviews.length" class="muted gap">暂无评价</text>
+              <view v-for="(row, index) in reviews" :key="index" class="product-review">
+                <view class="spread">
+                  <text class="review-score">{{ row.rating }} 分</text>
+                  <text v-if="row.created_at" class="mini">{{ dateText(row.created_at * 1000) }}</text>
+                </view>
+                <text v-if="row.content" class="sub">{{ row.content }}</text>
+              </view>
+            </view>
+          </view>
+        </ShopSheet>
         <DeliveryAddress
           v-if="drawer === 'address'"
           :addresses="addresses"
@@ -292,6 +339,7 @@
 <script setup>
   import { ref, computed } from 'vue';
   import { onLoad, onHide, onUnload } from '@dcloudio/uni-app';
+  import { shoppingEntry } from '../mall-mode.js';
   import { useWork, request, configured, preview, toast, path, root, openPage, confirm } from './work.js';
   import { createKey, money, dateText } from './model.js';
   import { allowedPayments, retryPayments, browserKind, shoppingTabs, checkoutPath, purchaseBody, nextQuantity, cover } from './shopping.js';
@@ -371,9 +419,87 @@
       addresses.value.find((a) => a.is_default) ||
       addresses.value[0],
   );
+  let initialProduct = '', preferredWater = '', detailId = '', detailSequence = 0, loadSequence = 0;
+  const product = ref(null), detailError = ref(''), detailLoading = ref(false);
+  const detailQuantity = ref(1), failedPhotos = ref([]);
+  const canInspect = computed(() => me.value?.online && ['goods', 'cart'].includes(tab.value));
+  const photos = computed(() => imageUrls(product.value));
+  const reviews = computed(() => Array.isArray(product.value?.reviews)
+    ? product.value.reviews.filter((r) => Number.isInteger(r?.rating) && r.rating >= 1 && r.rating <= 5)
+    : []);
+  const remaining = computed(() => {
+    if (!product.value) return 0;
+    const inCart = cart.value.items.find((item) => (item.product_id || item.id) === product.value.id);
+    return Math.max(0, Math.min(10000, product.value.stock) - (inCart?.quantity || 0));
+  });
+  function imageUrls(item) {
+    if (!Array.isArray(item?.images)) return [];
+    const origin = configured.replace(/\/mall-api$/, '');
+    const urls = item.images
+      .filter((image) => typeof image?.url === 'string' && /^\/mall-api\/media\/[\w-]+$/.test(image.url))
+      .map((image) => origin + image.url)
+      .filter((url) => !failedPhotos.value.includes(url));
+    return [...new Set(urls)];
+  }
+  function itemPicture(item) {
+    if (!preview()) return imageUrls(item)[0] || '';
+    return item.photo || cover(item, configured);
+  }
+  function photoFailed(event) {
+    const url = event.currentTarget.dataset.url;
+    if (url && !failedPhotos.value.includes(url)) failedPhotos.value.push(url);
+  }
+  function clearProduct() {
+    ++detailSequence;
+    detailId = '';
+    product.value = null;
+    detailQuantity.value = 1;
+    detailLoading.value = false;
+    detailError.value = '';
+  }
+  async function loadProduct(id) {
+    if (!id || preview()) return;
+    clearProduct();
+    const current = detailSequence;
+    detailId = id;
+    drawer.value = 'product';
+    detailLoading.value = true;
+    try {
+      const row = await request('/catalog/products/' + path(id));
+      if (current !== detailSequence || preview()) return;
+      if (row?.id !== id || row.kind !== 'goods' || !row.name ||
+          !Number.isSafeInteger(row.stock) || row.stock < 0 ||
+          !Number.isSafeInteger(row.price_cents) || row.price_cents < 0)
+        throw new Error('商品信息异常，请刷新后重试');
+      product.value = row;
+      detailQuantity.value = Math.max(1, Math.min(quantities.value[id] || 1, remaining.value));
+    } catch (e) {
+      if (current !== detailSequence) return;
+      detailError.value = e.status === 404 ? '商品已下架或不存在' : e.message || '商品详情加载失败';
+    } finally {
+      if (current === detailSequence) detailLoading.value = false;
+    }
+  }
+  function showProduct(item) {
+    if (canInspect.value && !drawer.value)
+      run(() => { void loadProduct(item.product_id || item.id); });
+  }
+  function retryProduct() {
+    run(() => { void loadProduct(detailId); });
+  }
+  function openCart() {
+    close();
+    switchTab('cart');
+  }
   onLoad((q) => {
-    if (tabKeys.includes(q?.tab)) tab.value = q.tab;
-    openAddresses = q?.tab === 'addresses';
+    const target = shoppingEntry(q);
+    if (tabKeys.includes(target.tab)) tab.value = target.tab;
+    openAddresses = target.tab === 'addresses';
+    if (!preview() && target.tab === 'goods') {
+      filter = query.value = target.query || '';
+      initialProduct = target.productId || '';
+    }
+    if (!preview() && target.tab === 'water') preferredWater = target.productId || '';
   });
   function clearCode() {
     if (timer) clearInterval(timer);
@@ -383,6 +509,7 @@
   }
   function close() {
     drawer.value = '';
+    clearProduct();
     clearCode();
     qr.value = '';
     checking.value = '';
@@ -390,18 +517,33 @@
     receipt = null;
     estimate.value = {};
   }
-  onHide(clearCode);
-  onUnload(clearCode);
+  function leave() {
+    ++loadSequence;
+    ++readSequence;
+    if (drawer.value === 'product') close();
+    else clearCode();
+  }
+  onHide(leave);
+  onUnload(leave);
   const { me, error, busy, refresh, run } = useWork('customer', async (person) => {
+    const current = ++loadSequence;
+    ++readSequence;
     close();
+    failedPhotos.value = [];
     if (person.id !== account) {
+      if (account) {
+        query.value = filter = initialProduct = preferredWater = '';
+        openAddresses = false;
+      }
       addressId.value = '';
+      order.value = {};
+      cart.value = { items: [] };
+      list.value = [];
+      addresses.value = [];
       messages.value = [];
       expanded.value = false;
       account = person.id;
       giftKey = '';
-      query.value = '';
-      filter = '';
     }
     const [a, b, c, d] = await Promise.all([
       request('/addresses'),
@@ -409,12 +551,18 @@
       request('/cart'),
       request('/communities?city_id=' + path(person.city_id || '')),
     ]);
+    if (current !== loadSequence) return;
     addresses.value = a.items;
     caps.value = b.capabilities;
     cart.value = c;
     communities.value = d.items;
     await read(person);
-    if (openAddresses) {
+    if (current !== loadSequence) return;
+    if (initialProduct && tab.value === 'goods') {
+      const id = initialProduct;
+      initialProduct = '';
+      void loadProduct(id);
+    } else if (openAddresses) {
       drawer.value = 'address';
       openAddresses = false;
     } else if (tab.value === 'orders' && !preview()) {
@@ -454,6 +602,10 @@
       const data = await request('/water');
       if (generation !== readSequence) return;
       results = data.products;
+      if (mode === 'water' && preferredWater) {
+        const index = results.findIndex((item) => item.id === preferredWater);
+        if (index > 0) results = [results[index], ...results.slice(0, index), ...results.slice(index + 1)];
+      }
       tickets.value = data.tickets;
       progress.value = data.progress;
     }
@@ -523,9 +675,16 @@
       );
     else quantities.value[item.id] = quantity;
   }
-  function add(item) {
-    run(async () => {
-      changeCart(await request('/cart/items', { product_id: item.id, quantity: qty(item) }));
+  function add(item, quantity = qty(item)) {
+    run(async (person) => {
+      const fromDetail = drawer.value === 'product';
+      if (fromDetail && (product.value?.id !== item.id || quantity > remaining.value))
+        throw new Error('请核对商品和可购数量');
+      const current = loadSequence;
+      const next = await request('/cart/items', { product_id: item.id, quantity });
+      if (current !== loadSequence || account !== person.id) return;
+      changeCart(next);
+      if (fromDetail) detailQuantity.value = 1;
       toast('已加入购物车');
     });
   }
@@ -799,6 +958,49 @@
   }
   .market .offer .cost {
     color: #08786d;
+  }
+  .market .product-link {
+    display: inline-block;
+    margin-top: 6rpx;
+    font-size: 24rpx;
+  }
+  .photo-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #59736e;
+    font-size: 24rpx;
+  }
+  .product-missing {
+    height: 168rpx;
+    background: #edf5f2;
+    border-radius: 20rpx;
+  }
+  .product-gallery {
+    width: 100%;
+    height: 390rpx;
+    border-radius: 20rpx;
+    overflow: hidden;
+    background: #f5f8f7;
+  }
+  .detail-photo {
+    width: 100%;
+    height: 100%;
+  }
+  .product-detail {
+    overflow-wrap: anywhere;
+  }
+  .detail-description {
+    white-space: pre-wrap;
+  }
+  .product-review {
+    padding: 18rpx 0;
+    border-bottom: 1rpx solid #edf2f2;
+  }
+  .review-score {
+    color: #95611d;
+    font-size: 26rpx;
+    font-weight: 600;
   }
   .market .step button {
     background: #e8f5ef;

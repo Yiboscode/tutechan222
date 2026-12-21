@@ -15,10 +15,10 @@
                 >把商城加入我的小程序，方便再次购买和查询水票</text
               ></view
             >
-            <view class="reference-hero-wrap">
-              <image class="reference-hero" :src="waterReferenceImage('hero')" mode="widthFix" aria-label="天源森泉桶装水" />
+            <button class="reference-hero-wrap" aria-label="水票水卡套餐，查看会员权益" @tap="openMember">
+              <image class="reference-hero" src="/static/liyun/figma/member-wave.jpg" mode="scaleToFill" />
               <text class="reference-hero-title">水票水卡套餐</text>
-            </view>
+            </button>
           </view>
           <view id="reference-entry-tabs" class="water-segment reference-tabs">
             <su-tabs
@@ -27,18 +27,29 @@
               :scrollable="false"
               line-color="#ee321d"
               line-width="30rpx"
-              :active-style="{ color: '#e7331d', fontWeight: '700' }"
+              :item-style="{ height: '86rpx' }"
+              :active-style="{ color: '#e7331d', fontWeight: '700', fontSize: '27rpx' }"
+              :inactive-style="{ color: '#606266', fontSize: '27rpx' }"
               @change="switchTab"
             />
           </view>
           <view class="reference-list-body">
             <template v-if="tab === 0">
               <image
-                class="reference-banner"
-                :src="waterReferenceImage('card-intro')"
-                mode="widthFix"
+                class="reference-banner card-intro"
+                src="/static/liyun/figma/water-card.jpg"
+                mode="scaleToFill"
                 aria-label="电子水卡"
               />
+              <WaterAnnualPlans
+                :action="connected ? '去门店选购水票' : '查看体验套餐'"
+                @browse="browseOffers"
+              />
+              <view v-if="!connected" class="reference-demo">
+                <view id="reference-local-cards" class="local-cards-anchor" />
+                <text class="water-subtitle">电子水卡 · 本地体验</text>
+                <text class="water-muted water-paragraph">以上为年卡方案展示。下方套餐仅供模拟购买与核销，不会扣款。</text>
+              </view>
               <button
                 v-for="offer in offers"
                 :key="offer.id"
@@ -48,6 +59,15 @@
                 <WaterReferencePack :offer="offer" />
               </button>
             </template>
+            <view v-else-if="connected" class="reference-demo">
+              <text class="water-subtitle">{{ tab === 1 ? '电子水票' : '团单套餐筹备中' }}</text>
+              <text class="water-muted water-paragraph">{{
+                tab === 1
+                  ? '选择服务门店后，可查询水票价格和库存，查看已购水票或出示核销码。'
+                  : '团单暂未开放购买，可查看门店当前提供的电子水票。'
+              }}</text>
+              <button class="water-button wide" @tap="browseOffers">去门店选购水票</button>
+            </view>
             <template v-else-if="tab === 1">
               <image
                 class="reference-banner"
@@ -103,7 +123,7 @@
                 ><text class="water-subtitle">需要单次配送？</text
                 ><text class="water-muted">社区订水支持按桶订购</text></view
               >
-              <text class="water-link" @tap="waterLink('community')">社区订水 ›</text>
+              <text class="water-link" @tap="openCommunity">社区订水 ›</text>
             </view>
           </view>
           <view class="reference-floating">
@@ -568,6 +588,9 @@
   import WaterCardGallery from './WaterCardGallery.vue';
   import WaterCardStory from './WaterCardStory.vue';
   import WaterReferencePack from './WaterReferencePack.vue';
+  import WaterAnnualPlans from './WaterAnnualPlans.vue';
+  import { liveMall, onlinePage } from '../mall-mode.js';
+  import { ticketEntry, ticketTabs } from './ticketEntry.js';
   import WaterQr from '../liyun-shared/WaterQr.vue';
   import WaterScope from './WaterScope.vue';
   import {
@@ -581,7 +604,6 @@
 
   const tabs = [{ name: '电子水卡' }, { name: '电子水票' }, { name: '团单套餐' }];
   const detailTabs = [{ name: '商品' }, { name: '评价' }, { name: '详情' }];
-  const categories = ['card', 'ticket', 'group'];
   const ticketLabels = {
     active: '可使用',
     used: '已用完',
@@ -601,6 +623,7 @@
     selectCommunity,
     selectStore,
   } = useWaterArea();
+  const connected = ref(liveMall());
   const tab = ref(0);
   const detailTab = ref(0);
   const selected = ref(null);
@@ -626,7 +649,7 @@
   });
 
   const offers = computed(() =>
-    waterOffers.filter((offer) => offer.category === categories[tab.value]),
+    connected.value ? [] : waterOffers.filter((offer) => offer.category === ticketTabs[tab.value]),
   );
   const available = computed(() =>
     tickets.value
@@ -638,7 +661,9 @@
   );
   const canPurchase = computed(() => {
     const count = Number(quantity.value);
-    return selected.value && Number.isInteger(count) && count > 0 && count <= availableStock.value;
+    return (
+      !connected.value && selected.value && Number.isInteger(count) && count > 0 && count <= availableStock.value
+    );
   });
   const offerDetails = computed(() => (selected.value ? waterOfferDetails(selected.value) : null));
   const pageShare = computed(() => ({
@@ -647,15 +672,22 @@
   }));
 
   onLoad((query) => {
-    const requested = { card: 0, ticket: 1, group: 2, mine: 3 }[query?.tab];
-    if (requested !== undefined) tab.value = requested;
-    const offer = waterOffers.find((item) => item.id === query?.offer);
-    if (offer) {
-      tab.value = categories.indexOf(offer.category);
-      openOffer(offer);
-    }
+    const entry = ticketEntry(query, connected.value);
+    if (entry.url) return uni.navigateTo({ url: entry.url });
+    tab.value = entry.tab;
+    if (entry.offer) openOffer(entry.offer);
   });
   onShow(() => {
+    connected.value = liveMall();
+    if (connected.value) {
+      selected.value = null;
+      holder.value = null;
+      reviewTicket.value = null;
+      scopeSheet.value = '';
+      closeAuthorization();
+      if (tab.value === 3) tab.value = 0;
+      return;
+    }
     area.value = water.selection();
     refresh();
   });
@@ -685,7 +717,15 @@
   }
   function switchTab(event) {
     tab.value = event.index;
-    if (event.index !== 0) uni.pageScrollTo({ scrollTop: 0, duration: 0 });
+    uni.pageScrollTo({ scrollTop: 0, duration: 0 });
+  }
+  function openCommunity() {
+    if (liveMall()) return uni.navigateTo({ url: onlinePage('water') });
+    waterLink('community');
+  }
+  function browseOffers() {
+    if (liveMall()) return uni.navigateTo({ url: onlinePage('ticket') });
+    uni.pageScrollTo({ selector: '#reference-local-cards', duration: 220 });
   }
   function openOffer(offer) {
     selected.value = offer;
@@ -704,6 +744,7 @@
     nextTick(() => uni.pageScrollTo({ selector: '#offer-detail-tabs', duration: 180 }));
   }
   function openWallet() {
+    if (liveMall()) return uni.navigateTo({ url: onlinePage('ticket') });
     tab.value = 3;
     closeOffer();
   }
@@ -1078,6 +1119,7 @@
     color: #161616;
   }
   .reference-back::after,
+  .reference-hero-wrap::after,
   .reference-image-btn::after,
   .reference-icon-button::after,
   .reference-ticket-row::after,
@@ -1106,7 +1148,6 @@
     font-size: 24rpx;
     text-align: center;
   }
-  .reference-hero,
   .reference-banner {
     width: 100%;
     height: auto;
@@ -1115,17 +1156,31 @@
   }
   .reference-hero-wrap {
     position: relative;
-    margin-top: 16rpx;
+    display: block;
+    width: 100%;
+    height: 330rpx;
+    margin: 42rpx 0 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 0;
+    background: #a6ddd9;
+  }
+  .reference-hero {
+    display: block;
+    width: 100%;
+    height: 369rpx;
   }
   .reference-hero-title {
     position: absolute;
     top: 55%;
-    left: 4.5%;
-    width: 39%;
-    height: 16%;
+    left: 4%;
+    width: 44%;
+    height: 21%;
     display: flex;
     align-items: center;
-    background: linear-gradient(#69ccb4, #76d4bb);
+    justify-content: center;
+    border-radius: 12rpx;
+    background: linear-gradient(#2c9b8c, #167b71);
     color: #e3fff6;
     font-size: 43rpx;
     font-weight: 600;
@@ -1137,15 +1192,19 @@
     top: calc(88rpx + var(--status-bar-height, 0px));
     z-index: 4;
     margin: 0;
-    min-height: 71rpx;
+    min-height: 86rpx;
     border-radius: 0;
     border-bottom: 1px solid #f1f1f1;
   }
   .reference-list-lead + .reference-tabs {
-    margin-top: 10rpx;
+    margin-top: 21rpx;
   }
   .reference-list-body {
-    padding: 18rpx 28rpx 40rpx;
+    padding: 20rpx 28rpx 40rpx;
+  }
+  .card-intro {
+    height: 308rpx;
+    border-radius: 0;
   }
   .reference-image-btn {
     width: 100%;
@@ -1174,10 +1233,22 @@
     color: #977220;
   }
   .reference-demo {
+    position: relative;
     margin-top: 34rpx;
     padding: 20rpx;
     background: #f3f8f5;
     border-radius: 14rpx;
+  }
+  /* H5 ignores pageScrollTo.offsetTop. Leave room for both sticky bars. */
+  .local-cards-anchor {
+    position: absolute;
+    top: calc(-184rpx - var(--status-bar-height, 0px));
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+  .reference-demo .water-button {
+    margin-top: 20rpx;
   }
   .reference-ticket-row {
     display: flex;

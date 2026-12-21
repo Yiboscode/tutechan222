@@ -1,6 +1,90 @@
 <template>
   <s-layout title="会员中心">
-    <view class="account-screen member-reference" :class="{ preview: selected !== null }">
+    <view v-if="connected" class="account-screen member-reference member-live">
+      <view class="panel hero tier-hero">
+        <view class="spread">
+          <view class="fill">
+            <text class="caption">澧沄臻品 · 会员服务</text>
+            <text class="page-title tier-name">{{ member ? member.name : '会员中心' }}</text>
+          </view>
+          <view class="member-emblem"><uni-icons type="gift-filled" size="40" color="#a36423" /></view>
+        </view>
+        <template v-if="member">
+          <view class="tier-bottom spread">
+            <text>赠水进度</text>
+            <text>本轮 {{ member.current }} / {{ member.every }} 桶</text>
+          </view>
+          <view class="progress"><view class="progress-fill" :style="{ width: member.percent + '%' }" /></view>
+          <text class="caption">每满 {{ member.every }} 桶赠 1 桶，已完成的订水和已核销的水票计入进度。</text>
+        </template>
+        <text v-else class="caption member-prompt">{{ prompt }}</text>
+      </view>
+
+      <template v-if="member">
+        <view class="panel member-status">
+          <view class="member-stat" @tap="open(onlinePage('ticket'))">
+            <text class="item-title">{{ member.tickets }} 桶</text><text>可用水票</text>
+          </view>
+          <view class="member-stat" @tap="open(onlinePage('water'))">
+            <text class="item-title">{{ member.available }} 桶</text><text>可兑赠水</text>
+          </view>
+          <view class="member-stat">
+            <text class="item-title">{{ member.claimed }} 桶</text><text>已兑赠水</text>
+          </view>
+        </view>
+        <view class="panel member-offers">
+          <view class="spread">
+            <text class="section-title">水票与赠水</text>
+            <text class="text-action" @tap="refreshMember">刷新权益</text>
+          </view>
+          <view v-if="member.tickets" class="offer-row">
+            <view class="row-text">
+              <text class="item-title">电子水票</text>
+              <text class="meta">到店或送水时出示核销码</text>
+            </view>
+            <button class="button quiet" @tap="open(onlinePage('ticket'))">查看水票</button>
+          </view>
+          <view v-if="member.available" class="offer-row">
+            <view class="row-text">
+              <text class="item-title">赠水可兑换</text>
+              <text class="meta">选好收货地址后，每次可兑换 1 桶</text>
+            </view>
+            <button class="button quiet" @tap="open(onlinePage('water'))">去兑换</button>
+          </view>
+          <view v-if="!member.tickets && !member.available" class="offer-row">
+            <text class="row-text item-title">暂无可用水票或赠水</text>
+            <button class="button quiet" @tap="open(onlinePage('water'))">去订水</button>
+          </view>
+          <text v-if="member.frozen" class="meta">另有 {{ member.frozen }} 桶水票因门店停用被冻结，可在订单中申请退款。</text>
+          <text v-if="member.debt" class="meta">已兑赠水比当前累计所得多 {{ member.debt }} 桶，后续赠水会先抵扣差额。</text>
+        </view>
+        <view class="panel">
+          <text class="section-title">会员服务</text>
+          <view class="perks">
+            <view v-for="link in services" :key="link.title" class="perk" @tap="open(link.url)">
+              <view class="perk-icon"><uni-icons :type="link.icon" color="#b15427" size="22" /></view>
+              <text>{{ link.title }}</text>
+            </view>
+          </view>
+          <view v-if="member.channel" class="row channel-entry" @tap="open(WORK + '?go=channel')">
+            <text class="row-label">推广业绩</text><text class="text-action">查看 ›</text>
+          </view>
+        </view>
+      </template>
+      <view v-else-if="!busy" class="panel member-status">
+        <button v-if="problem" class="button" @tap="refreshMember">重试</button>
+        <button v-else class="button" @tap="open(WORK)">{{ staff ? '前往工作台' : '去登录' }}</button>
+      </view>
+      <view class="panel welcome-banner">
+        <view class="row-text">
+          <text class="section-title">澧沄臻品</text>
+          <text class="item-title">社区饮水 · 产地特产</text>
+          <button class="button quiet" @tap="openCatalog">浏览商品</button>
+        </view>
+        <image class="welcome-art" :src="reference + 'membership-mascot.jpg'" mode="aspectFill" />
+      </view>
+    </view>
+    <view v-else class="account-screen member-reference" :class="{ preview: selected !== null }">
       <view class="panel hero tier-hero" :class="'tier-' + active.id">
         <view class="spread">
           <view>
@@ -226,11 +310,98 @@
 
 <script setup>
   import { computed, ref } from 'vue';
+  import { onHide, onShow } from '@dcloudio/uni-app';
+  import { liveMall, onlinePage } from '../mall-mode.js';
+  import { hasSession, serverRequest as request } from '../mall-client.js';
   import { MEMBER_LEVELS, MEMBER_OFFERS } from '../../mock/account.js';
   import AccountSheet from './AccountSheet.vue';
   import CodeSheet from './CodeSheet.vue';
   import PosterSheet from './PosterSheet.vue';
-  import { ACCOUNT, CATALOG, formatDate, open, useAccount } from './useAccount.js';
+  import { ACCOUNT, CATALOG, TICKETS, formatDate, open, useAccount } from './useAccount.js';
+
+  const WORK = '/pages/liyun-work/index';
+  const connected = ref(liveMall());
+  const member = ref(null);
+  const busy = ref(false);
+  const problem = ref('');
+  const staff = ref(false);
+  const services = [
+    { title: '我的订单', icon: 'list', url: onlinePage('orders') },
+    { title: '水票水卡', icon: 'wallet', url: TICKETS },
+    { title: '社区订水', icon: 'home', url: onlinePage('water') },
+    { title: '购物车', icon: 'cart', url: onlinePage('cart') },
+    { title: '收货地址', icon: 'location', url: onlinePage('addresses') },
+  ];
+  const prompt = computed(() => {
+    if (busy.value) return '正在查询会员权益…';
+    if (problem.value) return problem.value;
+    if (staff.value) return '当前为岗位账号，请到工作台切换至会员账号。';
+    return '登录后，返回这里查看可用水票和赠水进度。';
+  });
+
+  function memberSummary(person, bootstrap, water) {
+    if (bootstrap?.user?.id !== person.id) throw new Error('账号已切换，请重新查询权益');
+    const every = bootstrap.config?.water_gift_every;
+    const tickets = water?.tickets;
+    const progress = water?.progress;
+    const quantity = progress?.paid_completed_quantity;
+    const counts = [
+      every, quantity, progress?.claimed_gifts, progress?.earned_gifts, progress?.available_gifts,
+      progress?.gift_debt, tickets?.total, tickets?.frozen_total,
+    ];
+    if (!counts.every((n) => Number.isSafeInteger(n) && n >= 0) || !every ||
+      Math.floor(quantity / every) !== progress.earned_gifts) {
+      throw new Error('赠水规则或水票信息已变化，请重试');
+    }
+    return {
+      name: person.name,
+      channel: person.channel === true,
+      tickets: tickets.total,
+      frozen: tickets.frozen_total,
+      available: progress.available_gifts,
+      claimed: progress.claimed_gifts,
+      debt: progress.gift_debt,
+      current: quantity % every,
+      every,
+      percent: ((quantity % every) * 100) / every,
+    };
+  }
+
+  let generation = 0;
+  async function refreshMember() {
+    const current = ++generation;
+    member.value = null;
+    staff.value = false;
+    problem.value = '';
+    busy.value = false;
+    if (!liveMall() || !hasSession()) return;
+    busy.value = true;
+    try {
+      const person = await request('/work/me');
+      if (generation !== current) return;
+      if (!person?.id || !person.role) throw new Error('未能读取账号信息，请重试');
+      if (person.role !== 'user') {
+        staff.value = true;
+        return;
+      }
+      const [bootstrap, water] = await Promise.all([request('/bootstrap'), request('/water')]);
+      if (generation !== current || !liveMall() || !hasSession()) return;
+      member.value = memberSummary(person, bootstrap, water);
+    } catch (error) {
+      if (generation === current && error.status !== 401)
+        problem.value = error.message || '会员权益加载失败，请重试';
+    } finally {
+      if (generation === current) busy.value = false;
+    }
+  }
+  onShow(() => {
+    connected.value = liveMall();
+    if (connected.value) refreshMember();
+  });
+  onHide(() => {
+    generation++;
+    member.value = null;
+  });
 
   const { account, act, store } = useAccount();
   const selected = ref(null);
@@ -471,6 +642,35 @@
   .member-reference .tier-hero .caption {
     opacity: 1;
   }
+  .member-live .tier-hero {
+    min-height: 300rpx;
+    padding-bottom: 48rpx;
+  }
+  .member-live .tier-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .member-emblem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 128rpx;
+    height: 128rpx;
+    border: 4rpx double #ce8a39;
+    border-radius: 50%;
+    background: #fff3cd78;
+  }
+  .member-prompt { margin-top: 26rpx; }
+  .member-live .progress { background: #fff0c7; }
+  .member-live .progress-fill { background: #a95621; min-width: 0; }
+  .member-live .member-status { justify-content: space-around; padding: 26rpx 18rpx; }
+  .member-live .member-stat { min-width: 0; overflow-wrap: anywhere; }
+  .member-live .member-status .button { width: 100%; }
+  .member-live .perk-icon { background: #fff0df; }
+  .member-live .channel-entry { margin-top: 16rpx; }
+  .member-live .welcome-art { height: 218rpx; }
+  .member-live .welcome-banner .item-title { margin-top: 8rpx; }
   .member-reference .tier-hero::after,
   .member-reference .tier-hero::before {
     display: none;

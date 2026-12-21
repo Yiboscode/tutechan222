@@ -2,7 +2,7 @@
   <view class="ly-page ly-reference ly-cart" :class="{ 'ly-cart-empty': !lines.length, 'cart-discount-open': discountOpen }">
     <template v-if="lines.length">
       <view class="cart-shop ly-between">
-        <view class="ly-row ly-gap"><uni-icons type="shop" size="18" color="#343434" /><text>天源森泉官方商城</text></view>
+        <view class="ly-row ly-gap"><uni-icons type="shop" size="18" color="#343434" /><text>澧沄臻品官方商城</text></view>
         <text class="cart-edit" @tap="editing = !editing">{{ editing ? '完成' : '编辑' }}</text>
       </view>
       <view v-for="line in visibleLines" :key="line.key" class="cart-item ly-row ly-gap">

@@ -12,7 +12,7 @@ const pause = (t) => new Promise((r) => setTimeout(r, t))
 const end = setTimeout(() => {
   console.error('IDE timed out')
   process.exit(2)
-}, 200000)
+}, 570000)
 async function connect() {
   const limit = Date.now() + 20000
   let last = ''
@@ -63,11 +63,12 @@ async function run() {
       })
     )
   async function visible(name, route, word, selector) {
-    const limit = Date.now() + 12000
+    const expected = route.startsWith('pages/') ? route : 'pages/liyun-work/' + route
+    const limit = Date.now() + 18000
     let d
     while (Date.now() < limit) {
       d = await data()
-      if (d.route === 'pages/liyun-work/' + route && JSON.stringify(d.display).includes(word)) {
+      if (d.route === expected && JSON.stringify(d.display).includes(word)) {
         const box = await select(selector)
         if (box?.height > 0 && box.width > 0) {
           console.log('PASS', name, route, Math.round(box.width))
@@ -88,7 +89,8 @@ async function run() {
   const label = scoped('liyun.work.label.v1')
   let previous
   try {
-    for (let n = 0; n < 35; n++) {
+    const bootLimit = Date.now() + 150000
+    while (Date.now() < bootLimit) {
       try {
         if (
           (await mp.evaluate(function () {
@@ -217,6 +219,20 @@ async function run() {
       } catch (e) {
         throw Error(actor + ' ' + step + ' ' + target + ' ' + String(e.message))
       }
+    }
+    // Cover the main tabs and the work subpackage with the same isolated member.
+    // Check actual server products and member services without placing an order.
+    await login('demo_user')
+    for (const [url, word, selector] of [
+      ['pages/liyun-shop/home', '', '.online-picks .featured-card'],
+      ['pages/liyun-account/membership', '', '.member-live .member-status'],
+      ['pages/liyun-work/customer?tab=goods&query=' + encodeURIComponent('莓茶'), '莓茶', '.offer .product-link'],
+      ['pages/liyun-work/customer?tab=ticket', '森林山泉', '.offer'],
+      ['pages/liyun-services/support', '自助服务', '.online-support .service-link'],
+    ]) {
+      const route = url.split('?')[0]
+      assert.equal(await open('/' + url), 'reLaunch:ok')
+      await visible('member ' + selector, route, word, selector)
     }
     // Auto-answer only the simulator's native confirmation dialog. All requests go to the local Java API.
     await mp.mockWxMethod('showModal', { errMsg: 'showModal:ok', confirm: true, cancel: false })

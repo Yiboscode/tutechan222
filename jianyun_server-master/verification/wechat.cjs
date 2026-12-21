@@ -2,16 +2,47 @@
  * Read rendered data and layout from the local WeChat project opened with the CLI auto port.
  * For the isolated simulator copy only. No upload or backend access.
  */
-const automator = require('miniprogram-automator')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { key: scoped, cleanup } = require('./simulator-guard.cjs')
-const t = setTimeout(() => {
-  console.error('WeChat simulator timed out')
-  process.exit(3)
-}, 285000)
+
+// WorkState is a custom component. The page's own data contains a prop reference,
+// so inspect the child's rendered text as well as the visible retry controls.
+const merchantEntry = 'work/merchant-apply'
+function merchantStateSelector(wxml) {
+  assert.match(wxml, /<work-state\s[^>]*?class="qa-member-state /, 'Missing merchant login state')
+  // s-layout and work-state share a compiled class. The test copy identifies
+  // the exact component on which the Mini Program >>> selector can operate.
+  return '.qa-member-state'
+}
+function merchantLoginRequired(label) {
+  return label?.route === 'pages/liyun-work/merchant-apply' &&
+    label?.message === '请先连接业务后台并登录会员账号' && label.width > 0 && label.height > 0
+}
+function renderedGate(selector) {
+  const pages = getCurrentPages()
+  const page = pages[pages.length - 1]
+  if (page?.route !== 'pages/liyun-work/merchant-apply') return null
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), 4000)
+    const child = page.selectComponent(selector)
+    const render = (info) => {
+      clearTimeout(timer)
+      const values = Object.values(child?.data || {})
+      resolve({
+        route: page.route,
+        message: info?.dataset?.qaMessage || values.find(x => typeof x === 'string' && x.includes('会员账号')),
+        width: info?.width, height: info?.height,
+      })
+    }
+    wx.createSelectorQuery().in(page).select(selector + ' >>> .strong').boundingClientRect(info => {
+      if (info || !child) return render(info)
+      wx.createSelectorQuery().in(child).select('.strong').boundingClientRect(render).exec()
+    }).exec()
+  })
+}
+
 // Run the actual offline shop model with its own in-memory storage. The simulator
 // sees only these values while looking at the populated screens. No test order,
 // address or cart is written to the operator's persistent storage.
@@ -54,7 +85,7 @@ async function makeShopFixture() {
   }
 }
 
-async function checkFilledShop(mp, navigate, loaded, inspect, reports) {
+async function checkFilledShop(mp, navigate, loaded, inspect, reports, scoped) {
   const { id, product, snapshot } = await makeShopFixture()
   const usesSnapshot = () =>
     mp.evaluate(function (expected, marker) {
@@ -102,7 +133,7 @@ async function checkFilledShop(mp, navigate, loaded, inspect, reports) {
     console.log('Verified simulator storage reads restored')
   }
 }
-async function check(mp) {
+async function check(mp, scoped) {
   // Serializing inside evaluate avoids an IDE 1.x error on nested Vue page data.
   const inspect = async (selector) =>
     mp.evaluate(function (s) {
@@ -211,6 +242,7 @@ async function check(mp) {
     const deskClass = deskWxml.match(/<promo-desk [^>]*?class="([\w-]+)/)
     assert.ok(deskClass, 'Missing promotion desk component')
     const codeFrame = '.' + deskClass[1] + ' >>> .code-frame'
+    const merchantState = merchantStateSelector(fs.readFileSync('pages/liyun-' + merchantEntry + '.wxml', 'utf8'))
     const screens = [
       ['work/mine', '.personal'],
       ['work/manage', '.headline'],
@@ -243,6 +275,7 @@ async function check(mp) {
       ['water/tickets', '.reference-nav'],
       ['water/community', '.community-hero'],
       ['services/support', '.support-intro'],
+      [merchantEntry, merchantState + ' >>> .dock'],
     ]
     for (const [entry, selector, suffix = ''] of screens) {
       const route = 'pages/liyun-' + entry
@@ -263,15 +296,30 @@ async function check(mp) {
         await new Promise((resolve) => setTimeout(resolve, 200))
       } while (Date.now() < end)
       const ok = !!(box?.width > 0 && box?.height > 0)
+      const gated = entry === merchantEntry
+      if (gated) {
+        let label
+        const until = Date.now() + 10000
+        do {
+          label = await mp.evaluate(renderedGate, merchantState)
+          if (merchantLoginRequired(label)) break
+          await new Promise(resolve => setTimeout(resolve, 250))
+        } while (Date.now() < until)
+        console.log('IDE member gate', ok, JSON.stringify(label))
+        assert.ok(merchantLoginRequired(label), 'Expected visible member login prompt: ' + JSON.stringify(label))
+        assert.equal(await inspect('.input'), null, 'Merchant form fields visible in offline preview')
+        assert.equal(await inspect('.headline'), null, 'Merchant form visible in offline preview')
+      }
       console.log(ok ? 'PASS' : 'NO BOX', entry, selector, ok ? Math.round(box.width) : 0)
-      reports.push({ key: entry + suffix, path: route, ok, rect: box, empty: suffix.startsWith('?id=qa-missing-') })
+      reports.push({ key: entry + suffix, path: route, ok, rect: box, gated, empty: suffix.startsWith('?id=qa-missing-') })
     }
     assert.equal(reports.filter((r) => r.ok).length, entries.length + screens.length)
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8'))
     const registered = [...app.pages, ...app.subPackages.flatMap(group => group.pages.map(route => group.root + '/' + route))]
     assert.deepEqual([...new Set(reports.map(row => row.path))].sort(), registered.sort())
-    console.log('PASS All', registered.length, 'registered routes have visible content')
-    await checkFilledShop(mp, navigate, loaded, inspect, reports)
+    assert.equal(reports.filter(row => row.gated).length, 1)
+    console.log('PASS All', registered.length, 'registered routes have visible content, including one member login prompt')
+    await checkFilledShop(mp, navigate, loaded, inspect, reports, scoped)
     assert.equal(reports.filter((r) => r.populated && r.ok).length, 4)
     const target = path.resolve(__dirname, '../target')
     fs.mkdirSync(target, { recursive: true })
@@ -285,6 +333,12 @@ async function check(mp) {
   }
 }
 async function main() {
+  const { key: scoped, cleanup } = require('./simulator-guard.cjs')
+  const automator = require('miniprogram-automator')
+  const t = setTimeout(() => {
+    console.error('WeChat simulator timed out')
+    process.exit(3)
+  }, 720000)
   const port = Number(process.env.LOCAL_AUTO_PORT || 9420)
   assert.ok(port > 1024 && port < 65536)
   const mp = await automator.connect({ wsEndpoint: 'ws://127.0.0.1:' + port })
@@ -294,7 +348,7 @@ async function main() {
   })
   try {
     // The auto socket can be available before the first page has finished attaching.
-    const until = Date.now() + 40000
+    const until = Date.now() + 150000
     let ready = false
     while (!ready && Date.now() < until) {
       try {
@@ -309,15 +363,18 @@ async function main() {
     }
     assert.ok(ready, 'Simulator could not attach to the first page')
     console.log('IDE first page ready')
-    await check(mp)
+    await check(mp, scoped)
     assert.equal(exceptions, 0, 'Unexpected page exceptions')
   } finally {
     try { await cleanup(mp) } finally { mp.disconnect(); clearTimeout(t) }
   }
 }
-main()
-  .then(() => process.exit(0))
-  .catch((e) => {
-    console.error(String(e.stack || e.message).slice(0, 850))
-    process.exit(1)
-  })
+module.exports = { merchantStateSelector, merchantLoginRequired }
+if (require.main === module) {
+  main()
+    .then(() => process.exit(0))
+    .catch((e) => {
+      console.error(String(e.stack || e.message).slice(0, 850))
+      process.exit(1)
+    })
+}

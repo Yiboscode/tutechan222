@@ -7,12 +7,12 @@
 
     <view class="source-screen">
       <video v-if="source.video && !videoUnavailable" id="liyun-source-video" class="source-media" :src="source.video"
-        :poster="reference + 'source-poster.jpg'" controls :autoplay="false" enable-progress-gesture object-fit="contain"
+        :poster="poster" controls :autoplay="false" enable-progress-gesture object-fit="contain"
         @error="videoUnavailable = true" />
       <template v-if="!source.video || videoUnavailable">
-        <image v-if="source.poster" class="source-media" :src="reference + 'source-poster.jpg'" mode="aspectFill" @tap="preview" />
+        <image v-if="poster" class="source-media" :src="poster" mode="aspectFill" @tap="preview" />
         <view v-else class="source-media source-backdrop">
-          <text>天源森泉</text><text>张家界森林与水源地</text>
+          <text>澧沄臻品</text><text>张家界森林与水源地</text>
         </view>
       </template>
     </view>
@@ -41,17 +41,11 @@
       </view>
       <image class="source-reference-image" :src="reference + 'source-sweet.jpg'" mode="widthFix" @tap="previewStory(reference + 'source-sweet.jpg')" />
     </view>
-    <view class="source-membership ly-between ly-gap">
-      <view class="source-member-copy">
-        <view class="source-member-brand">天源森泉</view>
-        <view class="source-member-title"><text>福利多多</text><text>优惠多多</text></view>
-        <button class="ly-button" @tap="go(paths.member)">立即开通会员 ›</button>
-      </view>
-      <image class="source-member-image" :src="reference + 'source-member.jpg'" mode="aspectFill" />
-    </view>
+    <image class="source-membership" :src="poster" mode="widthFix" aria-label="查看会员福利" @tap="go(paths.member)" />
     <view class="source-footer">
       <view class="source-footer-lines"><text>187 份追寻，一口本真的甜</text><text>一年只采 269 天，敬畏自然</text><text>6 人品水团，不甘甜不生产</text></view>
-      <image class="source-footer-logo" :src="reference + 'source-logo.jpg'" mode="aspectFit" />
+      <image class="source-footer-logo" src="/static/liyun/figma/spring-mascot.jpg" mode="aspectFit" />
+      <text class="source-brand">澧沄臻品</text>
       <text class="source-footer-origin">来自张家界 · 森林源头岩隙</text>
       <button class="ly-button ly-button-outline" @tap="go(paths.home)">回到首页</button>
     </view>
@@ -105,8 +99,9 @@ const galleryOpen = ref(false);
 const activeStoryIndex = ref(0);
 const gallery = stories.filter((story) => story.image);
 const activeStory = computed(() => gallery[activeStoryIndex.value]);
-const referencePictures = ['source-poster', 'source-stream', 'source-intake', 'source-tasting', 'source-sweet'].map((name) => reference + name + '.jpg');
-const pictures = [...new Set([...referencePictures, source.poster, ...stories.map((item) => item.image)].filter(Boolean))];
+const poster = '/static/liyun/figma/member-wave.jpg';
+const referencePictures = [ 'source-stream', 'source-intake', 'source-tasting', 'source-sweet'].map((name) => reference + name + '.jpg');
+const pictures = [...new Set([poster, ...referencePictures, source.poster, ...stories.map((item) => item.image)].filter(Boolean))];
 let canOpenChannel = false;
 // #ifdef MP-WEIXIN
 canOpenChannel = Boolean(source.channelId && typeof wx !== 'undefined' && typeof wx.openChannelsUserProfile === 'function');
@@ -133,8 +128,8 @@ onHide(() => {
   galleryOpen.value = false;
   if (source.video && !videoUnavailable.value) uni.createVideoContext('liyun-source-video').pause();
 });
-onShow(() => uni.setNavigationBarTitle({ title: source.title || '探秘天源森泉' }));
-onShareAppMessage(() => ({ title: '探秘天源森泉', path: paths.source }));
+onShow(() => uni.setNavigationBarTitle({ title: '探秘澧沄臻品' }));
+onShareAppMessage(() => ({ title: '探秘澧沄臻品', path: paths.source }));
 </script>
 
 <style lang="scss" scoped>
@@ -158,17 +153,12 @@ onShareAppMessage(() => ({ title: '探秘天源森泉', path: paths.source }));
 .source-tasting { background: #efefeb; text-align: center; }
 .source-tasting-title { display: block; padding: 47rpx 26rpx 24rpx; color: #068577; font-weight: 740; font-size: 32rpx; }
 .source-tasting .source-body { max-width: 64%; margin: 0 auto 21rpx; font-size: 20rpx; color: #60645d; }
-.source-membership { min-height: 360rpx; background: linear-gradient(135deg,#70c5c2,#d8f6f5); padding: 23rpx 0 0 31rpx; overflow: hidden; }
-.source-member-copy { flex: 1; min-width: 0; }
-.source-member-brand { color: #fff; font-size: 39rpx; font-weight: 780; letter-spacing: 2rpx; }
-.source-member-title { margin: 13rpx 0 20rpx; color: #fff; font-weight: 760; font-size: 42rpx; line-height: 1.12; }
-.source-member-title text { display: block; }
-.source-member-image { width: 49%; align-self: stretch; min-height: 330rpx; }
-.source-member-copy button { display: inline-flex; min-height: 47rpx; font-size: 20rpx; }
+.source-membership { display: block; width: 100%; }
 .source-footer { display: flex; flex-direction: column; align-items: center; background: linear-gradient(180deg,#fafafa 27%,#c1e2da 65%,#7ac2b7); padding: 140rpx 20rpx 49rpx; }
 .source-footer-lines { color: #088f7e; font-size: 32rpx; font-weight: 730; line-height: 1.85; }
 .source-footer-lines text { display: block; }
-.source-footer-logo { width: 340rpx; height: 105rpx; margin: 130rpx 0 50rpx; mix-blend-mode: multiply; }
+.source-footer-logo { width: 146rpx; height: 146rpx; margin-top: 70rpx; border-radius: 50%; }
+.source-brand { font-size: 38rpx; letter-spacing: 5rpx; color: #115849; margin: 12rpx 0 24rpx; font-weight: 700; }
 .source-footer-origin { font-size: 23rpx; color: #fff; }
 .source-footer button { margin-top: 68rpx; min-height: 53rpx; }
 .source-actions { bottom: 130rpx; }

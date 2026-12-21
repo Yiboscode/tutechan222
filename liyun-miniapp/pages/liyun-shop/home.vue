@@ -8,7 +8,7 @@
     <view class="billboard">
       <swiper class="home-hero" circular autoplay :interval="4800" :current="slide" @change="slide = $event.detail.current">
         <swiper-item v-for="entry in slides" :key="entry.image">
-          <image v-if="!failed[entry.image]" :src="entry.image" mode="aspectFill" class="billboard-image" :aria-label="entry.title" @error="fail(entry.image)" @tap="go(entry.target, entry.params)" />
+          <image v-if="!failed[entry.image]" :src="entry.image" :mode="entry.target === paths.member ? 'scaleToFill' : 'aspectFill'" class="billboard-image" :aria-label="entry.title" @error="fail(entry.image)" @tap="go(entry.target, entry.params)" />
           <view v-else class="billboard-image home-fallback" @tap="go(entry.target, entry.params)">
             <text>{{ entry.title }}</text><text class="fallback-link">点击查看 ›</text>
           </view>
@@ -49,20 +49,22 @@
 
     <view class="home-benefits">
       <view class="benefit-tile" @tap="go(paths.member)">
-        <text class="benefit-title">加入会员</text>
-        <text class="benefit-copy">尊享下单特权</text>
-        <view class="benefit-footer"><text>积分抵现 · 生日福利</text><text class="promo-go">GO ›</text></view>
+        <image class="benefit-mascot" src="/static/liyun/figma/hello.png" mode="aspectFit" />
+        <text class="benefit-title">{{ connected ? '会员中心' : '加入会员' }}</text>
+        <text class="benefit-copy">{{ connected ? '订单与收货地址' : '尊享下单特权' }}</text>
+        <view class="benefit-footer"><text>{{ connected ? '查看我的服务' : '积分抵现 · 生日福利' }}</text><text class="promo-go">GO ›</text></view>
       </view>
-      <view class="benefit-tile benefit-rewards" @tap="go(paths.rewards)">
-        <text class="benefit-title">积分享兑</text>
-        <text class="benefit-copy">多买多省 积分享兑</text>
+      <view class="benefit-tile benefit-rewards" @tap="go(connected ? paths.member : paths.rewards)">
+        <image class="benefit-mascot" src="/static/liyun/figma/hello.png" mode="aspectFit" />
+        <text class="benefit-title">{{ connected ? '水票与赠水' : '积分享兑' }}</text>
+        <view class="benefit-copy"><text>{{ connected ? '查询余票' : '多买多省' }}</text><text>{{ connected ? '查看进度' : '积分享兑' }}</text></view>
         <view class="benefit-footer"><text class="promo-go">GO ›</text></view>
       </view>
     </view>
 
     <view class="home-promo" @tap="go(paths.promotion)">
-      <text class="promo-title">我要推广</text>
-      <view class="promo-copy"><text class="promo-go">GO ›</text><text>分享给朋友一起省钱喝水</text></view>
+      <view class="promo-heading"><text class="promo-title">我要推广</text><text>健康生活　从水开始</text></view>
+      <view class="promo-copy"><text>{{ connected ? '查看可用的推广码' : '分享给朋友一起省钱喝水' }}</text><text class="promo-go">GO ›</text></view>
     </view>
 
     <view class="home-water-entry">
@@ -73,15 +75,36 @@
     <button class="specialty-entry" @tap="go(paths.specialties)">
       <view class="specialty-entry-icon"><uni-icons type="shop" size="23" color="#087969" /></view>
       <view class="specialty-entry-copy">
-        <text class="specialty-entry-title">土特产商城</text>
+        <text class="specialty-entry-title">澧沄臻品商城</text>
         <text class="specialty-entry-detail">张家界莓茶、蜂蜜、腊味、山珍干货</text>
       </view>
       <uni-icons type="arrowright" size="16" color="#087969" />
     </button>
 
-    <view v-for="group in groups" :key="group.label" class="home-section">
+    <view v-if="connected" class="home-section online-picks">
+      <view class="series-name" @tap="go(paths.catalog)"><text>◈</text> {{ heading }}</view>
+      <view v-if="loading" class="pick-hint">正在更新商品…</view>
+      <view v-else-if="notice" class="pick-hint" @tap="refreshPicks">{{ notice }} · 点此重试</view>
+      <view v-else-if="!picks.length" class="pick-hint" @tap="go(paths.catalog)">暂无推荐，浏览全部商品 ›</view>
+      <view v-else class="series-products">
+        <view v-for="item in picks" :key="item.id" class="featured-card" @tap="openPick(item)">
+          <image v-if="item.cover && !failed[item.cover]" class="pick-image" :src="item.cover" mode="aspectFill" @error="fail(item.cover)" />
+          <view v-else class="pick-placeholder">暂无图片</view>
+          <view class="featured-summary">
+            <text class="featured-title">{{ item.name }}</text>
+            <view class="featured-price">
+              <text>¥{{ formatPrice(item.price_cents) }}</text><text class="pick-state">{{ item.stock ? '查看 ›' : '售罄' }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <button class="more-picks" @tap="go(paths.catalog)">浏览全部商品 ›</button>
+    </view>
+
+    <template v-else>
+    <view v-for="(group, index) in groups" :key="group.label" class="home-section">
       <view class="series-name" @tap="go(paths.catalog, { query: group.query, resetFilters: true })">
-        <text>◈</text> {{ group.label }}
+        <text>◈</text> {{ index ? group.label : '健康好水推荐' }}
       </view>
       <view class="featured-card" v-if="group.product">
         <image
@@ -118,8 +141,11 @@
       </view>
     </view>
 
-    <image v-if="!failed.footer" class="brand-footer" lazy-load @error="fail('footer')" :src="art + 'brand-footer.jpg'" mode="widthFix" aria-label="探秘水源" @tap="go(paths.source)" />
-    <view class="brand-footnote">天源森泉 · 澧沄臻品</view>
+    </template>
+    <view class="brand-footnote" @tap="go(paths.source)">
+      <image class="brand-avatar" src="/static/liyun/figma/spring-mascot.jpg" mode="aspectFill" />
+      <text>澧沄臻品 · 探秘水源 ›</text>
+    </view>
 
     <view class="fixed-actions">
       <button aria-label="商城客服" @tap="support"><uni-icons type="headphones" size="18" color="#171717" /><text>客服</text></button>
@@ -132,7 +158,7 @@
 
 <script setup>
 import { ref } from 'vue';
-import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app';
+import { onHide, onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app';
 import { pendingPage, receivePromotion } from '../promotion-entry.js';
 import ProductCard from './components/ProductCard.vue';
 import SkuSheet from './components/SkuSheet.vue';
@@ -140,18 +166,51 @@ import AuthSheet from './components/AuthSheet.vue';
 import { products } from '@/mock/catalog.js';
 import { productOptions, shop } from '@/mock/shop.js';
 import { go, paths, support, toast, useShopCheckout } from './shop-ui.js';
-import {liveMall} from '../mall-mode.js';
+import { liveMall } from '../mall-mode.js';
+import { configured, hasSession, serverRequest } from '../mall-client.js';
+import { catalogImage, loadCatalog } from './live-catalog.js';
+
+const connected = ref(false);
+const loading = ref(false);
+const notice = ref('');
+const heading = ref('');
+const picks = ref([]);
+let generation = 0;
+onHide(() => { generation++; });
+async function refreshPicks() {
+  const current = ++generation;
+  connected.value = liveMall();
+  picks.value = [];
+  notice.value = '';
+  if (!connected.value) return;
+  const signedIn = hasSession();
+  heading.value = signedIn ? '健康好水推荐' : '产地好物推荐';
+  loading.value = true;
+  try {
+    const result = await loadCatalog(serverRequest, { kind: signedIn ? 'water' : 'goods', size: 4 });
+    if (current !== generation || signedIn !== hasSession()) return;
+    picks.value = result.items.slice(0, 4).map(item => ({ ...item, cover: catalogImage(item, configured) }));
+  } catch (error) {
+    if (current === generation) notice.value = error.status === 401 ? '登录已过期' : '商品加载失败';
+  } finally {
+    if (current === generation) loading.value = false;
+  }
+}
+function openPick(item) {
+  go(item.kind === 'water' ? paths.water : paths.product, { productId: item.id });
+}
 
 onLoad((query) => receivePromotion(query));
 onShow(() => {
   // A configured ordinary HTTPS QR may land on the default tab.
   const page = pendingPage();
   if (page) uni.navigateTo({ url: '/' + page });
+  else refreshPicks();
 });
 
 const art = '/static/liyun/reference-home/';
 const slides = [
-  { image: art + 'take-zhangjiajie.jpg', title: '带着张家界去见你', target: paths.catalog, params: { resetFilters: true } },
+  { image: '/static/liyun/figma/member-wave.jpg', title: '澧沄臻品会员福利', target: paths.member },
   { image: art + 'deliver-water.jpg', title: '好水直达 轻松订水', target: paths.water },
   { image: art + 'badagongshan.jpg', title: '探秘八大公山', target: paths.source },
 ];
@@ -203,7 +262,7 @@ function buy(selection) {
   skuOpen.value = false;
   startCheckout(selection);
 }
-onShareAppMessage(() => ({ title: '天源森泉 · 澧沄臻品', path: paths.home }));
+onShareAppMessage(() => ({ title: '澧沄臻品商城', path: paths.home }));
 </script>
 
 <style lang="scss" scoped>
@@ -226,12 +285,16 @@ onShareAppMessage(() => ({ title: '天源森泉 · 澧沄臻品', path: paths.ho
 .category-copy,.category-note { color: #22987d; font-size: 21rpx; line-height: 1.4; }
 .category-note { font-size: 26rpx; }
 .category-product { width: 86rpx; height: 150rpx; flex-shrink: 0; }
-.benefit-tile { padding: 17rpx 13rpx 16rpx 27rpx; min-height: 159rpx; background: linear-gradient(160deg,#72c88d,#28a59c); color: #fff; border-radius: 18rpx; }
+.benefit-mascot { position: absolute; top: 3rpx; right: 5rpx; width: 121rpx; height: 111rpx; pointer-events: none; }
+.benefit-tile { position: relative; padding: 17rpx 13rpx 16rpx 27rpx; min-height: 159rpx; background: linear-gradient(160deg,#72c88d,#28a59c); color: #fff; border-radius: 18rpx; }
 .benefit-title,.benefit-copy { display: block; }
 .benefit-title { font-size: 39rpx; font-weight: 700; }
 .benefit-copy { font-size: 25rpx; margin: 1rpx 0 23rpx; }
 .benefit-footer { display: flex; gap: 6rpx; justify-content: space-between; align-items: center; font-size: 17rpx; }
-.benefit-rewards { text-align: right; }
+.benefit-rewards .benefit-copy { line-height: 1.18; margin-bottom: 0; }
+.benefit-rewards .benefit-copy text { display: block; }
+.benefit-rewards .benefit-title { max-width: 215rpx; }
+.promo-heading,.promo-copy { display: flex; justify-content: space-between; align-items: center; font-size: 20rpx; }
 .benefit-rewards .benefit-footer { justify-content: flex-end; }
 .promo-go { display: inline-flex; align-items: center; justify-content: center; min-width: 101rpx; border-radius: 18rpx; background: #ffb739; color: #fff; font-size: 19rpx; font-weight: 700; padding: 2rpx 8rpx; }
 .home-promo { background: linear-gradient(#6ed5bd,#e7fbf5); margin: 18rpx 18rpx 0; border-radius: 18rpx; padding: 12rpx 31rpx 19rpx; }
@@ -267,14 +330,20 @@ onShareAppMessage(() => ({ title: '天源森泉 · 澧沄臻品', path: paths.ho
 .series-name { width: fit-content; border-radius: 25rpx; padding: 8rpx 23rpx; margin: 10rpx auto 25rpx; background: #138575; color: #fff; font-weight: 700; font-size: 27rpx; }
 .series-name text { color: #f4c26a; }
 .featured-card { overflow: hidden; border-radius: 19rpx; background: #fff; margin: 0 0 16rpx; }
-.featured-image,.brand-footer { width: 100%; display: block; }
+.featured-image { width: 100%; display: block; }
 .featured-summary { padding: 11rpx 18rpx 13rpx; }
 .featured-title { display: block; font-size: 25rpx; }
 .featured-vip { display: inline-block; margin-top: 7rpx; border-radius: 8rpx; padding: 1rpx 6rpx; background: #4b342b; font-size: 18rpx; color: #ffe6af; }
 .featured-price { display: flex; justify-content: space-between; align-items: center; margin-top: 14rpx; color: #f23824; font-weight: 700; }
 .featured-cart { padding: 6rpx 12rpx; }
 .series-products { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16rpx; }
-.brand-footnote { text-align: center; color: #408477; font-size: 23rpx; padding: 26rpx 0; }
+.pick-hint,.more-picks { padding: 24rpx; font-size: 26rpx; color: #096451; text-align: center; background: #f1fcf8; border-radius: 18rpx; }
+.more-picks { margin-top: 16rpx; line-height: 1.3; }
+.pick-image,.pick-placeholder { width: 100%; height: 290rpx; display: flex; align-items: center; justify-content: center; font-size: 26rpx; color: #496963; background: #f2f8f8; }
+.online-picks .featured-title { overflow-wrap: anywhere; }
+.pick-state { font-size: 22rpx; color: #247163; }
+.brand-avatar { width: 92rpx; height: 92rpx; border-radius: 50%; margin-right: 16rpx; }
+.brand-footnote { display: flex; align-items: center; justify-content: center; color: #225f53; font-size: 23rpx; padding: 26rpx 0; }
 .fixed-actions { position: fixed; z-index: 8; right: 28rpx; bottom: calc(175rpx + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 13rpx; }
 .fixed-actions button { width: 91rpx; height: 91rpx; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3rpx; padding: 0; margin: 0; font-size: 18rpx; line-height: 1.1; border-radius: 50%; background: #fff; color: #161616; box-shadow: 0 5rpx 18rpx #1852441a; }
 </style>

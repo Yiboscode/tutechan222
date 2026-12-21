@@ -21,7 +21,12 @@
         @change="slide = $event.detail.current"
       >
         <swiper-item v-for="entry in slides" :key="entry.title">
-          <view class="hero-slide" :class="{ 'hero-tea': entry.query }" @tap="browse(entry.query)">
+          <view v-if="entry.guarantee" class="hero-slide guarantee" @tap="go(paths.support)">
+            <image class="hero-image" :src="entry.image" mode="aspectFill" />
+            <image class="guarantee-mascot" src="/static/liyun/figma/hello.png" mode="aspectFit" />
+            <view class="guarantee-caption"><text>{{ entry.title }}</text><text>{{ entry.subtitle }}</text><text class="guarantee-note">活动示例</text></view>
+          </view>
+          <view v-else class="hero-slide" :class="{ 'hero-tea': entry.query }" @tap="browse(entry.query)">
             <image class="hero-image" :src="entry.image" mode="aspectFill" />
             <view class="hero-shade" />
             <view class="hero-caption">
@@ -115,6 +120,7 @@
 
 <script setup>
 import { ref } from 'vue';
+import { liveMall } from '../../mall-mode.js';
 import { onShareAppMessage, onShow } from '@dcloudio/uni-app';
 import { products } from '@/mock/catalog.js';
 import { shop } from '@/mock/shop.js';
@@ -125,6 +131,10 @@ import { go, paths, toast, useShopCheckout } from '../shop-ui.js';
 
 const coupons = '/pages/liyun-account/extra/assets';
 const slides = [
+  ...(!liveMall() ? [{
+    image: '/static/liyun/figma/tea-leaves.jpg', guarantee: true,
+    title: '假一赔十', subtitle: '发现假货平台直赔',
+  }] : []),
   {
     image: '/pages/liyun-shop/flow/static/specialty-home/zhangjiajie.jpg',
     title: '张家界土特产',
@@ -295,6 +305,10 @@ onShareAppMessage(() => ({ title: '澧沄臻品 · 张家界土特产', path: pa
   right: 0;
 }
 
+.guarantee-mascot { position: absolute; left: 0; bottom: 0; width: 48%; height: 100%; }
+.guarantee-caption { position: absolute; right: 6%; top: 18%; display: flex; flex-direction: column; align-items: center; color: #b61e13; font-size: 30rpx; padding: 12rpx 20rpx; background: rgba(255,255,231,.88); border-radius: 20rpx; }
+.guarantee-caption text:first-child { font-size: 46rpx; font-weight: 800; }
+.guarantee-note { color: #566439; margin-top: 8rpx; font-size: 20rpx; }
 .hero-shade {
   background: linear-gradient(90deg, #073e37 0%, #073e37d9 30%, #0b463e24 78%);
 }
@@ -307,7 +321,11 @@ onShareAppMessage(() => ({ title: '澧沄臻品 · 张家界土特产', path: pa
   width: 60%;
 }
 
-.hero-tea .hero-shade {
+.hero-tea .guarantee-mascot { position: absolute; left: 0; bottom: 0; width: 48%; height: 100%; }
+.guarantee-caption { position: absolute; right: 6%; top: 18%; display: flex; flex-direction: column; align-items: center; color: #b61e13; font-size: 30rpx; padding: 12rpx 20rpx; background: rgba(255,255,231,.88); border-radius: 20rpx; }
+.guarantee-caption text:first-child { font-size: 46rpx; font-weight: 800; }
+.guarantee-note { color: #566439; margin-top: 8rpx; font-size: 20rpx; }
+.hero-shade {
   background: linear-gradient(90deg, #e6f3ee 34%, #e6f3eecc 48%, #e6f3ee00 66%);
 }
 

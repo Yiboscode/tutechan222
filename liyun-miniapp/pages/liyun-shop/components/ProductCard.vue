@@ -4,13 +4,19 @@
     <view v-else class="ly-product-image ly-product-placeholder"><text>{{ product.category }}</text></view>
     <view class="ly-product-info">
       <text class="ly-product-name ly-clip">{{ product.name }}</text>
-      <text v-if="memberPrice" class="ly-member-tag">{{ reference ? 'VIP' : '会员价' }}</text>
+      <view v-if="online" class="ly-product-stock">
+        <text :class="{ sold: !product.stock }">{{ product.stock ? '库存 ' + product.stock : '已售罄' }}</text>
+        <text v-if="product.sales_count != null">已售 {{ product.sales_count }}</text>
+      </view>
+      <text v-else-if="memberPrice" class="ly-member-tag">{{ reference ? 'VIP' : '会员价' }}</text>
       <view class="ly-product-bottom ly-between">
         <view class="ly-row ly-grow">
-          <text class="ly-price ly-product-price"><text class="ly-yuan">¥</text>{{ priceText(product.price) }}</text>
+          <text class="ly-price ly-product-price"><text class="ly-yuan">¥</text>{{ priceText(online ? product.price_cents : product.price) }}</text>
           <text v-if="memberPrice" class="ly-original">¥{{ priceText(memberPrice) }}</text>
         </view>
-        <view class="ly-icon ly-cart-icon" aria-label="选择规格加入购物车" @tap.stop="$emit('sku', product)">
+        <view v-if="!online || product.stock" class="ly-icon ly-cart-icon"
+          :aria-label="online ? (product.kind === 'water' ? '去订水' : '查看商品并选购') : '选择规格加入购物车'"
+          @tap.stop="$emit('sku', product)">
           <uni-icons type="cart" size="19" :color="reference ? '#ef351f' : '#0a7666'" />
         </view>
       </view>
@@ -21,12 +27,15 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { priceText, productImage } from '@/mock/shop.js';
+import { configured } from '../../mall-client.js';
+import { catalogImage } from '../live-catalog.js';
 
-const props = defineProps({ product: { type: Object, required: true }, grid: Boolean, reference: Boolean });
+const props = defineProps({ product: { type: Object, required: true }, grid: Boolean, reference: Boolean, online: Boolean });
 defineEmits(['open', 'sku']);
 const failed = ref('');
-const image = computed(() => productImage(props.product));
+const image = computed(() => props.online ? catalogImage(props.product, configured) : productImage(props.product));
 const memberPrice = computed(() => {
+  if (props.online) return 0;
   const value = props.product.originalPrice || props.product.marketPrice;
   return value > props.product.price ? value : 0;
 });
@@ -43,6 +52,8 @@ const memberPrice = computed(() => {
 }
 .ly-product-info { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 8rpx; padding: 7rpx 0 0; }
 .ly-product-name { font-size: 25rpx; font-weight: 640; line-height: 1.48; color: #183b37; }
+.ly-product-stock { display: flex; flex-wrap: wrap; gap: 6rpx 14rpx; color: #687671; font-size: 21rpx; line-height: 1.45; }
+.ly-product-stock .sold { color: #ba381e; }
 .ly-product-bottom { margin-top: auto; }
 .ly-product-price { font-size: 34rpx; white-space: nowrap; }
 .ly-member-tag {

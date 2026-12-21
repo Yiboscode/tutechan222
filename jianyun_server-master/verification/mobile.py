@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 ASSETS = ROOT.parent / "liyun-miniapp/dist/build/h5"
 WEB = ROOT.parent / "liyun-admin-web/dist"
 SHOTS = ROOT / "target/acceptance"
-PAGE_TIMEOUT = 6500
+PAGE_TIMEOUT = 20000
 HUB = "/pages/liyun-work/index"
 PROFILE = "/pages/liyun-account/profile"
 
@@ -32,11 +32,16 @@ class MobileAssets(SimpleHTTPRequestHandler):
         pass
 
 
+class LocalAssetServer(ThreadingHTTPServer):
+    # Parallel chunk and font requests can exhaust the five pending connections on Windows.
+    request_queue_size = 128
+
+
 @contextmanager
 def local_site(assets=ASSETS):
     assert (assets / "index.html").is_file(), "Build the H5 package first"
     serve = functools.partial(MobileAssets, directory=str(assets))
-    with ThreadingHTTPServer(("127.0.0.1", 0), serve) as server:
+    with LocalAssetServer(("127.0.0.1", 0), serve) as server:
         t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()
         try:
@@ -108,7 +113,9 @@ def handset(browser, origin, width=390, *, height=844, density=1):
 
     page.route("**/*", asset_handler)
     page.on("pageerror", lambda error: failures.append(str(error)[:150]))
-    page.on("console", lambda msg: failures.append(msg.text.splitlines()[0][:130]) if msg.type == "error" else None)
+    page.on("console", lambda msg: failures.append(
+        msg.text.splitlines()[0][:130] + " " + urlparse(msg.location.get("url", "")).path
+    ) if msg.type == "error" else None)
     page.on(
         "response",
         lambda result: (
@@ -646,7 +653,7 @@ def live_commerce(browser, api):
     with signed_in(browser, api, "demo_user", 350) as p:
         p.goto(api.origin + "/pages/liyun-shop/home", wait_until="networkidle")
         entry = p.locator("uni-button.specialty-entry:visible")
-        expect(entry).to_contain_text("土特产商城")
+        expect(entry).to_contain_text("澧沄臻品商城")
         entry.evaluate("(button) => button.scrollIntoView({block:'center'})")
         entry.click()
         visible(p, "产地好物")

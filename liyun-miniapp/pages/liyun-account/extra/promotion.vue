@@ -1,7 +1,10 @@
 <template>
-  <s-layout :title="referrals ? '推荐中心' : '我要推广'" :onShareAppMessage="shareInfo">
+  <s-layout :title="!connected && referrals ? '推荐中心' : '我要推广'" :onShareAppMessage="connected ? false : shareInfo">
+    <template v-if="connected">
+      <OnlinePromoDesk v-if="visible" :initial="onlineKind" @change="onlineKind = $event" />
+    </template>
     <PromoDesk
-      v-if="desk"
+      v-else-if="desk"
       :member="account.profile.id"
       :initial="kind"
       :visit="visit"
@@ -211,8 +214,10 @@
 
 <script setup>
   import { computed, reactive, ref } from 'vue';
-  import { onLoad } from '@dcloudio/uni-app';
+  import { onHide, onLoad, onShow } from '@dcloudio/uni-app';
+  import { liveMall } from '../../mall-mode.js';
   import AccountSheet from '../AccountSheet.vue';
+  import OnlinePromoDesk from './OnlinePromoDesk.vue';
   import PromoDesk from './PromoDesk.vue';
   import { showDesk } from './promo-navigation.js';
   import { CODE_TYPES } from '../../../mock/promotion.js';
@@ -227,6 +232,9 @@
     { title: '终端销售', detail: '帮助团队了解商品、配送及售后流程。' },
   ];
   const offlineFile = typeof window !== 'undefined' && !!window.__LIYUN_OFFLINE_PREVIEW__;
+  const connected = ref(liveMall());
+  const visible = ref(false);
+  const onlineKind = ref('');
   const desk = ref(false);
   const visit = ref(false);
   const kind = ref('customer');
@@ -296,6 +304,7 @@
     path: sharePath.value,
   }));
   onLoad((options) => {
+    onlineKind.value = options?.type || '';
     referrals.value = options?.view === 'referrals';
     // Keep links already shared by the recruitment and member activity pages working.
     desk.value = !referrals.value && options?.view !== 'recruit' && !options?.role && !options?.ref;
@@ -308,6 +317,12 @@
     if (/^[A-Z0-9-]{4,24}$/i.test(code)) referrer.value = code;
     if (roles.some(({ id }) => id === options?.role)) role.value = options.role;
   });
+  onShow(() => {
+    connected.value = liveMall();
+    visible.value = true;
+  });
+  // Do not retain an account's QR or outstanding requests across login changes.
+  onHide(() => { visible.value = false; });
   function titleFor(value) {
     return roles.find(({ id }) => id === value)?.title;
   }

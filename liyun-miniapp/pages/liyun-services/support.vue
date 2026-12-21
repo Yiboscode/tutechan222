@@ -5,10 +5,20 @@
         <view class="support-indicator" />
         <view>
           <text class="support-title">澧沄服务台</text>
-          <text class="support-mode">模拟数据 · 配送、水票与售后</text>
+          <text class="support-mode">{{ connected ? '自助服务' : '模拟数据' }} · 配送、水票与售后</text>
         </view>
       </view>
 
+      <view v-if="connected" class="online-support">
+        <view class="bubble">在订单里查看配送进度或申请售后。查询余票、出示核销码，请进入水票服务。</view>
+        <button v-for="choice in services" :key="choice.tab" class="service-link" @tap="showService(choice.tab)">
+          <text>{{ choice.title }}</text><uni-icons type="right" size="18" color="#146758" />
+        </button>
+        <!-- #ifdef MP-WEIXIN -->
+        <button class="service-link" open-type="contact">联系微信客服</button>
+        <!-- #endif -->
+      </view>
+      <template v-else>
       <scroll-view class="transcript" scroll-y :scroll-into-view="scrollTarget" scroll-with-animation>
         <view
           v-for="item in messages"
@@ -43,18 +53,32 @@
           <button class="send" @tap="send()">发送</button>
         </view>
       </view>
+      </template>
     </view>
   </s-layout>
 </template>
 
 <script setup>
 import { nextTick, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { liveMall, onlinePage } from '../mall-mode.js';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 import { createSupportChat, supportTopics } from '@/mock/support.js';
 import { localStorageAdapter } from '@/mock/local-storage.js';
 
+const connected = ref(liveMall());
+const services = [
+  { title: '查询配送与申请售后', tab: 'orders' },
+  { title: '查看水票与核销码', tab: 'ticket' },
+  { title: '选择配送地址', tab: 'addresses' },
+];
+function showService(tab) { uni.navigateTo({ url: onlinePage(tab) }); }
 const chat = createSupportChat(localStorageAdapter);
-const messages = ref(chat.messages());
+const messages = ref([]);
+onShow(() => {
+  connected.value = liveMall();
+  messages.value = connected.value ? [] : chat.messages();
+  if (!connected.value) scrollToReply();
+});
 const draft = ref('');
 const relatedOrder = ref('');
 const scrollTarget = ref('');
@@ -86,6 +110,8 @@ function send(topic = draft.value) {
 .support-title,.support-mode { display: block; }
 .support-title { font-size: 34rpx; font-weight: 700; }
 .support-mode { color: #d1eee2; margin-top: 6rpx; font-size: 23rpx; }
+.online-support { padding-top: 20rpx; }
+.service-link { margin-top: 16rpx; display: flex; justify-content: space-between; align-items: center; background: white; font-size: 28rpx; color: #115648; border-radius: 18rpx; line-height: 3; }
 .transcript { height: 48vh; margin: 16rpx 0; }
 .message { display: flex; margin: 16rpx 0; padding-right: 80rpx; }
 .message-customer { justify-content: flex-end; padding: 0 0 0 80rpx; }

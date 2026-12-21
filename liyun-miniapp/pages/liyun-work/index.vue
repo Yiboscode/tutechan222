@@ -236,6 +236,7 @@
 <script setup>
   import { ref, computed } from 'vue';
   import { onLoad, onShow } from '@dcloudio/uni-app';
+  import { customerPage, shoppingEntry } from '../mall-mode.js';
   import {
     receivePromotion, entryTitles, takePromotion, clearPromotion, isCurrent,
     bindCustomer, registerReferral, prepareTicket,
@@ -366,9 +367,11 @@
     }
   }
   let shortcut = '',
-    shopTab = '';
+    shopTarget = {};
   function shop(replace = false) {
-    openPage(root + 'customer?tab=' + path(shopTab || 'water'), replace);
+    const target = shopTarget;
+    shopTarget = {};
+    openPage(customerPage(target), replace);
   }
   const entry = ref(null), registrationName = ref(''), registrationPhone = ref('');
   function dismissEntry() {
@@ -403,7 +406,7 @@
       toast(result);
       if (current === entry.value) {
         dismissEntry();
-        shopTab = 'goods';
+        shopTarget = { tab: 'goods' };
         shop(true);
       }
     } catch (e) {
@@ -424,7 +427,7 @@
   onLoad((q) => {
     receivePromotion(q);
     if (allJobs.includes(q?.go) || q?.go === 'customer') shortcut = q.go;
-    shopTab = q?.tab || '';
+    if (shortcut === 'customer') shopTarget = shoppingEntry(q);
   });
   onShow(() => {
     const next = takePromotion();
@@ -432,7 +435,10 @@
       dismissEntry();
       entry.value = next;
     }
-    if (entry.value) shortcut = '';
+    if (entry.value) {
+      shortcut = '';
+      shopTarget = {};
+    }
     refresh();
   });
   async function refresh() {
@@ -455,7 +461,10 @@
         shortcut = '';
         if (key === 'customer') {
           if (local.value || access(me.value, key)) shop(true);
-          else message.value = local.value ? '请先登录业务后台' : '请使用会员账号订购商品';
+          else {
+            shopTarget = {};
+            message.value = '请使用会员账号订购商品';
+          }
         } else if (local.value || access(me.value, key)) enter(key, me.value, true, true);
         else message.value = '当前登录账号未开通「' + pages[key][0] + '」权限。';
         if (message.value) void getCounts(person, current);
@@ -480,6 +489,8 @@
     busy.value = true;
     try {
       await connect(next);
+      shortcut = '';
+      shopTarget = {};
       forceChange.value = false;
       password.value = '';
       newPassword.value = '';
@@ -519,6 +530,8 @@
   }
   async function logout() {
     if (!(await confirm('退出工作台', '退出后需重新登录才能办理工作。'))) return;
+    shortcut = '';
+    shopTarget = {};
     try {
       await signOut();
     } catch {

@@ -16,6 +16,10 @@ if (result.error) {
   process.stderr.write(result.error.message + '\n');
 }
 if (result.status === 0 && build && platform === 'mp-weixin') {
+  const pack = spawnSync(process.execPath, [path.join(__dirname, 'brand-assets.cjs'), 'mp-weixin'], {
+    cwd: root, stdio: 'inherit',
+  });
+  if (pack.status !== 0) process.exit(pack.status || 1);
   require('./wechat-assets.cjs').finish(path.join(root, 'dist/build/mp-weixin'));
 }
 process.exit(result.status ?? 1);

@@ -14,7 +14,9 @@
     </select>
     <select id="merchant" resultType="map">SELECT * FROM merchants WHERE id=#{id}</select>
     <select id="reviews" resultType="map">
-        SELECT id,review,items FROM <include refid="cn.jianyun.mall.mapper.ReportingMapper.orderAmounts"/> WHERE o.merchant_id=#{id} AND review IS NOT NULL ORDER BY created_at DESC
+        SELECT o.id,o.review,o.items FROM orders o
+        WHERE o.merchant_id=#{id} AND o.review IS NOT NULL
+        ORDER BY o.created_at DESC,o.id DESC
     </select>
     <select id="merchantOverview" resultType="map">
         SELECT COUNT(*) AS order_count,

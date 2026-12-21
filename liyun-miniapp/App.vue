@@ -31,6 +31,9 @@
     width: 54px !important;
     height: 54px !important;
     margin-top: -22px;
+    overflow: hidden;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px white;
   }
   body::after {
     animation-name: none !important;

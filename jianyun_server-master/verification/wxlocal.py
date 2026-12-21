@@ -62,8 +62,15 @@ def certificate(directory):
 def cli(action, folder, *args):
     tool = os.environ.get("WECHAT_DEVTOOLS_CLI", r"C:\Program Files (x86)\Tencent\微信web开发者工具\cli.bat")
     invocation = [tool, action, "--project", str(folder), *map(str, args)]
-    result = subprocess.run(invocation, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=70, check=False)
-    output = re.sub(r"wx[0-9a-f]{16}", "[local ID]", result.stdout.decode("utf8", errors="replace"))
+    if action == "auto" and os.environ.get("LY_WECHAT_SOFTWARE_RENDER") == "1":
+        invocation.append("--disable-gpu")
+    # A Windows launcher can leave the child holding stdout after a timeout.
+    # A regular temporary file prevents communicate() from waiting for an inherited pipe.
+    with tempfile.TemporaryFile() as log:
+        print("Starting IDE", action, folder.parent.name, flush=True)
+        result = subprocess.run(invocation, stdout=log, stderr=subprocess.STDOUT, timeout=180, check=False)
+        log.seek(0)
+        output = re.sub(r"wx[0-9a-f]{16}", "[local ID]", log.read().decode("utf8", errors="replace"))
     if result.returncode or "[error]" in output.lower():
         # Recent IDE versions append a multi-line JS stack to short CLI diagnostics.
         # Preserve the project-level reason, without printing any configuration values.
@@ -88,6 +95,8 @@ def build(folder, endpoint):
     )
     if result.returncode:
         raise RuntimeError(result.stdout.decode("utf8", errors="replace")[-1300:])
+    subprocess.run(["node", "-e", "require('./scripts/brand-assets.cjs').packBrand(process.argv[1])", str(folder)],
+                   cwd=SOURCE, check=True, timeout=60)
     subprocess.run(["node", str(SOURCE / "scripts/wechat-assets.cjs"), str(folder), endpoint.removesuffix("/mall-api")],
                    cwd=SOURCE, check=True, timeout=30)
     config = folder / "project.config.json"
@@ -100,7 +109,7 @@ def build(folder, endpoint):
     (folder / "project.private.config.json").write_text(
         json.dumps({"libVersion": meta["libVersion"], "condition": {}, "setting": meta["setting"]}), encoding="utf8"
     )
-    assert endpoint in (folder / "pages/liyun-work/work.js").read_text(encoding="utf8")
+    assert endpoint in (folder / "pages/mall-client.js").read_text(encoding="utf8")
     # Add the isolated event driver only to the temporary, loopback-only simulator build.
     # A normal build never contains test bindings or this driver. The handler names come
     # from the same WXML the IDE renders, with no changes to the component implementation.
@@ -134,12 +143,10 @@ def build(folder, endpoint):
 
 
 def ready(folder, port):
-    cli("open", folder)
-    # The CLI may report success before the new project's runtime has been initialized.
-    # Let the IDE finish its first local compilation before attaching the runner.
-    time.sleep(13)
+    # auto opens the project itself. A separate open can interfere with the
+    # temporary automation window when the same AppID is already loaded.
     for attempt in range(3):
-        cli("auto", folder, "--auto-port", port)
+        cli("auto", folder, "--auto-port", port, "--trust-project")
         for _ in range(40):
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=0.5):
@@ -154,7 +161,10 @@ def prepare_simulator(folder):
     choice = os.environ.get("LY_WECHAT_USE_PROJECT_ID", "0")
     if choice not in ("0", "1"):
         raise ValueError("Choose tourist mode (0) or use the local application ID (1)")
-    prepare_copy(ROOT, WECHAT, folder, choice == "1")
+    reference = WECHAT
+    if choice == "1" and os.environ.get("LY_WECHAT_REFERENCE_PROJECT"):
+        reference = Path(os.environ["LY_WECHAT_REFERENCE_PROJECT"]).resolve(strict=True)
+    prepare_copy(ROOT, reference, folder, choice == "1")
     print("Verified disposable simulator build and isolated storage", flush=True)
 
 
@@ -211,7 +221,7 @@ def run():
                         cwd=folder,
                         env=env,
                         input=api.password.encode(),
-                        timeout=215,
+                        timeout=605,
                         check=False,
                     )
                     if not job.returncode:
@@ -253,8 +263,24 @@ def run():
 def walk_project(folder):
     verify(folder, False)
     assert json.loads((folder / "project.config.json").read_text(encoding="utf8"))["appid"] == "touristappid"
-    assert "https://127.0.0.1:" not in (folder / "pages/liyun-work/work.js").read_text(encoding="utf8")
+    assert "https://127.0.0.1:" not in (folder / "pages/mall-client.js").read_text(encoding="utf8")
     prepare_simulator(folder)
+    # In this temporary copy, expose the exact WXML text binding on the same
+    # element. It is slotted inside s-layout and not always reachable via
+    # page.selectComponent() in DevTools 2.x.
+    merchant = folder / "pages/liyun-work/merchant-apply.wxml"
+    template = merchant.read_text(encoding="utf8")
+    template, matched = re.subn(r'(<work-state\s[^>]*?class=")', r'\1qa-member-state ', template)
+    if matched != 1:
+        raise RuntimeError("Expected one merchant login state")
+    merchant.write_text(template, encoding="utf8")
+    state = folder / "pages/liyun-work/WorkState.wxml"
+    text = state.read_text(encoding="utf8")
+    label = re.search(r'(<text class="strong gap [^"]*")>({{\w+}})</text>', text)
+    if not label:
+        raise RuntimeError("Missing WorkState message binding")
+    text = text.replace(label[0], f'{label[1]} data-qa-message="{label[2]}">{label[2]}</text>', 1)
+    state.write_text(text, encoding="utf8")
     port = free_port()
     try:
         ready(folder, port)
@@ -262,7 +288,7 @@ def walk_project(folder):
             ["node", str(ROOT / "verification/wechat.cjs")],
             cwd=folder,
             check=True,
-            timeout=310,
+            timeout=765,
             env={**test_env(), "LOCAL_AUTO_PORT": str(port)},
         )
     finally:
