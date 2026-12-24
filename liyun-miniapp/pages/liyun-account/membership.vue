@@ -469,7 +469,7 @@
   ];
   function openCatalog() {
     sheet.value = '';
-    uni.switchTab({ url: CATALOG });
+    open(CATALOG);
   }
   function showPerk(perk) {
     activePerk.value = perk;

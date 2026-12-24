@@ -5,7 +5,7 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 const root = path.resolve(__dirname, '..');
 const dir = path.join(root, 'dist/build/h5');
-const output = path.join(root, '..', '澧沄臻品-小程序交互预览.html');
+const output = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, '..', '澧沄臻品-小程序交互预览.html');
 const read = (file) => fs.readFileSync(file, 'utf8');
 const index = read(path.join(dir, 'index.html'));
 const entry = index.match(/<script type="module"[^>]*src="\/(assets\/index-[^"]+\.js)"/)?.[1];

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 540">
+  <defs>
+    <radialGradient id="stage">
+      <stop stop-color="#150e0a"/><stop offset=".23" stop-color="#211310"/>
+      <stop offset=".39" stop-color="#72492c"/><stop offset=".61" stop-color="#1b110b"/>
+      <stop offset=".8" stop-color="#76532c"/><stop offset="1" stop-color="#150f08"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2=".93" y2=".46">
+      <stop stop-color="#663008"/><stop offset=".12" stop-color="#d9964e"/>
+      <stop offset=".24" stop-color="#fff7b1"/><stop offset=".33" stop-color="#a36325"/>
+      <stop offset=".48" stop-color="#4d2a15"/><stop offset=".57" stop-color="#bb7d3f"/>
+      <stop offset=".72" stop-color="#ffdc89"/><stop offset=".8" stop-color="#fffad0"/>
+      <stop offset=".86" stop-color="#c9974a"/><stop offset="1" stop-color="#4d280e"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#ffebaf" stop-opacity=".6"/><stop offset=".42" stop-color="#b26b24" stop-opacity="0"/>
+      <stop offset=".9" stop-color="#ffdc9e" stop-opacity=".1"/><stop offset="1" stop-color="#221007" stop-opacity=".4"/>
+    </linearGradient>
+    <g id="frame" fill="none" stroke="url(#metal)">
+      <rect x="-172" y="-172" width="344" height="344" stroke="#22130e" stroke-width="58"/>
+      <rect x="-168" y="-168" width="336" height="336" stroke-width="34" opacity=".64"/>
+      <rect x="-191" y="-191" width="382" height="382" stroke-width="3"/>
+      <rect x="-185" y="-185" width="370" height="370" stroke-width="5"/>
+      <rect x="-178" y="-178" width="356" height="356" stroke-width="2"/>
+      <rect x="-168" y="-168" width="336" height="336" stroke-width="12"/>
+      <rect x="-156" y="-156" width="312" height="312" stroke="#3d220e" stroke-width="6"/>
+      <rect x="-152" y="-152" width="304" height="304" stroke-width="5"/>
+    </g>
+  </defs>
+  <rect width="960" height="540" fill="url(#stage)"/>
+  <g transform="translate(480 270) rotate(45)">
+    <use xlink:href="#frame" transform="scale(2.7)"/>
+    <use xlink:href="#frame" transform="scale(2.24) rotate(90)"/>
+    <use xlink:href="#frame" transform="scale(1.8) rotate(180)" opacity=".7"/>
+    <use xlink:href="#frame" transform="scale(1.42) rotate(270)" opacity=".8"/>
+    <use xlink:href="#frame" transform="scale(1.14)" opacity=".6"/>
+    <use xlink:href="#frame" transform="scale(.84) rotate(90)"/>
+  </g>
+  <rect width="960" height="540" fill="url(#light)"/>
+</svg>

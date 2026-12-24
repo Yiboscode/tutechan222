@@ -78,11 +78,11 @@ const editing = ref(false);
 const discountOpen = ref(false);
 const { authOpen, startCheckout, cancelAuth, confirmAuth } = useShopCheckout();
 const navigation = [
-  { label: '首页', path: paths.home, icon: '/static/liyun/tabs/tab-home.png' },
-  { label: '全部商品', path: paths.catalog, icon: '/static/liyun/tabs/i-shop.png' },
-  { label: '探秘水源', path: paths.source, icon: '/static/liyun/tabs/i-video.png' },
-  { label: '会员中心', path: paths.member, icon: '/static/liyun/tabs/i-gift.png' },
-  { label: '我的', path: paths.profile, icon: '/static/liyun/tabs/tab-me.png' },
+  { label: '首页', path: paths.home, icon: '/static/liyun/tabs/home-reference.png' },
+  { label: '订水商城', path: paths.waterShop, icon: '/static/liyun/tabs/catalog-reference.png' },
+  { label: '臻品商城', path: paths.market, icon: '/static/liyun/tabs/discover-mascot.png' },
+  { label: '会员中心', path: paths.member, icon: '/static/liyun/tabs/membership-reference.png' },
+  { label: '我的', path: paths.profile, icon: '/static/liyun/tabs/profile-reference.png' },
 ];
 const visibleLines = computed(() => lines.value.map((line) => ({ ...line, image: productImage(line), display: cartLinePricing(line) })));
 const allSelected = computed(() => lines.value.length > 0 && lines.value.every((line) => line.selected));

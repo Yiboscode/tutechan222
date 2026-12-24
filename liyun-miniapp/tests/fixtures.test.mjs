@@ -44,8 +44,15 @@ test('water catalog exposes the reference volume groups without replacing the or
 
 test('mobile tabs reach all five main sections while cart stays a standalone page', () => {
   const config = JSON.parse(readFileSync(new URL('../pages.json', import.meta.url), 'utf8'));
-  const order = ['liyun-shop/home', 'liyun-shop/catalog', 'liyun-shop/source', 'liyun-account/membership', 'liyun-account/profile'].map((path) => 'pages/' + path);
+  const order = ['liyun-shop/home', 'liyun-shop/water-shop', 'liyun-shop/market', 'liyun-account/membership', 'liyun-account/profile'].map((path) => 'pages/' + path);
+  assert.equal(config.tabBar.position, 'bottom');
+  assert.deepEqual(config.tabBar.list.map((entry) => entry.text), ['首页', '订水商城', '臻品商城', '会员中心', '我的']);
   assert.deepEqual(config.tabBar.list.map((entry) => entry.pagePath), order);
+  assert.match(config.tabBar.list[2].iconPath, /discover-mascot\.png$/);
+  for (const path of [...order, 'pages/liyun-shop/catalog', 'pages/liyun-shop/source']) {
+    assert.ok(config.pages.some((entry) => entry.path === path), path);
+    assert.ok(existsSync(new URL('../' + path + '.vue', import.meta.url)), path);
+  }
   assert.ok(config.subPackages.some((group) => group.root === 'pages/liyun-shop/flow' && group.pages.some((entry) => entry.path === 'cart')));
   for (const entry of config.tabBar.list) {
     assert.ok(existsSync(new URL('../' + entry.iconPath, import.meta.url)), entry.text);

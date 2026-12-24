@@ -257,7 +257,7 @@
     if (act(() => store.useDemoCoupon(coupon.id), '已记入已使用')) couponTab.value = 'used';
   }
   function browse() {
-    uni.switchTab({ url: CATALOG });
+    open(CATALOG);
   }
   async function recharge() {
     const value = amount.value === 'custom' ? customAmount.value : amount.value;

@@ -34,6 +34,8 @@ RESTRICTED = 'work/merchant-apply'
 # Keys match pages.json. Each assertion combines a visible page component with body copy.
 CHECKS = {
     'shop/home': ('.reference-search', '桶装水|瓶装水|特产'),
+    'shop/water-shop': ('.water-packaging .water-selected', '桶装水|瓶装水'),
+    'shop/market': ('.catalog-results .ly-product-card', '莓茶|蜂蜜'),
     'shop/catalog': ('.catalog-results', '商品|销量|价格'),
     'shop/source': ('.source-screen', '水源|天源森泉'),
     'account/profile': ('.profile-hero', '我的订单|会员码'),

@@ -77,7 +77,7 @@ const hook = registerHooks({
     return { shortCircuit: true, format: 'module', source: setup + '\nexport { ' + fields + ' }' };
   },
 });
-const { go, paths, CATALOG_KEY } = await import('../pages/liyun-shop/shop-ui.js');
+const { go, paths } = await import('../pages/liyun-shop/shop-ui.js');
 async function page(name, args) {
   const view = await import('../pages/liyun-work/' + name + '.vue?instance=' + (++serial));
   state.load(args);
@@ -121,10 +121,26 @@ test('演示订单只在离线模式可用，弹窗期间切到联网模式会�
   assert.equal(calls.length, 0);
 });
 
-test('联网分类、搜索与水票保留本页入口，只有明确的后端商品编号能打开详情', () => {
-  go(paths.catalog, { query: '莓茶' });
-  assert.equal(state.switched, paths.catalog);
-  assert.equal(storage.get(CATALOG_KEY).query, '莓茶');
+test('两种模式下五栏使用 switchTab，原水源和全部商品页可独立打开并返回', () => {
+  for (const connected of [true, false]) {
+    if (!connected) storage.clear();
+    state.to = '';
+    for (const path of [paths.home, paths.waterShop, paths.market, paths.member, paths.profile]) {
+      go(path);
+      assert.equal(state.switched, path);
+      assert.equal(state.to, '');
+    }
+    go(paths.source);
+    assert.equal(state.to, paths.source);
+    const filters = { query: '莓茶 + 蜂蜜', category: '特产' };
+    go(paths.catalog, filters);
+    assert.ok(state.to.startsWith(paths.catalog + '?'));
+    assert.deepEqual(options(state.to), filters);
+    assert.equal(state.switched, paths.profile);
+  }
+});
+
+test('联网搜索与水票保留本页入口，只有明确的后端商品编号能打开详情', () => {
   go(paths.search, { query: '莓茶 + 蜂蜜' });
   assert.equal(state.to, paths.search + '?query=' + encodeURIComponent('莓茶 + 蜂蜜'));
   go(paths.tickets);

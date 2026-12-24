@@ -4,6 +4,8 @@ import {liveMall,onlinePage} from '../mall-mode.js';
 
 export const paths = {
   home: '/pages/liyun-shop/home',
+  waterShop: '/pages/liyun-shop/water-shop',
+  market: '/pages/liyun-shop/market',
   catalog: '/pages/liyun-shop/catalog',
   specialties: '/pages/liyun-shop/flow/specialties',
   cart: '/pages/liyun-shop/flow/cart',
@@ -26,8 +28,7 @@ export const paths = {
 };
 
 export const LOGIN_KEY = 'liyun:shop-login';
-export const CATALOG_KEY = 'liyun:shop-catalog';
-const tabs = [paths.home, paths.catalog, paths.source, paths.member, paths.profile];
+const tabs = [paths.home, paths.waterShop, paths.market, paths.member, paths.profile];
 
 export function shopAuthorized() { return Boolean(uni.getStorageSync(LOGIN_KEY)); }
 
@@ -82,7 +83,6 @@ export function go(path, params = {}) {
     }
   }
   if (tabs.includes(path)) {
-    if (path === paths.catalog && Object.keys(params).length) uni.setStorageSync(CATALOG_KEY, params);
     uni.switchTab({ url: path });
     return;
   }

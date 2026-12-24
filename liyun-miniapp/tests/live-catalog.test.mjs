@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  catalogImage, catalogKind, catalogResults, loadCatalog,
+  catalogImage, catalogKind, catalogResults, loadCatalog, storefrontProducts,
 } from '../pages/liyun-shop/live-catalog.js';
+import { products } from '../mock/catalog.js';
 
 const tea = {
   id: 'tea_1', name: '莓茶', city_id: 'c_1', kind: 'goods',
@@ -16,6 +17,38 @@ const water = {
   ...tea, id: 'water-2', name: '15L 桶装水', kind: 'water', price_cents: 1600, sales_count: 3, created_at: 203,
 };
 const filters = { min: '', max: '', type: '' };
+
+test('离线订水商城可区分桶装和瓶装，臻品商城只展示特产，全部商品保留水卡', () => {
+  const barrels = storefrontProducts(products, 'water', '桶装水');
+  const bottles = storefrontProducts(products, 'water', '瓶装水');
+  const goods = storefrontProducts(products, 'goods');
+  assert.ok(barrels.length && barrels.every((item) => item.category === '桶装水'));
+  assert.ok(bottles.length && bottles.every((item) => item.category === '瓶装水'));
+  assert.ok(goods.length && goods.every((item) => item.category === '特产'));
+  assert.equal(storefrontProducts(products, 'water').length, barrels.length + bottles.length);
+  assert.equal(storefrontProducts(products, ''), products);
+  assert.ok(products.some((item) => item.kind === 'water_card'));
+});
+
+test('订水商城合并本地配送和公开瓶装商品，访客只请求公开瓶装商品', async () => {
+  const bottle = { ...tea, id: 'bottled', name: '山泉水 520ml', category: '瓶装水' };
+  const calls = [];
+  const request = async (url, body, method, anonymous) => {
+    calls.push(url);
+    if (url === '/water') return { products: [water] };
+    assert.equal(anonymous, true);
+    const args = new URL(url, 'https://example.test').searchParams;
+    assert.equal(args.get('category'), '瓶装水');
+    return { total: 1, items: [bottle] };
+  };
+  const guest = await loadCatalog(request, { kind: 'goods', goodsCategory: '瓶装水' });
+  assert.deepEqual(guest.items, [bottle]);
+  assert.equal(calls.includes('/water'), false);
+  const signedIn = await loadCatalog(request, { cityId: 'c_1', goodsCategory: '瓶装水' });
+  assert.deepEqual(storefrontProducts(signedIn.items, 'water'), [water, bottle]);
+  assert.deepEqual(storefrontProducts([...signedIn.items, tea], 'goods'), [tea]);
+  assert.equal(bottle.kind, 'goods');
+});
 
 test('匿名浏览仅请求公开特产，关键词、城市和页码均传给服务端', async () => {
   const word = '莓茶 & 50%_#';

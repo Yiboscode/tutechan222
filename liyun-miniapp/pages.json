@@ -10,9 +10,23 @@
     {
       "path": "pages/liyun-shop/home",
       "style": {
-        "navigationBarTitleText": "澧沄臻品",
+        "navigationBarTitleText": "首页",
         "navigationStyle": "custom",
-        "navigationBarBackgroundColor": "#DBF5EB"
+        "navigationBarBackgroundColor": "#FFFFFF"
+      }
+    },
+    {
+      "path": "pages/liyun-shop/water-shop",
+      "style": {
+        "navigationBarTitleText": "订水商城",
+        "navigationBarBackgroundColor": "#FFFFFF"
+      }
+    },
+    {
+      "path": "pages/liyun-shop/market",
+      "style": {
+        "navigationBarTitleText": "臻品商城",
+        "navigationBarBackgroundColor": "#FFFFFF"
       }
     },
     {
@@ -51,6 +65,7 @@
     "backgroundColor": "#F1F8F5"
   },
   "tabBar": {
+    "position": "bottom",
     "color": "#333333",
     "selectedColor": "#f73324",
     "backgroundColor": "#FFFFFF",
@@ -63,14 +78,14 @@
         "selectedIconPath": "static/liyun/tabs/home-reference-on.png"
       },
       {
-        "pagePath": "pages/liyun-shop/catalog",
-        "text": "全部商品",
+        "pagePath": "pages/liyun-shop/water-shop",
+        "text": "订水商城",
         "iconPath": "static/liyun/tabs/catalog-reference.png",
         "selectedIconPath": "static/liyun/tabs/catalog-reference-on.png"
       },
       {
-        "pagePath": "pages/liyun-shop/source",
-        "text": "探秘水源",
+        "pagePath": "pages/liyun-shop/market",
+        "text": "臻品商城",
         "iconPath": "static/liyun/tabs/discover-mascot.png",
         "selectedIconPath": "static/liyun/tabs/discover-mascot.png"
       },

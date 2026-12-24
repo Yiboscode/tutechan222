@@ -1,122 +1,75 @@
 <template>
   <view class="reference-home">
-    <view class="store-header" :style="safeHeader">
-      <view class="brand-lockup" aria-label="澧沄臻品">
-        <image class="brand-mark" src="/static/ly-home/spring.svg" mode="aspectFit" />
-        <view>
-          <text class="brand-title">澧沄臻品</text>
-          <text class="brand-spell">LIYUN ZHENPIN</text>
-        </view>
-      </view>
-      <view class="store-tools fixed-actions">
-        <button class="tool action-support" aria-label="商城客服" @tap="support">
-          <uni-icons type="headphones" size="22" color="#124c42" />
-        </button>
-        <button class="tool action-cart" aria-label="购物车" @tap="go(paths.cart)">
-          <uni-icons type="cart" size="23" color="#124c42" />
-          <text v-if="cartCount" class="cart-quantity">{{ cartCount > 99 ? '99+' : cartCount }}</text>
-        </button>
-      </view>
-    </view>
+    <view class="store-header" :style="safeHeader">首页</view>
     <view class="search-band">
       <button class="reference-search" aria-label="搜索商品" @tap="go(paths.search)">
-        <uni-icons type="search" size="18" color="#65918a" />
-        <text class="search-hint">搜索桶装水、瓶装水、土特产</text>
-        <text class="search-submit">搜索</text>
+        <uni-icons type="search" size="16" color="#7f8786" />
+        <text>搜索桶装水、瓶装水</text>
       </button>
     </view>
 
-    <view class="billboard">
-      <swiper class="home-hero" circular :current="slide" :duration="350" @change="slide = $event.detail.current">
-        <swiper-item v-for="entry in slides" :key="entry.title">
-          <view class="scene" :class="entry.theme" role="button" :aria-label="entry.title" @tap="go(entry.target)">
-            <image v-if="!failed[entry.image]" class="billboard-image" :src="entry.image" mode="aspectFill" @error="fail(entry.image)" />
-            <view class="scene-tint" />
-            <view class="hero-copy">
-              <view class="hero-kicker"><view class="kicker-line" />{{ entry.kicker }}</view>
-              <text class="hero-title">{{ entry.title }}</text>
-              <view class="hero-cta">{{ entry.action }}<uni-icons type="right" size="13" color="#fff" /></view>
-            </view>
-            <image v-if="entry.figure" class="hero-figure" :src="entry.figure" mode="aspectFit" />
-          </view>
-        </swiper-item>
-      </swiper>
-      <view class="hero-indicators">
-        <button v-for="(entry, index) in slides" :key="entry.title" class="hero-dot"
-          :class="{ current: slide === index }" :aria-label="'切换到' + entry.title" @tap="slide = index">
-          <view class="dot-fill" />
-        </button>
-      </view>
-    </view>
+    <button class="home-hero" aria-label="澧沄臻品，福利多多，优惠多多，立即开通会员" @tap="go(paths.member)">
+      <image class="member-banner" src="/static/liyun/figma/member-wave.jpg" mode="scaleToFill" />
+    </button>
 
     <view class="store-body">
-      <view class="service-panel">
-        <view class="home-water-entry">
-          <button class="shortcut entry-water" @tap="go(paths.water)">
-            <image class="service-icon" src="/static/ly-home/water.svg" mode="aspectFit" />
-            <text>社区订水</text>
-          </button>
-          <button class="shortcut entry-tickets" @tap="go(paths.tickets)">
-            <image class="service-icon" src="/static/ly-home/ticket.svg" mode="aspectFit" />
-            <text>水票水卡</text>
-          </button>
-          <button class="shortcut entry-orders" @tap="go(paths.orders)">
-            <image class="service-icon" src="/static/ly-home/orders.svg" mode="aspectFit" />
-            <text>我的订单</text>
-          </button>
-          <button class="shortcut entry-rewards" @tap="go(connected ? paths.member : paths.rewards)">
-            <image class="service-icon" src="/static/ly-home/gift.svg" mode="aspectFit" />
-            <text>{{ connected ? '赠水进度' : '积分享兑' }}</text>
-          </button>
-          <button class="shortcut home-promo" @tap="go(paths.promotion)">
-            <image class="service-icon" src="/static/ly-home/share.svg" mode="aspectFit" />
-            <text>我要推广</text>
-          </button>
+      <view class="benefits">
+        <button class="benefit member-strip" @tap="go(paths.member)">
+          <text class="benefit-title">加入会员</text>
+          <text class="benefit-detail">尊享下单特权</text>
+          <text class="benefit-note">{{ connected ? '水票余额　赠水权益' : '积分抵现　生日福利' }}</text>
+          <view class="benefit-action">
+            <image class="happy-dragon" src="/static/liyun/figma/hello.png" mode="aspectFit" />
+            <text class="go-pill">GO ›</text>
+          </view>
+        </button>
+        <button class="benefit entry-rewards" @tap="go(connected ? paths.member : paths.rewards)">
+          <text class="benefit-title">{{ connected ? '赠水进度' : '积分享兑' }}</text>
+          <text class="benefit-detail">多买多省</text>
+          <text class="benefit-detail">{{ connected ? '查看赠水' : '积分享兑' }}</text>
+          <view class="benefit-action">
+            <image class="happy-dragon" src="/static/liyun/figma/hello.png" mode="aspectFit" />
+            <text class="go-pill">GO ›</text>
+          </view>
+        </button>
+      </view>
+
+      <button class="home-promo" @tap="go(paths.promotion)">
+        <view class="promo-copy">
+          <text class="promo-title">我要推广</text>
+          <text class="promo-subtitle">分享给朋友一起省钱喝水</text>
         </view>
-        <button class="member-strip" @tap="go(paths.member)">
-          <image class="crown" src="/static/ly-home/crown.svg" mode="aspectFit" />
-          <text class="member-name">会员中心</text>
-          <text class="member-detail">{{ connected ? '水票余额 · 可用权益' : '积分抵现 · 生日福利' }}</text>
-          <text class="member-go">查看权益</text>
-          <uni-icons type="right" size="12" color="#865220" />
-        </button>
-      </view>
-
-      <view class="home-categories">
-        <button class="category-tile bottle-entry" @tap="go(paths.catalog, { category: '瓶装水', resetFilters: true })">
-          <view class="category-copy">
-            <text class="category-title">瓶装水</text>
-            <text class="category-note">出行随身装</text>
-            <view class="category-arrow"><uni-icons type="arrow-right" size="14" color="#167264" /></view>
-          </view>
-          <view v-if="!failed['bottle']" class="bottle-pair">
-            <view class="bottle-silhouette bottle-side">
-              <image class="bottle-art" src="/static/liyun/reference-shop/bottle-520.jpg" mode="scaleToFill" @error="fail('bottle')" />
-            </view>
-            <view class="bottle-silhouette bottle-main">
-              <image class="bottle-art" src="/static/liyun/reference-shop/bottle-520.jpg" mode="scaleToFill" @error="fail('bottle')" />
-            </view>
-          </view>
-        </button>
-        <button class="category-tile barrel-entry" @tap="go(paths.catalog, { category: '桶装水', resetFilters: true })">
-          <view class="category-copy">
-            <text class="category-title">桶装水</text>
-            <text class="category-note">家庭办公装</text>
-            <view class="category-arrow"><uni-icons type="arrow-right" size="14" color="#33798f" /></view>
-          </view>
-          <image v-if="!failed['barrel']" class="barrel-main" src="/static/liyun/reference-shop/barrel-150-bottle.jpg"
-            mode="aspectFit" @error="fail('barrel')" />
-        </button>
-      </view>
-
-      <button class="specialty-entry" @tap="go(paths.specialties)">
-        <image class="specialty-photo" src="/static/liyun/figma/tea-leaves.jpg" mode="aspectFill" />
-        <view class="specialty-shade" />
-        <view class="specialty-entry-copy">
-          <view class="specialty-entry-title">澧沄臻品商城<uni-icons type="right" size="16" color="#315831" /></view>
-          <text class="specialty-entry-detail">张家界莓茶 · 蜂蜜 · 腊味 · 山珍干货</text>
+        <view class="promo-action">
+          <text>健康生活 • 从水开始</text>
+          <text class="go-pill">GO ›</text>
         </view>
       </button>
+
+      <view class="shop-shortcuts">
+        <view class="home-water-entry">
+          <button class="shortcut entry-tickets" @tap="go(paths.tickets)">水票水卡 ›</button>
+          <button class="shortcut entry-water" @tap="go(paths.water)">社区订水 ›</button>
+        </view>
+        <button class="specialty-entry" @tap="go(paths.market)">
+          <view class="shop-symbol"><uni-icons type="shop" size="21" color="#117f68" /></view>
+          <view class="market-copy">
+            <text class="market-title">澧沄臻品商城</text>
+            <text class="market-detail">张家界莓茶、蜂蜜、腊味、山珍干货</text>
+          </view>
+        </button>
+        <view class="fixed-actions">
+          <button class="tool action-support" aria-label="商城客服" @tap="support">
+            <uni-icons type="headphones" size="18" color="#171f1e" />
+            <text>客服</text>
+          </button>
+          <button class="tool action-cart" aria-label="购物车" @tap="go(paths.cart)">
+            <uni-icons type="cart" size="18" color="#171f1e" />
+            <text>购物车</text>
+            <text v-if="cartCount" class="cart-quantity">{{ cartCount > 99 ? '99+' : cartCount }}</text>
+          </button>
+        </view>
+      </view>
+      <HomeVideos ref="videos" />
     </view>
 
     <view v-if="connected" class="home-section online-picks">
@@ -192,6 +145,7 @@
 import { ref } from 'vue';
 import { onHide, onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app';
 import { pendingPage, receivePromotion } from '../promotion-entry.js';
+import HomeVideos from './components/HomeVideos.vue';
 import ProductCard from './components/ProductCard.vue';
 import SkuSheet from './components/SkuSheet.vue';
 import AuthSheet from './components/AuthSheet.vue';
@@ -208,7 +162,11 @@ const notice = ref('');
 const heading = ref('');
 const picks = ref([]);
 let generation = 0;
-onHide(() => { generation++; });
+const videos = ref(null);
+onHide(() => {
+  generation++;
+  videos.value?.stop();
+});
 async function refreshPicks() {
   const current = ++generation;
   connected.value = liveMall();
@@ -244,13 +202,10 @@ onShow(() => {
 });
 
 const safeHeader = ref({});
-// Keep the two store actions to the left of WeChat's system capsule.
 // #ifdef MP-WEIXIN
 const capsule = uni.getMenuButtonBoundingClientRect();
-const windowWidth = uni.getWindowInfo().windowWidth;
 safeHeader.value = {
-  paddingTop: (capsule.top || 24) + 'px',
-  paddingRight: (capsule.left ? windowWidth - capsule.left + 6 : 106) + 'px',
+  paddingTop: Math.max(0, (capsule.top || 24) + ((capsule.height || 32) - 44) / 2) + 'px',
 };
 // #endif
 
@@ -260,23 +215,6 @@ function syncCartCount() {
 }
 
 const art = '/static/liyun/reference-home/';
-const slides = [
-  {
-    title: '好水送到家', kicker: '张家界 · 八大公山', action: '立即订水', theme: 'hero-water',
-    image: '/static/liyun/reference-account/promote-hills.jpg',
-    figure: '/static/liyun/figma/water-guide.png', target: paths.water,
-  },
-  {
-    title: '会员专享礼', kicker: '澧沄臻品 · 会员中心', action: '查看权益', theme: 'hero-member',
-    image: '/static/liyun/reference-account/promote-hills.jpg',
-    figure: '/static/liyun/figma/hello.png', target: paths.member,
-  },
-  {
-    title: '探秘水源', kicker: '八大公山 · 山泉之旅', action: '走进水源地', theme: 'hero-source',
-    image: '/static/liyun/reference-shop/source-stream.jpg', target: paths.source,
-  },
-];
-const slide = ref(0);
 const failed = ref({});
 function fail(key) { failed.value = { ...failed.value, [key]: true }; }
 const selected = ref(null);
@@ -331,125 +269,176 @@ onShareAppMessage(() => ({ title: '澧沄臻品商城', path: paths.home }));
 <style lang="scss" scoped>
 .reference-home {
   min-height: 100vh;
-  background: #f4f7f6;
-  color: #14352e;
-  padding-bottom: 90rpx;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  padding-bottom: calc(44rpx + env(safe-area-inset-bottom));
+  background: #eff9f6;
+  color: #132d2a;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
-.reference-home button { padding: 0; margin: 0; background: none; line-height: 1.4; color: inherit; border-radius: 0; }
-.reference-home button::after { border: none; }
-.reference-home button:active { opacity: .78; }
-.store-header {
+.reference-home button {
   box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  line-height: 1.4;
+  color: inherit;
+  border-radius: 0;
+}
+.reference-home button::after { border: none; }
+.reference-home button:active { opacity: .82; }
+.store-header {
   position: sticky;
   top: 0;
   z-index: 9;
+  padding-top: var(--status-bar-height, env(safe-area-inset-top));
+  background: white;
+  color: #101513;
+  line-height: 44px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 4rpx 12rpx #10382f07;
+}
+.search-band { background: white; padding: 16rpx 30rpx; }
+.reference-home .reference-search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  height: 68rpx;
+  font-size: 25rpx;
+  background: #f4f5f5;
+  color: #727b79;
+  border-radius: 38rpx;
+}
+.reference-home .home-hero, .member-banner { display: block; width: 100%; height: 500rpx; }
+.store-body {
+  padding: 32rpx 18rpx 38rpx;
+  background: linear-gradient(180deg, #e8f9f5 0, #bdeee3 330rpx, #86d9c8 760rpx, #71cebd 100%);
+}
+.benefits, .home-water-entry { display: flex; gap: 24rpx; }
+.reference-home .benefit {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 192rpx;
+  padding: 19rpx 0 0 25rpx;
+  color: white;
+  border-radius: 18rpx;
+  text-align: left;
+  background: linear-gradient(155deg, #66c698 0%, #47b792 47%, #27a496 100%);
+  text-shadow: 0 2rpx 6rpx #065c4e47;
+}
+.benefit-title, .benefit-detail, .benefit-note { display: block; }
+.benefit-title { font-size: 38rpx; font-weight: 750; letter-spacing: 2rpx; margin-bottom: 3rpx; }
+.benefit-detail { font-size: 24rpx; line-height: 31rpx; }
+.benefit-note { position: absolute; bottom: 33rpx; font-size: 18rpx; }
+.benefit-action {
+  position: absolute;
+  top: 10rpx;
+  right: 10rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.happy-dragon { width: 130rpx; height: 122rpx; }
+.go-pill {
+  display: block;
+  width: 118rpx;
+  line-height: 32rpx;
+  color: white;
+  font-weight: 700;
+  font-size: 20rpx;
+  text-align: center;
+  border-radius: 24rpx;
+  background: linear-gradient(105deg, #ffa72f, #ffc43f);
+  text-shadow: 0 1rpx 3rpx #b16b10a1;
+}
+.reference-home .home-promo {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(14rpx + env(safe-area-inset-top)) 22rpx 8rpx 30rpx;
-  background: #dbf5eb;
+  height: 114rpx;
+  padding: 0 30rpx;
+  margin: 18rpx 0;
+  border-radius: 16rpx;
+  background: linear-gradient(178deg, #65cdb4, #a0e7d9 45%, #e7faf3 93%);
+  box-shadow: inset 0 1rpx 3rpx #fff8;
 }
-.brand-lockup, .store-tools, .reference-home .tool, .reference-home .reference-search {
+.promo-copy, .market-copy { display: flex; flex-direction: column; align-items: flex-start; }
+.promo-title { font-size: 36rpx; font-weight: 750; letter-spacing: 1rpx; }
+.promo-subtitle { margin: 7rpx 0 0 62rpx; font-size: 21rpx; }
+.promo-action { display: flex; flex-direction: column; align-items: center; gap: 6rpx; font-size: 20rpx; font-weight: 600; }
+.promo-action .go-pill { width: 134rpx; line-height: 34rpx; }
+.shop-shortcuts { position: relative; }
+.home-water-entry { gap: 16rpx; }
+.reference-home .shortcut {
+  flex: 1;
+  height: 68rpx;
+  line-height: 68rpx;
+  background: #edfaf3e6;
+  border-radius: 8rpx;
+  font-size: 28rpx;
+  color: #175f51;
+}
+.reference-home .entry-water { padding-right: 30rpx; }
+.reference-home .specialty-entry {
   display: flex;
   align-items: center;
+  gap: 20rpx;
+  padding: 0 22rpx;
+  margin-top: 18rpx;
+  background: #f2fffd;
+  height: 118rpx;
+  border-radius: 16rpx;
 }
-.brand-lockup { gap: 9rpx; }
-.brand-mark { width: 60rpx; height: 66rpx; }
-.brand-title { display: block; font-size: 36rpx; color: #064c40; font-weight: 800; letter-spacing: 3rpx; line-height: 1.1; }
-.brand-spell { display: block; font-size: 15rpx; line-height: 1.3; color: #0a6956; letter-spacing: 2.2rpx; font-weight: 600; margin-top: 4rpx; }
-.reference-home .tool { position: relative; width: 80rpx; height: 80rpx; justify-content: center; }
+.shop-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  background: #dcf7ef;
+  border-radius: 15rpx;
+}
+.market-title { font-size: 33rpx; font-weight: 700; }
+.market-detail { font-size: 23rpx; color: #255c51; margin-top: 4rpx; }
+.fixed-actions {
+  position: absolute;
+  right: 9rpx;
+  top: -11rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+.reference-home .tool {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 88rpx;
+  height: 88rpx;
+  overflow: visible;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 4rpx 14rpx #25594f1c;
+  font-size: 18rpx;
+  line-height: 1.2;
+  color: #171f1e;
+}
 .cart-quantity {
-  position: absolute; right: 0; top: 2rpx; min-width: 28rpx; height: 28rpx; padding: 0 5rpx;
-  background: #ea5740; color: #fff; font-size: 19rpx; font-weight: 650; line-height: 28rpx;
-  border: 3rpx solid #dbf5eb; border-radius: 24rpx; box-sizing: content-box;
+  position: absolute;
+  top: 0;
+  right: -4rpx;
+  font-size: 18rpx;
+  line-height: 26rpx;
+  min-width: 26rpx;
+  padding: 0 3rpx;
+  border-radius: 18rpx;
+  color: white;
+  background: #dc362c;
 }
-.search-band { background: #dbf5eb; padding: 8rpx 30rpx 10rpx; }
-.reference-home .reference-search {
-  height: 79rpx; padding: 0 7rpx 0 24rpx; gap: 12rpx; background: rgba(255,255,255,.95);
-  border-radius: 60rpx; box-shadow: 0 3rpx 14rpx rgba(11,100,69,.035); text-align: left;
-}
-.search-hint { flex: 1; font-size: 26rpx; color: #58786f; }
-.search-submit {
-  flex: none; padding: 0 34rpx; line-height: 65rpx; font-size: 26rpx; font-weight: 600; border-radius: 46rpx;
-  color: #fff; background: #087b62;
-}
-.billboard { position: relative; background: #dbf5eb; }
-.home-hero { width: 100%; height: 376rpx; }
-.scene { position: relative; width: 100%; height: 100%; overflow: hidden; }
-.billboard-image, .scene-tint { position: absolute; inset: 0; width: 100%; height: 100%; }
-.scene-tint { background: linear-gradient(180deg,#dbf5eb 0%,transparent 18%), linear-gradient(90deg,rgba(227,249,236,.87) 0%,rgba(235,253,238,.34) 41%,transparent 62%); }
-.hero-figure {
-  position: absolute; bottom: 14rpx; right: 97rpx; width: 235rpx; height: 383rpx;
-  filter: drop-shadow(0 10rpx 14rpx rgba(9,82,58,.11));
-}
-.hero-copy { position: absolute; z-index: 1; top: 53rpx; left: 55rpx; color: #073e34; }
-.hero-kicker { display: flex; align-items: center; gap: 12rpx; font-size: 23rpx; line-height: 1.4; letter-spacing: 3rpx; color: #256657; font-weight: 550; }
-.kicker-line { width: 35rpx; height: 3rpx; background: currentColor; border-radius: 5rpx; }
-.hero-title { display: block; font-size: 61rpx; font-weight: 800; letter-spacing: 3rpx; margin: 12rpx 0 28rpx; line-height: 1.25; }
-.hero-cta {
-  display: inline-flex; align-items: center; justify-content: center; gap: 14rpx;
-  border-radius: 50rpx; padding: 0 26rpx 0 32rpx; height: 64rpx; font-weight: 600;
-  font-size: 26rpx; color: #fff; background: linear-gradient(105deg,#09987a,#006c53);
-  box-shadow: 0 7rpx 17rpx #006a4624;
-}
-.hero-member .scene-tint { background: linear-gradient(180deg,#dbf5eb,transparent 30%),linear-gradient(90deg,#ffefcc 5%,#fff4dfea 44%,#fff9e1b3); }
-.hero-member .hero-copy, .hero-member .hero-kicker { color: #744420; }
-.hero-member .hero-cta { background: #834b22; }
-.hero-member .hero-figure { right: 55rpx; width: 304rpx; bottom: 18rpx; height: 335rpx; }
-.hero-source .scene-tint { background: linear-gradient(180deg,#dbf5eb,transparent 25%),linear-gradient(90deg,#daf7eb 8%,#e8f8eaaf 49%,transparent); }
-.hero-indicators { position: absolute; bottom: 27rpx; left: 48rpx; display: flex; }
-.reference-home .hero-dot { width: 44rpx; height: 48rpx; display: flex; align-items: center; justify-content: center; }
-.dot-fill { width: 12rpx; height: 10rpx; border-radius: 20rpx; background: #175f514d; }
-.current .dot-fill { width: 35rpx; background: #087b62; }
-
-.store-body { position: relative; padding: 0 26rpx; margin-top: -26rpx; }
-.service-panel { background: white; border-radius: 32rpx; padding: 0 0 18rpx; box-shadow: 0 6rpx 26rpx #2245360b; }
-.home-water-entry { display: flex; padding: 24rpx 6rpx 23rpx; }
-.reference-home .shortcut { flex: 1; display: flex; align-items: center; flex-direction: column; gap: 9rpx; font-size: 25rpx; color: #193a33; font-weight: 500; }
-.service-icon { width: 76rpx; height: 76rpx; }
-.reference-home .member-strip {
-  display: flex; align-items: center; margin: 0 18rpx; padding: 0 17rpx; height: 80rpx;
-  background: linear-gradient(100deg,#fff1d9,#fff8ea 70%,#ffefd5); color: #774618; border-radius: 19rpx;
-}
-.crown { width: 42rpx; height: 42rpx; margin-right: 10rpx; }
-.member-name { font-weight: 700; font-size: 26rpx; }
-.member-detail { margin-left: 17rpx; padding-left: 17rpx; border-left: 1px solid #e8cfaa; line-height: 1.1; color: #815525; font-size: 23rpx; }
-.member-go { font-size: 23rpx; margin: 0 4rpx 0 auto; font-weight: 600; }
-
-.home-categories { display: flex; gap: 18rpx; margin: 22rpx 0 18rpx; }
-.reference-home .category-tile {
-  position: relative; flex: 1; height: 203rpx; border-radius: 25rpx; text-align: left;
-  background: linear-gradient(120deg,#e4f4e9,#cef0e1); color: #115d48; overflow: hidden;
-}
-.reference-home .barrel-entry { background: linear-gradient(120deg,#e6f5fc,#d7ebf5); color: #195670; }
-.category-copy { position: absolute; top: 25rpx; left: 27rpx; z-index: 1; }
-.category-title { display: block; font-size: 35rpx; font-weight: 750; line-height: 1.3; }
-.category-note { display: block; font-size: 24rpx; margin-top: 6rpx; opacity: .9; }
-.category-arrow { margin-top: 20rpx; display: flex; align-items: center; justify-content: center; width: 49rpx; height: 42rpx; border-radius: 24rpx; background: #ffffffa1; }
-.barrel-main {
-  position: absolute; height: 177rpx; width: 177rpx; right: -8rpx; bottom: 9rpx;
-  mix-blend-mode: multiply; clip-path: inset(0 24% 0 24%);
-}
-/* Show the bottles from the original 418 × 417 product poster without its price copy. */
-.bottle-pair { position: absolute; inset: 0; filter: drop-shadow(2rpx 6rpx 5rpx #095a4021); }
-.bottle-silhouette {
-  position: absolute; overflow: hidden; border-radius: 18% 18% 9% 9%;
-  clip-path: polygon(24% 1%,76% 1%,76% 8%,69% 8%,69% 12%,93% 14%,99% 17%,99% 98%,94% 100%,6% 100%,1% 98%,1% 17%,7% 14%,31% 12%,31% 8%,24% 8%);
-}
-.bottle-art { position: absolute; width: 674.2%; height: 172.3%; left: -435.5%; top: -44.6%; }
-.bottle-main { width: 43rpx; height: 167rpx; right: 37rpx; bottom: 18rpx; }
-.bottle-side { width: 35rpx; height: 137rpx; right: 88rpx; bottom: 18rpx; }
-.reference-home .specialty-entry {
-  position: relative; display: flex; align-items: center; height: 148rpx; border-radius: 25rpx;
-  background: #f2f2da; text-align: left; overflow: hidden;
-}
-.specialty-photo { position: absolute; right: 0; top: 0; width: 62%; height: 100%; }
-.specialty-shade { position: absolute; inset: 0; background: linear-gradient(90deg,#f2f2da 38%,#f2f2daf2 46%,#f2f2da99 58%,transparent 80%); }
-.specialty-entry-copy { position: relative; padding-left: 29rpx; }
-.specialty-entry-title { display: flex; gap: 10rpx; align-items: center; font-size: 33rpx; font-weight: 750; color: #264c2e; }
-.specialty-entry-detail { display: block; margin-top: 7rpx; color: #52633c; font-size: 22rpx; }
-
 .home-section { padding: 30rpx 26rpx 0; }
 .series-name { display: flex; align-items: center; gap: 14rpx; margin: 4rpx 4rpx 23rpx; font-size: 34rpx; line-height: 1.4; font-weight: 750; }
 .series-bar { width: 8rpx; height: 32rpx; background: #0b9675; border-radius: 10rpx; }

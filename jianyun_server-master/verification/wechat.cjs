@@ -243,6 +243,13 @@ async function check(mp, scoped) {
     const deskClass = deskWxml.match(/<promo-desk [^>]*?class="([\w-]+)/)
     assert.ok(deskClass, 'Missing promotion desk component')
     const codeFrame = '.' + deskClass[1] + ' >>> .code-frame'
+    const homeWxml = fs.readFileSync('pages/liyun-shop/home.wxml', 'utf8')
+    const shelfClass = homeWxml.match(/<home-videos [^>]*?class="([\w-]+)/)
+    assert.ok(shelfClass, 'Missing home video component')
+    const videoScope = '.' + shelfClass[1] + ' >>> '
+    const tabs = JSON.parse(fs.readFileSync('app.json', 'utf8')).tabBar
+    assert.equal(tabs.position || 'bottom', 'bottom')
+    assert.deepEqual(tabs.list.map(item => item.text), ['首页', '订水商城', '臻品商城', '会员中心', '我的'])
     const merchantState = merchantStateSelector(fs.readFileSync('pages/liyun-' + merchantEntry + '.wxml', 'utf8'))
     const screens = [
       ['work/mine', '.personal'],
@@ -251,6 +258,8 @@ async function check(mp, scoped) {
       ['work/orders', '.headline', '?kind=channel'],
       ['account/extra/promo-report', '.report-banner'],
       ['shop/home', '.reference-search'],
+      ['shop/water-shop', '.water-packaging'],
+      ['shop/market', '.ly-catalog'],
       ['shop/catalog', '.ly-catalog'],
       ['shop/source', '.source-page'],
       ['shop/flow/specialties', '.specialty-home'],
@@ -298,6 +307,23 @@ async function check(mp, scoped) {
       } while (Date.now() < end)
       const ok = !!(box?.width > 0 && box?.height > 0)
       const gated = entry === merchantEntry
+      if (entry === 'shop/home') {
+        const shelf = await mp.evaluate(function (scope) {
+          return new Promise(resolve => {
+            const current = getCurrentPages()
+            const q = wx.createSelectorQuery().in(current[current.length - 1])
+            q.select('.specialty-entry').boundingClientRect()
+            q.selectAll(scope + '.video-filter').boundingClientRect()
+            q.selectAll(scope + '.video-card').boundingClientRect()
+            q.exec(([store, filters, cards]) => resolve({store, filters, cards}))
+          })
+        }, videoScope)
+        assert.equal(shelf.filters.length, 2, 'Both video categories must be visible')
+        assert.equal(shelf.cards.length, 10, 'Expected all ten home video entries')
+        assert.ok(shelf.filters.every(f => f.top >= shelf.store.bottom && f.bottom <= shelf.cards[0].top))
+        assert.ok(shelf.cards.every((r, i, a) => r.height > 0 && r.width > 0 && (!i || r.top >= a[i-1].bottom)))
+        console.log('PASS Home video layout: 2 filters above 10 non-overlapping videos')
+      }
       if (gated) {
         let label
         const until = Date.now() + 10000

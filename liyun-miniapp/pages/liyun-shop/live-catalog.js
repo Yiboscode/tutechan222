@@ -10,6 +10,17 @@ export function catalogKind(category) {
   return ['goods', '土特产', '特产'].includes(category) ? 'goods' : '';
 }
 
+// Bottles are ordinary shippable goods. Keep their purchase flow intact even in the water tab.
+export function storefrontProducts(items, storefront, packaging = '') {
+  if (!storefront) return items;
+  return items.filter((item) => {
+    const bottled = item.category === '瓶装水';
+    if (storefront === 'goods') return item.kind === 'goods' && !bottled;
+    if (!bottled && item.kind !== 'water') return false;
+    return !packaging || packaging === (bottled ? '瓶装水' : '桶装水');
+  });
+}
+
 export function catalogImage(item, configured = '') {
   const url = item.images?.[0]?.url;
   if (typeof url !== 'string' || !/^\/mall-api\/media\/[\w-]+$/.test(url)) return '';
@@ -28,7 +39,7 @@ function checkItems(items, kind, city) {
 }
 
 export async function loadCatalog(request, {
-  cityId = '', kind = '', query = '', page = 1, size = 20,
+  cityId = '', kind = '', query = '', page = 1, size = 20, goodsCategory = '',
 } = {}) {
   if (!catalogKinds.some((item) => item.key === kind) ||
     !Number.isInteger(page) || page < 1 || page > 100000 ||
@@ -36,7 +47,8 @@ export async function loadCatalog(request, {
   const keyword = query.trim();
   if (Array.from(keyword).length > 100) throw new Error('关键词不能超过 100 个字');
   const url = '/catalog/products?city_id=' + encodeURIComponent(cityId) +
-    '&q=' + encodeURIComponent(keyword) + '&page=' + page + '&page_size=' + size;
+    '&q=' + encodeURIComponent(keyword) + '&page=' + page + '&page_size=' + size +
+    (goodsCategory ? '&category=' + encodeURIComponent(goodsCategory) : '');
   // /water is unpaged. Fetch it once, with the first page only. Never cache its private order history.
   const [water, goods] = await Promise.all([
     kind !== 'goods' && page === 1 ? request('/water') : { products: [] },

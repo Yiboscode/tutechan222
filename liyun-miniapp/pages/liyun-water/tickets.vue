@@ -788,7 +788,7 @@
     else openHome();
   }
   function openSource() {
-    uni.switchTab({ url: '/pages/liyun-shop/source' });
+    uni.navigateTo({ url: '/pages/liyun-shop/source' });
   }
 
   function startPurchase() {
