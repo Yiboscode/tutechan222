@@ -99,7 +99,9 @@ def run(browser, width, height, folder):
                         page.locator("select").select_option(str(i))
                 app = target.value
             else:
-                app = page.frames[-1]
+                # The self-contained preview briefly creates a nested empty
+                # iframe while parsing. Only the direct child hosts the app.
+                app = page.main_frame.child_frames[0]
             one(app, "uni-page").wait_for()
             expect(app.locator("body")).not_to_be_empty()
             app.wait_for_load_state("networkidle")

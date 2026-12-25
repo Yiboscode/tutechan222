@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import Jimp from 'jimp';
 import { createPaperTicketArtwork } from '../pages/liyun-water/paperTicketArtwork.js';
 import { dragon } from '../pages/brand.js';
 import { waterReferenceImage } from '../mock/waterCardContent.js';
@@ -24,6 +25,7 @@ test('水卡和纸票共用透明白龙，正反面双品牌在同一行且不�
   assert.equal(png.readUInt32BE(16) / png.readUInt32BE(20), art.css.width / art.css.height);
   for (const back of [false, true]) {
     const side = board.views.filter(v => (v.css.top >= board.css.height / 2) === back);
+    assert.equal(side.some(v => v.text === '澧沄社区送水点 1'), back, '绑定门店仅在背面显示');
     const first = side.find(item => item.text === '天源森泉').css;
     const second = side.find(item => item.text === '澧沄臻品').css;
     assert.equal(first.top, second.top);
@@ -37,27 +39,54 @@ test('水卡和纸票共用透明白龙，正反面双品牌在同一行且不�
   }
 });
 
-test('票背右上角保留品牌小程序码和扫码提示，独立于水票核销状态', () => {
-  const src = '/pages/liyun-water/static/print/wechat-mini-code.png';
-  const png = readFileSync(new URL('..' + src, import.meta.url));
+const src = '/pages/liyun-water/static/print/wechat-mini-code-white.png';
+
+test('小程序码中心保持原色，码点和角标为白色，空白处透明', async () => {
+  const png = readFileSync(new URL('..' + src.replace('-white', ''), import.meta.url));
   // The Sketch asset is a generic demo. Pin the code from the branded WeChat export.
   assert.equal(createHash('sha256').update(png).digest('hex'),
     'c6556092c9348321a8474f758f505aec5c01103e6c916b3a9ce72d9fc722acd3');
+  const { width, height, data } = (await Jimp.read(png)).bitmap;
+  const ink = (await Jimp.read(readFileSync(new URL('..' + src, import.meta.url)))).bitmap;
+  assert.deepEqual([ink.width, ink.height], [width, height]);
+  for (let i = 0; i < width * height; i++) {
+    const offset = i * 4;
+    const x = i % width + .5 - width / 2;
+    const y = Math.floor(i / width) + .5 - height / 2;
+    if (Math.hypot(x, y) <= 142) {
+      assert.equal(ink.data.readUInt32BE(offset), data.readUInt32BE(offset));
+      continue;
+    }
+    const alpha = ink.data[offset + 3];
+    if (alpha) assert.equal(ink.data.readUIntBE(offset, 3), 0xffffff);
+    if (data[offset] >= 247) assert.ok(alpha <= 9, '背景不应遮挡水景');
+    if (data[offset] < 10) assert.ok(alpha > 244, '白色码点与角标不可缺失');
+  }
+});
+
+test('小程序码位置和原水景保持不变，不带白底、扫码提示或模拟说明', () => {
   for (const status of ['issued', 'redeemed', 'void']) {
     const { views, css } = sample(status);
     const codes = views.filter(v => v.type === 'image' && v.src === src);
     assert.equal(codes.length, 1);
     const code = codes[0].css;
-    const caption = views.find(v => v.text === '微信扫码进入小程序').css;
+    assert.deepEqual([code.left, code.top, code.width, code.height], [1456, 786, 288, 288]);
+    const photo = views.findIndex(v => v.src?.endsWith('/source-stream.jpg'));
+    assert.ok(photo > 0);
+    assert.equal(views[photo + 1].css.background, 'rgba(7, 31, 43, 0.72)');
+    assert.equal(views[photo + 2].src.endsWith('/waves.png'), true);
+    assert.equal(code.mixBlendMode, undefined);
+    assert.equal(code.background, undefined);
+    assert.equal(code.backgroundColor, undefined);
     assert.equal(code.width, code.height);
     assert.equal(code.objectFit, 'contain');
     assert.ok(code.top > css.height / 2 && code.top < css.height * .6);
     assert.ok(code.left > css.width * .75 && code.left + code.width < css.width);
-    assert.ok(code.top + code.height < caption.top);
-    assert.equal(caption.left + caption.width / 2, code.left + code.width / 2);
-    for (const { css: box, text } of views.filter(v => v.type === 'text' && v.css !== caption)) {
-      assert.ok(box.left + box.width <= caption.left || box.top + box.fontSize <= code.top ||
-        box.top >= caption.top + caption.fontSize, text);
+    assert.ok(views.some(v => v.text === '限绑定门店使用'));
+    for (const { css: box, text } of views.filter(v => v.type === 'text')) {
+      assert.doesNotMatch(text || '', /模拟|仅供本机|微信扫码|进入小程序/);
+      assert.ok(box.left + box.width <= code.left || box.top + box.fontSize <= code.top ||
+        box.top >= code.top + code.height, text);
     }
   }
 });

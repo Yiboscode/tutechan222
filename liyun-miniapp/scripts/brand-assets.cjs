@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const Jimp = require('jimp');
+const { createHash } = require('node:crypto');
 
 const source = path.resolve(__dirname, '../static');
 const sizes = {
@@ -38,9 +39,40 @@ async function tabIcon() {
   fs.writeFileSync(path.join(source, 'liyun/tabs/discover-mascot.png'), icon);
 }
 
+// Render the WeChat print layer once for all canvases. Derive ink coverage
+// from the official 720px artwork, never resample or regenerate its code.
+async function ticketInk() {
+  const folder = path.resolve(__dirname, '../pages/liyun-water/static/print');
+  const original = fs.readFileSync(path.join(folder, 'wechat-mini-code.png'));
+  if (createHash('sha256').update(original).digest('hex') !==
+      'c6556092c9348321a8474f758f505aec5c01103e6c916b3a9ce72d9fc722acd3')
+    throw Error('Check the new WeChat logo and mark bounds before rendering');
+  const image = await Jimp.read(original);
+  const { width, height, data } = image.bitmap;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const radius = Math.hypot(x - 359.5, y - 359.5);
+      if (radius <= 142) continue; // Full-color center, including its lettering.
+      // Ink is black for the spokes and #07c160 for the WeChat glyph.
+      // Keep the negative space in the glyph clear like the rest of the paper.
+      const coverage = data[i + 1] > data[i] ? 248 : 255;
+      const alpha = radius < 334 ? Math.round((255 - data[i]) * 255 / coverage) : 0;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i + 3] = Math.min(255, alpha);
+    }
+  }
+  const bytes = await new Promise((resolve, reject) =>
+    image.getBuffer(Jimp.MIME_PNG, (err, png) => err ? reject(err) : resolve(png)));
+  const admin = path.resolve(__dirname, '../../liyun-admin-web/src/liyun/assets');
+  for (const dir of [folder, admin]) {
+    if (fs.existsSync(dir)) fs.writeFileSync(path.join(dir, 'wechat-mini-code-white.png'), bytes);
+  }
+}
+
 module.exports = { packBrand };
 if (require.main === module) {
-  const job = process.argv[2] === 'mp-weixin'
+  const job = process.argv[2] === 'ticket-ink' ? ticketInk() : process.argv[2] === 'mp-weixin'
     ? packBrand(path.resolve(__dirname, '../dist/build/mp-weixin')) : tabIcon();
   job.catch((err) => { console.error(err); process.exitCode = 1; });
 }

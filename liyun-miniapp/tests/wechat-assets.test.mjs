@@ -12,7 +12,7 @@ const origin = 'https://liyunzp.ltd';
 const local = 'https://127.0.0.1:18901';
 const source = fileURLToPath(new URL('..', import.meta.url));
 const movie = 'static/liyun/water-source.mp4';
-const printCode = 'pages/liyun-water/static/print/wechat-mini-code.png';
+const printCode = 'pages/liyun-water/static/print/wechat-mini-code-white.png';
 
 test('Only published app media use HTTPS, with no double prefix, tab, API or credential rewrites', () => {
   for (const item of [movie, 'pages/liyun-shop/flow/static/photo.jpg',

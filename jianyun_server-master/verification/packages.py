@@ -40,8 +40,9 @@ def verify(folder=WECHAT, write=True):
     for original in local:
         packed = folder / original.relative_to(SOURCE)
         assert packed.is_file() and 0 < packed.stat().st_size <= original.stat().st_size, packed
-    code = Path("pages/liyun-water/static/print/wechat-mini-code.png")
-    assert (folder / code).read_bytes() == (SOURCE / code).read_bytes(), code
+    for filename in ("wechat-mini-code.png", "wechat-mini-code-white.png"):
+        code = Path("pages/liyun-water/static/print") / filename
+        assert (folder / code).read_bytes() == (SOURCE / code).read_bytes(), code
     manifest = read(folder.parent / "mp-media.json")
     public = manifest["origin"]
     meta = read(folder / "project.config.json")

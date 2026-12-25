@@ -76,8 +76,8 @@ function printableTicket(row: Row, ctx: Context) {
     .reverse .stub{border-left:0;border-right:2px dashed #dcefff}
     .reverse .ticket-head{grid-template-columns:minmax(0,1fr) auto;align-items:start}
     .guide p:last-child{margin-bottom:0}
-    .mini-entry{margin:0;text-align:center;font-size:14px;line-height:20px}
-    .mini-entry img{display:block;width:126px;height:126px;object-fit:contain;margin:0 auto 8px;border-radius:8px}
+    .mini-entry{margin:0}
+    .mini-entry img{display:block;width:126px;height:126px;object-fit:contain}
     .qr{width:108px;height:108px;background:#fff;display:block;margin:10px 0}
     @media print {
       body{background:white;margin:0;max-width:none;padding:0}
@@ -93,7 +93,7 @@ function printableTicket(row: Row, ctx: Context) {
     return element
   }
   append(doc.body, 'h1', row.title + ' 双联纸质水票')
-  append(doc.body, 'small', '澧沄臻品 · 本地模拟票样，核销状态以系统记录为准。')
+  append(doc.body, 'small', '澧沄臻品 · 核销状态以系统记录为准。')
   const button = append(doc.body, 'button', '打印正反双面') as HTMLButtonElement
   button.disabled = true
   button.addEventListener('click', () => print.print())
@@ -106,7 +106,7 @@ function printableTicket(row: Row, ctx: Context) {
   const brands = append(details, 'div', undefined, 'brands')
   append(brands, 'span', '天源森泉')
   append(brands, 'span', '澧沄臻品')
-  append(details, 'small', '客户联 · ' + outlet.title)
+  append(details, 'small', '客户联')
   append(details, 'h1', '森林岩隙水', 'mark')
   const face = append(details, 'h2', '一票壹桶', 'face')
   append(face, 'span', String(product.volume).split(' ')[0], 'mark')
@@ -132,8 +132,7 @@ function printableTicket(row: Row, ctx: Context) {
   const entry = append(reverse, 'figure', undefined, 'mini-entry')
   const miniCode = append(entry, 'img') as HTMLImageElement
   miniCode.alt = '澧沄臻品微信小程序码'
-  miniCode.src = new URL('../assets/wechat-mini-code.png', import.meta.url).href
-  append(entry, 'figcaption', '微信扫码进入小程序')
+  miniCode.src = new URL('../assets/wechat-mini-code-white.png', import.meta.url).href
   if (row.status === '未使用') {
     const options = { width: 112, margin: 2, errorCorrectionLevel: 'M' as const }
     Promise.all([
