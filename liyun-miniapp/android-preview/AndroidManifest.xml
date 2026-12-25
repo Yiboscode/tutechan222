@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ltd.liyunzp.mall.preview" android:versionCode="6" android:versionName="1.0.5-preview">
+    package="ltd.liyunzp.mall.preview" android:versionCode="7" android:versionName="1.0.6-preview">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <!-- No network, storage, camera or location permission in this local review build. -->
     <application android:label="澧沄臻品体验版" android:icon="@mipmap/ic_launcher"
