@@ -5,8 +5,10 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const production = 'https://liyunzp.ltd';
-const asset = /^(?:static\/liyun\/(?!(?:tabs|figma)\/)|pages\/liyun-(?:account\/extra|shop\/flow|water)\/static\/)/;
-const link = /(["'`(])\/(static\/liyun\/(?!(?:tabs|figma)\/)|pages\/liyun-(?:account\/extra|shop\/flow|water)\/static\/)/g;
+// Keep print codes in the water subpackage, unmodified and available offline.
+const publicMedia = /static\/liyun\/(?!(?:tabs|figma)\/)|pages\/liyun-(?:account\/extra|shop\/flow)\/static\/|pages\/liyun-water\/static\/(?!print\/)/;
+const asset = new RegExp('^(?:' + publicMedia.source + ')');
+const link = new RegExp('(["\'`(])/(' + publicMedia.source + ')', 'g');
 const media = /\.(?:png|jpe?g|gif|webp|avif|mp4|mp3|ogg|wav|m4a|webm|pdf)$/i;
 
 function appId() {

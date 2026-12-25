@@ -74,7 +74,10 @@ function printableTicket(row: Row, ctx: Context) {
     .mark{color:#ffe174}
     .reverse{grid-template-columns:3fr 7fr;background:linear-gradient(145deg,#2c718b,#23474e);min-height:190px}
     .reverse .stub{border-left:0;border-right:2px dashed #dcefff}
-    .reverse .ticket-head{display:block}
+    .reverse .ticket-head{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+    .guide p:last-child{margin-bottom:0}
+    .mini-entry{margin:0;text-align:center;font-size:14px;line-height:20px}
+    .mini-entry img{display:block;width:126px;height:126px;object-fit:contain;margin:0 auto 8px;border-radius:8px}
     .qr{width:108px;height:108px;background:#fff;display:block;margin:10px 0}
     @media print {
       body{background:white;margin:0;max-width:none;padding:0}
@@ -119,16 +122,23 @@ function printableTicket(row: Row, ctx: Context) {
   append(history, 'h2', '核销记录')
   append(history, 'p', row.usedAt || '核销时间待登记')
   append(history, 'p', row.usedBy || '核销人待登记')
-  const guide = append(back, 'div', undefined, 'ticket-head')
+  const reverse = append(back, 'div', undefined, 'ticket-head')
+  const guide = append(reverse, 'div', undefined, 'guide')
   append(guide, 'h2', '适用门店与商品')
   append(guide, 'p', outlet.title + ' · ' + product.title)
   append(guide, 'p', '当前有效状态：' + row.status)
   append(guide, 'p', '批次：' + row.batch + ' · 票号：' + row.title)
   append(guide, 'p', '限归属门店使用，客户联与核销联使用同一票号及核销码。')
+  const entry = append(reverse, 'figure', undefined, 'mini-entry')
+  const miniCode = append(entry, 'img') as HTMLImageElement
+  miniCode.alt = '澧沄臻品微信小程序码'
+  miniCode.src = new URL('../assets/wechat-mini-code.png', import.meta.url).href
+  append(entry, 'figcaption', '微信扫码进入小程序')
   if (row.status === '未使用') {
     const options = { width: 112, margin: 2, errorCorrectionLevel: 'M' as const }
     Promise.all([
       mascot.decode(),
+      miniCode.decode(),
       ...[customerQr, storeQr].map((item) => QRCode.toCanvas(item, 't=' + row.code, options)),
     ])
       .then(() => { button.disabled = false })

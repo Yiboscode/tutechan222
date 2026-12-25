@@ -12,6 +12,7 @@ const origin = 'https://liyunzp.ltd';
 const local = 'https://127.0.0.1:18901';
 const source = fileURLToPath(new URL('..', import.meta.url));
 const movie = 'static/liyun/water-source.mp4';
+const printCode = 'pages/liyun-water/static/print/wechat-mini-code.png';
 
 test('Only published app media use HTTPS, with no double prefix, tab, API or credential rewrites', () => {
   for (const item of [movie, 'pages/liyun-shop/flow/static/photo.jpg',
@@ -22,6 +23,7 @@ test('Only published app media use HTTPS, with no double prefix, tab, API or cre
   }
   const untouched = '"/static/ly-home/dragon.png" "/static/liyun/figma/member-wave.jpg" "/static/liyun/tabs/tab-water.png" "/mall-api/media/m_x" "/private/photo.jpg" "/pages/liyun-work/static/test.svg"';
   assert.equal(assets.remoteText(untouched, origin), untouched);
+  assert.equal(assets.remoteText('"/' + printCode + '"', origin), '"/' + printCode + '"');
   assert.equal(assets.remoteText('url(/static/liyun/image.png)', origin), 'url(' + origin + '/static/liyun/image.png)');
   assert.throws(() => assets.remoteText(untouched, 'http://liyunzp.ltd'));
   assert.throws(() => assets.remoteText(untouched, origin + '.example'));
@@ -43,11 +45,14 @@ function project(t) {
 test('Loopback packaging removes only byte-verified public copies and leaves source and offline icons intact', t => {
   const build = project(t);
   const icon = path.join(build,'static/liyun/tabs/tab-water.png');
+  fs.mkdirSync(path.dirname(path.join(build, printCode)), { recursive: true });
+  fs.copyFileSync(path.join(source, printCode), path.join(build, printCode));
   fs.writeFileSync(icon, 'local-icon');
   const digest = createHash('sha256').update(fs.readFileSync(path.join(source, movie))).digest('hex');
   assets.finish(build,local);
   assert.equal(fs.existsSync(path.join(build,movie)), false);
   assert.equal(fs.readFileSync(icon, 'utf8'), 'local-icon');
+  assert.deepEqual(fs.readFileSync(path.join(build, printCode)), fs.readFileSync(path.join(source, printCode)));
   const manifest = JSON.parse(fs.readFileSync(path.join(build, '../mp-media.json')));
   assert.equal(manifest.files[0].sha256,digest);
   assert.equal(manifest.files[0].path,movie);

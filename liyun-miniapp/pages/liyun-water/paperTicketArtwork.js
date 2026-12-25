@@ -1,6 +1,9 @@
 import { dragon } from '../brand.js';
 
 const art = '/pages/liyun-water/static/paper-ticket/';
+// Official 澧沄臻品 code from the WeChat promotion artwork. It opens the
+// mini program independently of the two per-ticket redemption codes.
+const miniProgramCode = '/pages/liyun-water/static/print/wechat-mini-code.png';
 const waterPhoto = '/static/liyun/reference-shop/source-stream.jpg';
 const white = '#ffffff';
 const ice = '#e0f3fc';
@@ -55,6 +58,22 @@ function qr(payload, left, top) {
   return [
     block(left, top, 108, 108, white),
     { type: 'qrcode', text: payload, css: { ...position(left + 10, top + 10, 88, 88), background: white } },
+  ];
+}
+
+function miniProgramEntry() {
+  const left = 728;
+  const top = back + 13;
+  const size = 144;
+  const caption = text('微信扫码进入小程序', left - 8, top + size + 4, size + 16, 15, white, true);
+  caption.css.textAlign = 'center';
+  return [
+    {
+      type: 'image',
+      src: miniProgramCode,
+      css: { ...position(left, top, size, size), objectFit: 'contain', borderRadius: size * scale / 2 },
+    },
+    caption,
   ];
 }
 
@@ -115,11 +134,12 @@ export function createPaperTicketArtwork({ ticket, product, store, verifier, red
       text('天源森泉', 300, back + 20, 108, 23, white, true),
       block(418, back + 24, 1, 22, ice),
       text('澧沄臻品', 444, back + 20, 150, 23, white, true),
-      text('源自张家界八大公山', 300, back + 52, 570, 39, white, true),
-      text('原始森林岩隙水', 300, back + 103, 570, 21, ice),
+      text('源自张家界八大公山', 300, back + 52, 410, 39, white, true),
+      text('原始森林岩隙水', 300, back + 103, 410, 21, ice),
+      ...miniProgramEntry(),
       ...(valid ? qr(payload, 300, back + 138) : [text(status, 300, back + 171, 125, 23, gold, true)]),
-      text('客户须知', 433, back + 136, 432, 20, white, true),
-      text('每张票兑换指定规格桶装水一桶。', 433, back + 168, 439, 17, ice),
+      text('客户须知', 433, back + 136, 276, 20, white, true),
+      text('每张票兑换指定规格桶装水一桶。', 433, back + 168, 276, 17, ice),
       text('请在票面绑定门店范围内使用，每张限核销一次。', 433, back + 195, 439, 16, ice),
       text('本票使用模拟数据，仅供本机核销。', 433, back + 222, 439, 16, ice),
       text(store, 300, back + 255, 362, 17, white, true),
