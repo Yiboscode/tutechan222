@@ -68,7 +68,7 @@ function printableTicket(row: Row, ctx: Context) {
     .dragon{width:100%;height:210px;object-fit:contain}
     .brands{display:flex;align-items:center;font-size:18px;line-height:1;font-weight:700;margin-bottom:8px;white-space:nowrap}
     .brands span+span{margin-left:10px;padding-left:10px;border-left:1px solid #cbeeff}
-    .order-phone{margin-bottom:8px;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .order-phone{margin-bottom:0;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
     .face{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
     .face span{font-size:20px}
     .face-note{opacity:.92;font-size:14px}
@@ -107,12 +107,12 @@ function printableTicket(row: Row, ctx: Context) {
   const brands = append(details, 'div', undefined, 'brands')
   append(brands, 'span', '天源森泉')
   append(brands, 'span', '澧沄臻品')
-  append(details, 'p', '订水电话 15207446688', 'order-phone')
   append(details, 'small', '客户联')
   append(details, 'h1', '森林岩隙水', 'mark')
   const face = append(details, 'h2', '一票壹桶', 'face')
   append(face, 'span', String(product.volume).split(' ')[0], 'mark')
   append(details, 'p', row.title + ' · ' + row.status, 'face-note')
+  append(details, 'p', '订水电话 15207446688', 'order-phone')
   const customerQr = append(head, 'canvas', undefined, 'qr') as HTMLCanvasElement
   const stub = append(front, 'div', undefined, 'stub')
   append(stub, 'small', '核销联')

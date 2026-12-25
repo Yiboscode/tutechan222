@@ -41,19 +41,23 @@ test('水卡和纸票共用透明白龙，正反面双品牌在同一行且不�
 
 const src = '/pages/liyun-water/static/print/wechat-mini-code-white.png';
 
-test('订水电话只在正面客户联展示，位于品牌和水品名称之间', () => {
+test('客户联省去商品小字，订水电话在票号下方、波浪纹上方', () => {
   const { views, css } = sample('issued');
   const label = views.find(v => v.text === '订水电话').css;
   const numbers = views.filter(v => v.text === '15207446688');
   assert.equal(numbers.length, 1);
   const phone = numbers[0].css;
-  const brand = views.find(v => v.text === '天源森泉').css;
-  const product = views.find(v => v.text === '森林岩隙水').css;
-  assert.ok(brand.top + brand.fontSize < Math.min(label.top, phone.top));
+  const face = views.find(v => v.text === '一票壹桶').css;
+  const serial = views.find(v => v.text === 'TY00000001').css;
+  const waves = views.find(v => v.src?.endsWith('/waves.png')).css;
+  assert.ok(!views.some(v => v.text === '澧沄天然山泉水'));
+  assert.ok(face.top + face.fontSize < serial.top);
+  assert.ok(serial.top + serial.fontSize < Math.min(label.top, phone.top));
   assert.equal(label.top + label.fontSize, phone.top + phone.fontSize);
   assert.ok(label.left + label.width < phone.left);
   assert.ok(phone.left + phone.width < css.width * .7);
-  assert.ok(phone.top + phone.fontSize < product.top && product.top < css.height / 2);
+  const gap = waves.top - (phone.top + phone.fontSize);
+  assert.ok(gap > 0 && gap < phone.fontSize);
 });
 
 test('小程序码中心保持原色，码点和角标为白色，空白处透明', async () => {
