@@ -81,7 +81,7 @@
           <text class="item-title">社区饮水 · 产地特产</text>
           <button class="button quiet" @tap="openCatalog">浏览商品</button>
         </view>
-        <image class="welcome-art" :src="reference + 'membership-mascot.jpg'" mode="aspectFill" />
+        <image class="welcome-art" :src="dragon" mode="aspectFit" aria-label="澧沄臻品白龙" />
       </view>
     </view>
     <view v-else class="account-screen member-reference" :class="{ preview: selected !== null }">
@@ -218,7 +218,7 @@
           <text class="item-title">优惠多多</text>
           <button class="button quiet" @tap="showPoster = true">邀请好友</button>
         </view>
-        <image class="welcome-art" :src="reference + 'membership-mascot.jpg'" mode="aspectFill" />
+        <image class="welcome-art" :src="dragon" mode="aspectFit" aria-label="澧沄臻品白龙" />
       </view>
       <view class="panel">
         <view class="row" @tap="open(ACCOUNT + 'assets?tab=balance')"
@@ -309,6 +309,7 @@
 </template>
 
 <script setup>
+  import { dragon } from '../brand.js';
   import { computed, ref } from 'vue';
   import { onHide, onShow } from '@dcloudio/uni-app';
   import { liveMall, onlinePage } from '../mall-mode.js';
@@ -745,8 +746,10 @@
   .welcome-banner {
     display: flex;
     align-items: center;
-    border-radius: 12rpx;
-    background: #7dd8d1;
+    padding: 18rpx 22rpx 18rpx 38rpx;
+    border-radius: 22rpx;
+    background: radial-gradient(circle at 76% 51%, #fff 0, transparent 39%),
+      linear-gradient(135deg, #e4faf4, #95ddd6);
   }
   .welcome-banner .section-title {
     color: #184f49;
@@ -755,8 +758,9 @@
     margin-top: 16rpx;
   }
   .welcome-art {
-    width: 43%;
+    width: 38%;
     height: 265rpx;
+    flex-shrink: 0;
   }
   .member-reference .growth-sheet {
     display: flex;

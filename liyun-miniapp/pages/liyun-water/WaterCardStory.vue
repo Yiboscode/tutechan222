@@ -41,7 +41,7 @@
         :src="waterReferenceImage('mascot')"
         mode="widthFix"
         lazy-load
-        aria-label="电子水卡宣传形象"
+        aria-label="澧沄臻品白龙，点击查看大图"
         @tap="preview('mascot')"
       />
     </view>
@@ -199,8 +199,8 @@
   }
   .story-mascot {
     display: block;
-    width: 55%;
-    margin: 15rpx auto 0;
+    width: 240rpx;
+    margin: 26rpx auto 0;
   }
   .story-title,
   .story-body,

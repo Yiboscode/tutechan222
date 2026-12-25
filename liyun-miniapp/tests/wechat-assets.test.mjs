@@ -15,12 +15,12 @@ const movie = 'static/liyun/water-source.mp4';
 
 test('Only published app media use HTTPS, with no double prefix, tab, API or credential rewrites', () => {
   for (const item of [movie, 'pages/liyun-shop/flow/static/photo.jpg',
-    'pages/liyun-water/static/paper-ticket/mascot.png', 'pages/liyun-account/extra/static/icon.png']) {
+    'pages/liyun-water/static/paper-ticket/waves.png', 'pages/liyun-account/extra/static/icon.png']) {
     const next = assets.remoteText('"/' + item + '"', origin);
     assert.equal(next, '"' + origin + '/' + item + '"');
     assert.equal(assets.remoteText(next, origin), next);
   }
-  const untouched = '"/static/liyun/figma/member-wave.jpg" "/static/liyun/tabs/tab-water.png" "/mall-api/media/m_x" "/private/photo.jpg" "/pages/liyun-work/static/test.svg"';
+  const untouched = '"/static/ly-home/dragon.png" "/static/liyun/figma/member-wave.jpg" "/static/liyun/tabs/tab-water.png" "/mall-api/media/m_x" "/private/photo.jpg" "/pages/liyun-work/static/test.svg"';
   assert.equal(assets.remoteText(untouched, origin), untouched);
   assert.equal(assets.remoteText('url(/static/liyun/image.png)', origin), 'url(' + origin + '/static/liyun/image.png)');
   assert.throws(() => assets.remoteText(untouched, 'http://liyunzp.ltd'));

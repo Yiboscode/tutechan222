@@ -76,9 +76,7 @@ test('水卡详情额度和含赠桶数跟随统一规格，分享路径可直�
   for (const name of [
     'hero',
     'card-intro',
-    'ticket',
     'group',
-    'member',
     'card-125-60',
     'card-125-100',
     'card-150-60',

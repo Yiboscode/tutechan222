@@ -36,6 +36,7 @@ def verify(folder=WECHAT, write=True):
             assert (folder / tab[name]).is_file() and 0 < (folder / tab[name]).stat().st_size <= 40 * 1024, tab[name]
     local = list((SOURCE / "static/liyun/figma").glob("*.*"))
     assert len(local) == 7
+    local.append(SOURCE / "static/ly-home/dragon.png")
     for original in local:
         packed = folder / original.relative_to(SOURCE)
         assert packed.is_file() and 0 < packed.stat().st_size <= original.stat().st_size, packed

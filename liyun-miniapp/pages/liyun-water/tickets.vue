@@ -16,8 +16,7 @@
               ></view
             >
             <button class="reference-hero-wrap" aria-label="水票水卡套餐，查看会员权益" @tap="openMember">
-              <image class="reference-hero" src="/static/liyun/figma/member-wave.jpg" mode="scaleToFill" />
-              <text class="reference-hero-title">水票水卡套餐</text>
+              <WaterPassBanner title="水票水卡套餐" action="查看会员权益" />
             </button>
           </view>
           <view id="reference-entry-tabs" class="water-segment reference-tabs">
@@ -34,6 +33,7 @@
             />
           </view>
           <view class="reference-list-body">
+            <WaterPassBanner v-if="tab === 1" title="电子水票" ticket />
             <template v-if="tab === 0">
               <image
                 class="reference-banner card-intro"
@@ -69,12 +69,6 @@
               <button class="water-button wide" @tap="browseOffers">去门店选购水票</button>
             </view>
             <template v-else-if="tab === 1">
-              <image
-                class="reference-banner"
-                :src="waterReferenceImage('ticket')"
-                mode="widthFix"
-                aria-label="电子水票活动海报"
-              />
               <text class="reference-pending">活动筹备中，敬请期待</text>
               <view class="reference-demo">
                 <text class="water-subtitle">电子水票 · 本地体验</text>
@@ -112,7 +106,7 @@
             <button class="reference-image-btn reference-member" @tap="openMember">
               <image
                 class="reference-banner"
-                :src="waterReferenceImage('member')"
+                src="/static/liyun/figma/member-wave.jpg"
                 mode="widthFix"
                 aria-label="查看会员权益"
               />
@@ -227,10 +221,13 @@
           :offer="selected"
           :facts="offerDetails"
         />
-        <view v-else class="detail-hero" :class="{ 'detail-group': selected.category === 'group' }">
+        <view v-else-if="selected.category !== 'group'" class="ticket-detail-art">
+          <WaterPassBanner :title="selected.name" :notice="offerDetails.activity" ticket />
+        </view>
+        <view v-else class="detail-hero detail-group">
           <view class="detail-coupon">
             <view class="water-stack">
-              <text class="offer-brand">澧沄 · 社区饮水</text>
+              <text class="offer-brand">澧沄臻品 · 社区饮水</text>
               <text class="offer-name">{{ selected.name }}</text>
               <text class="offer-count">{{ offerDetails.activity }}</text>
             </view>
@@ -589,6 +586,7 @@
   import WaterCardStory from './WaterCardStory.vue';
   import WaterReferencePack from './WaterReferencePack.vue';
   import WaterAnnualPlans from './WaterAnnualPlans.vue';
+  import WaterPassBanner from './WaterPassBanner.vue';
   import { liveMall, onlinePage } from '../mall-mode.js';
   import { ticketEntry, ticketTabs } from './ticketEntry.js';
   import WaterQr from '../liyun-shared/WaterQr.vue';
@@ -950,6 +948,9 @@
   .ticket-item {
     margin-top: 14rpx;
   }
+  .ticket-detail-art {
+    padding: 18rpx 24rpx;
+  }
   .detail-hero {
     min-height: 300rpx;
     display: flex;
@@ -957,9 +958,6 @@
     justify-content: center;
     padding: 20rpx;
     border-radius: 22rpx;
-    background: repeating-radial-gradient(ellipse at top right, #edca7177 0 1px, #f1d889 2px 9px);
-  }
-  .detail-group {
     background: #f7e2a2;
   }
   .detail-coupon {
@@ -1136,7 +1134,7 @@
     padding: 0 0 calc(40rpx + env(safe-area-inset-bottom));
   }
   .reference-list-lead {
-    padding: 0 20rpx;
+    padding: 0 28rpx;
   }
   .reference-broadcast {
     display: flex;
@@ -1155,37 +1153,14 @@
     border-radius: 15rpx;
   }
   .reference-hero-wrap {
-    position: relative;
     display: block;
     width: 100%;
-    height: 330rpx;
-    margin: 42rpx 0 0;
+    margin: 10rpx 0 0;
     padding: 0;
     overflow: hidden;
-    border-radius: 0;
-    background: #a6ddd9;
-  }
-  .reference-hero {
-    display: block;
-    width: 100%;
-    height: 369rpx;
-  }
-  .reference-hero-title {
-    position: absolute;
-    top: 55%;
-    left: 4%;
-    width: 44%;
-    height: 21%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12rpx;
-    background: linear-gradient(#2c9b8c, #167b71);
-    color: #e3fff6;
-    font-size: 43rpx;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
+    border-radius: 22rpx;
+    background: transparent;
+    text-align: left;
   }
   .reference-tabs {
     position: sticky;
@@ -1273,6 +1248,9 @@
     line-height: 1.4;
     text-align: center;
     border-radius: 0 0 13rpx 13rpx;
+  }
+  .reference-member .reference-banner {
+    border-radius: 15rpx 15rpx 0 0;
   }
   .reference-floating {
     position: fixed;

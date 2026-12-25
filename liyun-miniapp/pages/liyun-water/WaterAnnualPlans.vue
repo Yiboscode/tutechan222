@@ -8,7 +8,7 @@
       @tap="$emit('browse')"
     >
       <image class="plan-water" src="/static/liyun/figma/ticket-water.jpg" mode="scaleToFill" />
-      <image class="plan-guide" src="/static/liyun/figma/water-guide.png" mode="aspectFit" />
+      <image class="plan-guide" :src="dragon" mode="aspectFit" aria-label="澧沄臻品白龙" />
       <text class="plan-note">套餐展示 · 以门店为准</text>
       <text class="plan-buckets">15L（80桶）</text>
       <text class="plan-bottles">{{ plan.size }}ml（20件）</text>
@@ -20,6 +20,7 @@
 </template>
 
 <script setup>
+  import { dragon } from '../brand.js';
   // Artwork only. The event deliberately carries no SKU, price or entitlements.
   defineProps({ action: { type: String, required: true } });
   defineEmits(['browse']);
@@ -62,10 +63,10 @@
     height: 100%;
   }
   .plan-guide {
-    top: 0;
-    right: 28rpx;
-    width: 212rpx;
-    height: 342rpx;
+    top: 32rpx;
+    right: 102rpx;
+    width: 188rpx;
+    height: 282rpx;
   }
   .plan-note {
     left: 46rpx;

@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from capture import Studio
 from playwright.sync_api import expect
 HERE=Path(__file__).resolve().parent
-ASSET=HERE.parents[1]/"liyun-miniapp"/"static"/"liyun"/"reference-account"
+ASSET=HERE.parents[1]/"liyun-miniapp"/"static"/"liyun"/"figma"
 PROFILE='/pages/liyun-account/'
 EXTRA=PROFILE+'extra/'
 POP='弹窗'
@@ -134,14 +134,14 @@ def settings():
     field(0,'小澧')
     with p.expect_file_chooser() as f:
         tap('选择头像')
-    f.value.set_files(str(ASSET/'membership-mascot.jpg'))
+    f.value.set_files(str(ASSET/'spring-mascot.jpg'))
     el('.draft-avatar').last.wait_for()
     shot('选择本地头像与修改昵称',FORM)
     tap('移除')
     shot('移除已选头像',FORM)
     with p.expect_file_chooser() as f:
         tap('选择头像')
-    f.value.set_files(str(ASSET/'membership-mascot.jpg'))
+    f.value.set_files(str(ASSET/'spring-mascot.jpg'))
     el('.draft-avatar').last.wait_for()
     tap('保存资料')
     tip('个人资料已保存','已保存',OK)

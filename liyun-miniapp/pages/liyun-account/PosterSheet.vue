@@ -27,6 +27,7 @@
 </template>
 
 <script setup>
+  import { dragon } from '../brand.js';
   import { computed, ref, watch } from 'vue';
   import AccountSheet from './AccountSheet.vue';
   import { saveImage } from './saveImage.js';
@@ -80,6 +81,11 @@
       },
       text('澧 沄 臻 品', 19, 18, 13, '#125d51', true),
       text('张家界 · 山泉与山珍', 43, 18, 11, '#2a6557'),
+      {
+        type: 'image',
+        src: dragon,
+        css: { position: 'fixed', top: 6, left: 211, width: 62, height: 93 },
+      },
       block(100, 14, 272, 264, '#ffffff', 14),
       text(kind.value.headline, 119, 32, 22, '#113e36', true),
       text(props.heading, 153, 32, 13, '#397969'),

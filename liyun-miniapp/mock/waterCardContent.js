@@ -1,3 +1,5 @@
+import { dragon } from '../pages/brand.js';
+
 export const WATER_CARD_VALID_DAYS = 365;
 
 export const waterCardPrivacyNotice = [
@@ -20,7 +22,8 @@ export function createWaterCardConsent(storage) {
   };
 }
 
-export const waterReferenceImage = (name) => '/pages/liyun-water/static/reference-water/' + name + '.jpg';
+export const waterReferenceImage = (name) =>
+  name === 'mascot' ? dragon : '/pages/liyun-water/static/reference-water/' + name + '.jpg';
 
 const cardPhotos = [
   { id: 'card', caption: '电子水卡 · 套餐额度' },

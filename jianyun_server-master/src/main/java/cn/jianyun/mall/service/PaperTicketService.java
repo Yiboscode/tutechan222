@@ -276,7 +276,8 @@ public class PaperTicketService {
             } else {
                 html.append("""
                         <article class="ticket"><section class="customer">
-                        <div class="head"><b>%s</b><span>客户联</span></div>
+                        <div class="head"><div class="brands"><b>天源森泉</b><b>澧沄臻品</b></div><span>客户联</span></div>
+                        <div class="store">%s</div>
                         <div class="main"><div class="product">%s</div><div class="face">一票壹桶</div>
                         <p class="terms">%s</p></div><div class="foot"><b class="serial">%s</b><span>%s</span></div></section>
                         <section class="verify"><h2>核销联</h2><div class="serial">%s</div>

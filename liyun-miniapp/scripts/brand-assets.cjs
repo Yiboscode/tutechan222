@@ -3,10 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Jimp = require('jimp');
 
-const source = path.resolve(__dirname, '../static/liyun/figma');
+const source = path.resolve(__dirname, '../static');
 const sizes = {
-  'member-wave.jpg': 900, 'spring-mascot.jpg': 216, 'hello.png': 240,
-  'tea-leaves.jpg': 800, 'ticket-water.jpg': 760, 'water-card.jpg': 800, 'water-guide.png': 222,
+  'liyun/figma/member-wave.jpg': 900, 'liyun/figma/spring-mascot.jpg': 216, 'liyun/figma/hello.png': 240,
+  'liyun/figma/tea-leaves.jpg': 800, 'liyun/figma/ticket-water.jpg': 760,
+  'liyun/figma/water-card.jpg': 800, 'liyun/figma/water-guide.png': 222,
+  'ly-home/dragon.png': 400,
 };
 
 async function encode(name, width, mime) {
@@ -17,7 +19,7 @@ async function encode(name, width, mime) {
 }
 
 async function packBrand(output) {
-  const folder = path.join(output, 'static/liyun/figma');
+  const folder = path.join(output, 'static');
   let total = 0;
   for (const [name, width] of Object.entries(sizes)) {
     const dest = path.join(folder, name);
@@ -31,9 +33,9 @@ async function packBrand(output) {
 }
 
 async function tabIcon() {
-  const icon = await encode('spring-mascot.jpg', 90, Jimp.MIME_PNG);
+  const icon = await encode('liyun/figma/spring-mascot.jpg', 90, Jimp.MIME_PNG);
   if (icon.length > 40 * 1024) throw Error('Tab icon exceeds 40 KiB');
-  fs.writeFileSync(path.join(source, '../tabs/discover-mascot.png'), icon);
+  fs.writeFileSync(path.join(source, 'liyun/tabs/discover-mascot.png'), icon);
 }
 
 module.exports = { packBrand };

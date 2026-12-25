@@ -61,9 +61,8 @@
             </view>
             <image
               class="recruitment-art"
-              :src="
-                reference + (role === 'leader' ? 'recruit-captain.jpg' : 'recruit-referrer.jpg')
-              "
+              :src="dragon"
+              aria-label="澧沄臻品白龙"
               mode="aspectFit"
             />
           </view>
@@ -110,8 +109,9 @@
           </view>
           <image
             class="member-art"
-            :src="'/static/liyun/reference-account/membership-mascot.jpg'"
-            mode="aspectFill"
+            :src="dragon"
+            mode="aspectFit"
+            aria-label="澧沄臻品白龙"
           />
         </view>
         <view id="promo-application" class="panel">
@@ -213,6 +213,7 @@
 </template>
 
 <script setup>
+  import { dragon } from '../../brand.js';
   import { computed, reactive, ref } from 'vue';
   import { onHide, onLoad, onShow } from '@dcloudio/uni-app';
   import { liveMall } from '../../mall-mode.js';
@@ -449,13 +450,22 @@
     border-bottom: 2rpx solid #e3291b;
   }
   .promotion-reference .recruitment {
-    color: #714a10;
-    background: linear-gradient(#fff 12%, #fffbd8 46%, #ffeb23);
-    border-radius: 12rpx;
-    padding: 24rpx;
+    color: #104f46;
+    background: linear-gradient(148deg, #effcf8, #b2e9e0 80%, #8cdcd1);
+    border-radius: 24rpx;
+    padding: 22rpx 30rpx 30rpx;
+  }
+  .promotion-reference .recruitment.captain {
+    background: linear-gradient(145deg, #fff9e9, #ffedc7);
+    color: #69451c;
+  }
+  .promotion-reference .recruitment .caption {
+    color: inherit;
+    line-height: 1.6;
   }
   .recruitment .spread {
-    min-height: 348rpx;
+    min-height: 298rpx;
+    gap: 26rpx;
     flex-direction: row-reverse;
     align-items: center;
   }
@@ -463,17 +473,17 @@
     flex-direction: row;
   }
   .recruitment .recruitment-art {
-    width: 42%;
-    height: 334rpx;
+    width: 37%;
+    height: 292rpx;
     flex-shrink: 0;
   }
   .recruitment .button.light {
-    background: #cf0614;
+    background: #087563;
     color: #fff;
   }
   .recruitment .button.outline {
-    background: #fff8c5;
-    color: #714a10;
+    background: #ffffffdb;
+    color: #075d52;
   }
   .benefits-ticket {
     margin-inline: 28rpx;
@@ -506,13 +516,14 @@
     display: flex;
     align-items: center;
     border: 0;
-    border-radius: 0;
-    background: #65cfc5;
-    color: #fff;
+    border-radius: 22rpx;
+    padding: 20rpx 22rpx 20rpx 34rpx;
+    background: linear-gradient(128deg, #e5fbf5, #97ded6);
+    color: #164d43;
   }
   .member-art {
-    width: 45%;
-    height: 280rpx;
+    width: 38%;
+    height: 248rpx;
   }
   .member-promo .meta {
     color: #174f46;

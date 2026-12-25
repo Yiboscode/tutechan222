@@ -57,7 +57,30 @@ function printableTicket(row: Row, ctx: Context) {
   const doc = print.document
   doc.title = row.title + ' 双联纸质水票'
   const style = doc.createElement('style')
-  style.textContent = 'body{margin:24px auto;max-width:900px;padding:0 16px;background:#f2f7f8;font:16px "Microsoft YaHei",sans-serif;color:#123843}h1,h2,p{margin:0 0 8px}small{display:block;margin-bottom:12px}button{padding:10px 18px;border:0;border-radius:6px;background:#126583;color:white;font:inherit;margin-bottom:16px}.scene{margin:16px 0;display:grid;grid-template-columns:7fr 3fr;min-height:240px;border-radius:10px;overflow:hidden;color:white;background:linear-gradient(145deg,#58a2d9,#1f78ae)}.stub{position:relative;padding:22px;border-left:2px dashed #dcefff}.ticket-head{padding:20px;position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px}.face-note{opacity:.92}.mark{color:#ffe174}.reverse{grid-template-columns:3fr 7fr;background:linear-gradient(145deg,#2c718b,#23474e);min-height:190px}.reverse .stub{border-left:0;border-right:2px dashed #dcefff}.reverse .ticket-head{display:block}.qr{width:108px;height:108px;background:#fff;display:block;margin:10px 0}dl,dd{margin:3px 0}dt{font-weight:700;margin-top:8px}@media print {body{background:white;margin:0;max-width:none}button{display:none}.scene{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}}'
+  style.textContent = `
+    body{margin:24px auto;max-width:900px;padding:0 16px;background:#f2f7f8;font:16px "Microsoft YaHei",sans-serif;color:#123843}
+    h1,h2,p{margin:0 0 8px}
+    small{display:block;margin-bottom:12px}
+    button{padding:10px 18px;border:0;border-radius:6px;background:#126583;color:white;font:inherit;margin-bottom:16px}
+    .scene{margin:16px 0;display:grid;grid-template-columns:7fr 3fr;min-height:240px;border-radius:10px;overflow:hidden;color:white;background:linear-gradient(145deg,#58a2d9,#1f78ae)}
+    .stub{position:relative;padding:22px;border-left:2px dashed #dcefff}
+    .ticket-head{padding:18px;display:grid;grid-template-columns:27% minmax(0,1fr) auto;align-items:center;gap:14px;overflow-wrap:anywhere}
+    .dragon{width:100%;height:210px;object-fit:contain}
+    .brands{display:flex;align-items:center;font-size:18px;line-height:1;font-weight:700;margin-bottom:8px;white-space:nowrap}
+    .brands span+span{margin-left:10px;padding-left:10px;border-left:1px solid #cbeeff}
+    .face{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+    .face span{font-size:20px}
+    .face-note{opacity:.92;font-size:14px}
+    .mark{color:#ffe174}
+    .reverse{grid-template-columns:3fr 7fr;background:linear-gradient(145deg,#2c718b,#23474e);min-height:190px}
+    .reverse .stub{border-left:0;border-right:2px dashed #dcefff}
+    .reverse .ticket-head{display:block}
+    .qr{width:108px;height:108px;background:#fff;display:block;margin:10px 0}
+    @media print {
+      body{background:white;margin:0;max-width:none;padding:0}
+      button{display:none}
+      .scene{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    }`
   doc.head.append(style)
   const append = (parent: HTMLElement, tag: string, value?: unknown, className?: string) => {
     const element = doc.createElement(tag)
@@ -73,10 +96,17 @@ function printableTicket(row: Row, ctx: Context) {
   button.addEventListener('click', () => print.print())
   const front = append(doc.body, 'section', undefined, 'scene')
   const head = append(front, 'div', undefined, 'ticket-head')
+  const mascot = append(head, 'img', undefined, 'dragon') as HTMLImageElement
+  mascot.alt = '澧沄臻品白龙'
+  mascot.src = new URL('../assets/dragon.png', import.meta.url).href
   const details = append(head, 'div')
+  const brands = append(details, 'div', undefined, 'brands')
+  append(brands, 'span', '天源森泉')
+  append(brands, 'span', '澧沄臻品')
   append(details, 'small', '客户联 · ' + outlet.title)
   append(details, 'h1', '森林岩隙水', 'mark')
-  append(details, 'h2', '一票壹桶 · ' + product.volume)
+  const face = append(details, 'h2', '一票壹桶', 'face')
+  append(face, 'span', String(product.volume).split(' ')[0], 'mark')
   append(details, 'p', row.title + ' · ' + row.status, 'face-note')
   const customerQr = append(head, 'canvas', undefined, 'qr') as HTMLCanvasElement
   const stub = append(front, 'div', undefined, 'stub')
@@ -97,9 +127,12 @@ function printableTicket(row: Row, ctx: Context) {
   append(guide, 'p', '限归属门店使用，客户联与核销联使用同一票号及核销码。')
   if (row.status === '未使用') {
     const options = { width: 112, margin: 2, errorCorrectionLevel: 'M' as const }
-    Promise.all([customerQr, storeQr].map((item) => QRCode.toCanvas(item, 't=' + row.code, options)))
+    Promise.all([
+      mascot.decode(),
+      ...[customerQr, storeQr].map((item) => QRCode.toCanvas(item, 't=' + row.code, options)),
+    ])
       .then(() => { button.disabled = false })
-      .catch(() => { append(stub, 'p', '二维码未生成，请关闭后重试') })
+      .catch(() => { append(stub, 'p', '票面未加载完整，请关闭后重试') })
   } else {
     customerQr.remove()
     storeQr.remove()

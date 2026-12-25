@@ -12,12 +12,15 @@ body{margin:0;background:#e9eef4;color:#123a5c;font-family:"PingFang SC","Micros
 .hint{flex-basis:100%;margin:0;padding:8px 12px;border-radius:4px;background:#eef5fd;color:#28527a;font-size:13px}
 .sheet{width:194mm;margin:16px auto;display:flex;flex-direction:column;gap:4mm}
 .ticket{display:grid;grid-template-columns:minmax(0,1fr) 53mm;min-height:65mm;border:.3mm solid #388bc2;border-radius:2mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid;background:white}
-.customer{color:white;padding:4mm 5.5mm 7.5mm 47mm;display:flex;flex-direction:column;gap:2mm;overflow-wrap:anywhere;
-  background:url(/mall-api/admin/paper-tickets/art/mascot) 2mm calc(100% - 4mm)/42mm auto no-repeat,
-  url(/mall-api/admin/paper-tickets/art/waves) center bottom/100% 6mm no-repeat,linear-gradient(178deg,#4e9fd9,#247bb7 80%,#1174ab)}
+.customer{position:relative;color:white;padding:3.5mm 5.5mm 7.5mm 46mm;display:flex;flex-direction:column;gap:1.2mm;overflow-wrap:anywhere;
+  background:url(/mall-api/admin/paper-tickets/art/waves) center bottom/100% 6mm no-repeat,linear-gradient(178deg,#4e9fd9,#247bb7 80%,#1174ab)}
+.customer::before{content:"";position:absolute;left:2mm;top:2mm;bottom:4mm;width:42mm;
+  background:url(/mall-api/admin/paper-tickets/art/mascot) center bottom/contain no-repeat}
 .head,.foot{display:flex;align-items:center;gap:2mm;justify-content:space-between;font-size:8.5pt}
 .head span{flex-shrink:0;letter-spacing:1.4pt;border:1px solid #cbeeff;padding:.4mm 2mm;border-radius:1mm}
-.head b{font-size:10pt;letter-spacing:.3pt}
+.brands{display:flex;align-items:center;font-size:12pt;line-height:1;letter-spacing:.4pt;white-space:nowrap}
+.brands b+b{margin-left:3mm;padding-left:3mm;border-left:.25mm solid #cbeeff}
+.store{font-size:9pt;color:#ecf8ff}
 .main{margin:auto 0}
 .face{font-size:22pt;font-weight:800;line-height:1.25;letter-spacing:2.7pt}
 .product{font-size:15pt;line-height:1.3;font-weight:800;color:#ffdc54}
