@@ -10,8 +10,8 @@ SCRIPT = re.compile(r'<script type="module" crossorigin src="(/assets/index-[A-Z
 
 
 HEROES = {
-    "pages-liyun-shop-home": "/static/liyun/reference-account/promote-hills.jpg",
-    "pages-liyun-shop-flow-specialties": "/pages/liyun-shop/flow/static/specialty-home/zhangjiajie.jpg",
+    "pages-liyun-shop-home": "/static/liyun/figma/member-wave.jpg",
+    "pages-liyun-shop-flow-specialties": "/static/liyun/figma/tea-leaves.jpg",
 }
 
 
@@ -32,6 +32,14 @@ def route_assets(root, entry):
         if not all(re.fullmatch(r"assets/[a-zA-Z0-9_.-]+\.(js|css)", name) and
                    (root / name).is_file() for name in selected):
             raise ValueError("Invalid startup dependency in " + module)
+        # UniApp emits static template images as Vite assets, but leaves dynamic
+        # carousel URLs alone. Preload the exact URL used by the rendered page.
+        if module == "pages-liyun-shop-home":
+            emitted = list((root / "assets").glob("member-wave-*.jpg"))
+            if emitted:
+                if len(emitted) != 1 or emitted[0].read_bytes() != (root / hero[1:]).read_bytes():
+                    raise ValueError("Ambiguous home banner. Build into a clean directory.")
+                hero = "/assets/" + emitted[0].name
         routes[module] = [hero] + ["/" + item for item in dict.fromkeys(selected)]
     return routes
 
@@ -80,6 +88,7 @@ def decorate(name, content, root=None):
       .ly-record { text-align: center; padding: 10px 0 16px; font: 13px/1.5 "Microsoft YaHei","PingFang SC",sans-serif; }
       .ly-record a, .ly-desk .ly-record a { display: inline-block; color: #265d52; text-decoration: none; padding: 4px 0; }
       .ly-record a:hover, .ly-record a:focus { text-decoration: underline; }
+      .reference-home .ly-record { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
       .ly-desk .ly-record { padding: 10px 0; }
       body .ly-desk { padding-bottom: 0; }
       body .ly-desk main { height: clamp(644px, calc(100dvh - 148px), 890px); }

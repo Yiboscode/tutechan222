@@ -57,6 +57,9 @@
             <button v-if="local" class="btn soft" @tap="localCode" :disabled="busy"
               >取模拟票码</button
             >
+            <!-- #ifdef H5 -->
+            <button v-if="!local" class="btn soft" @tap="readPhoto" :disabled="busy">拍照或选图</button>
+            <!-- #endif -->
             <button class="btn" @tap="lookup" :disabled="busy">查询水票</button>
           </view>
           <view v-if="feedback" class="notice">{{ feedback }}</view>
@@ -128,7 +131,7 @@
     records = ref([]),
     quantity = ref('1'),
     feedback = ref('');
-  const { me, busy, error, local, run, refresh } = useWork('counter', async (person) => {
+  const { me, busy, error, local, run, refresh, currentSession } = useWork('counter', async (person) => {
     text.value = '';
     match.value = null;
     pending.value = null;
@@ -205,6 +208,43 @@
       fail: () => toast('扫码未完成，可输入票码'),
     });
   }
+  // #ifdef H5
+  function readPhoto() {
+    if (busy.value || local.value) return;
+    const originalScope = scope;
+    match.value = null;
+    text.value = feedback.value = '';
+    uni.chooseImage({
+      count: 1,
+      sourceType: ['camera', 'album'],
+      sizeType: ['original'],
+      fail: (e) => {
+        if (!String(e.errMsg).includes('cancel')) toast('无法选取图片，请输入票码');
+      },
+      async success(result) {
+        const url = result.tempFilePaths[0];
+        try {
+          await run(async () => {
+            if (local.value || scope !== originalScope) throw new Error('请重新查验水票');
+            feedback.value = '正在本机识别二维码…';
+            try {
+              const { readTicketPhoto } = await import('./ticket-photo.js');
+              const ticket = await readTicketPhoto(result.tempFiles[0], url);
+              if (!currentSession() || scope !== originalScope) throw new Error('请重新查验水票');
+              kind.value = ticket.kind;
+              text.value = (ticket.kind === 'paper' ? 't=' : 'h=') + ticket.code;
+              feedback.value = '已识别票码，请查询水票，核对后再确认核销。';
+            } catch (e) {
+              feedback.value = e.message || '识别失败，请输入票码';
+            }
+          });
+        } finally {
+          if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+        }
+      },
+    });
+  }
+  // #endif
   function localCode() {
     if (!local.value) return;
     const actor = me.value;

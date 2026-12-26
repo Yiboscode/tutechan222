@@ -557,6 +557,30 @@ def print_variants(browser, api):
     api.passed("32 distinct paper QR codes scanned and matched by serial across 64 on-screen tickets and labels")
 
 
+def scan_ticket_photo(page, png):
+    """Decode the actual ticket image inside H5. Picking a file must never submit a redemption."""
+    submissions = []
+
+    def watch(request):
+        if request.method == "POST":
+            submissions.append(urlparse(request.url).path)
+
+    page.on("request", watch)
+    try:
+        with page.expect_file_chooser() as chooser:
+            hit(page, "拍照或选图")
+        chooser.value.set_files({"name": "ticket.png", "mimeType": "image/png", "buffer": png})
+        visible(page, "已识别票码，请查询水票，核对后再确认核销。")
+        ticket_input = page.locator(".work input:visible").first
+        expect(ticket_input).to_have_value(re.compile(r"^[th]=[A-Za-z0-9_-]{4,40}$"))
+        # Uni keeps the preceding confirmation dialog title mounted but hidden.
+        expect(page.locator(".work .voucher, uni-modal:visible")).to_have_count(0)
+        assert not submissions, submissions
+        return ticket_input.input_value()
+    finally:
+        page.remove_listener("request", watch)
+
+
 def live_tickets(browser, api):
     with desktop(browser, api, "demo_admin") as p:
         hit(p, "纸票管理")
@@ -581,6 +605,7 @@ def live_tickets(browser, api):
                 performance.getEntriesByType('resource').some(r=>r.name.endsWith('/art/'+asset)&&r.decodedBodySize>0))""")
             batch_id = urlparse(sheet.url).path.split("/")[-2]
             paper = scanned(sheet.locator("main img").first)
+            paper_png = sheet.locator("main img").first.screenshot()
             assert paper.startswith(api.origin + "/mall-api/qr/t/")
             capture(sheet, "34-ticket-print")
         finally:
@@ -602,18 +627,24 @@ def live_tickets(browser, api):
         code = p.locator(".drawer .mono:visible").inner_text().strip()
         assert code.startswith("h=") and len(code) > 10
         electronic = scanned(p.locator(".drawer .code:visible"))
+        electronic_png = p.locator(".drawer .code:visible").screenshot()
         assert electronic == api.origin + "/mall-api/qr/h/" + code[2:]
     with signed_in(browser, api, "demo_rider") as p:
         hit(p, "水票核销")
         visible(p, "查询水票")
-        p.locator(".work input:visible").first.fill(paper)
+        assert scan_ticket_photo(p, paper_png) == "t=" + paper.rsplit("/", 1)[1]
+        assert api.scalar("SELECT status FROM paper_tickets WHERE batch_id=%s", (batch_id,)) == "issued"
         hit(p, "查询水票")
+        hit(p, "确认核销")
+        p.locator("uni-modal .uni-modal__btn_default").click()
+        assert api.scalar("SELECT status FROM paper_tickets WHERE batch_id=%s", (batch_id,)) == "issued"
         hit(p, "确认核销")
         confirm(p)
         expect(p.get_by_text("已成功核销 1 桶", exact=False)).to_be_visible()
         assert api.scalar("SELECT status FROM paper_tickets WHERE batch_id=%s", (batch_id,)) == "redeemed"
-        hit(p, "电子水票")
-        p.locator(".work input:visible").first.fill(electronic)
+        # Change type via the image itself, without first selecting the electronic tab.
+        assert scan_ticket_photo(p, electronic_png) == code
+        assert api.scalar("SELECT COUNT(*) FROM ticket_redemptions WHERE order_id=%s", (order,)) == 0
         hit(p, "查询水票")
         visible(p, "确认核销")
         p.locator(".work input:visible").last.fill("2")
@@ -621,6 +652,8 @@ def live_tickets(browser, api):
         confirm(p)
         expect(p.get_by_text("已确认核销 2 桶 · 批次", exact=False)).to_be_visible()
         assert api.scalar("SELECT SUM(quantity) FROM ticket_redemptions WHERE order_id=%s", (order,)) == 2
+        after = api.call("/orders/" + order, "demo_user")
+        assert after["status"] == "paid" and after["ticket"]["remaining"] == 1
         capture(p, "16-vouchers")
     with signed_in(browser, api, "demo_user") as p:
         member_shop(p)
@@ -645,8 +678,61 @@ def live_tickets(browser, api):
         capture(p, "35-paper-history")
         drawer.locator(".el-drawer__close-btn").click()
     api.passed(
-        "Web issue and print, read rendered QR pixels, customer Alipay simulation, refreshed electronic code, rider redeems both and history matches"
+        "H5 reads both QR photos, admin print, simulated Alipay, code refresh, cancel without debit, rider redemptions and history"
     )
+
+
+def recover_receipt(browser, api):
+    """Drop only the first success payload after the local server commits. Retry from a fresh page."""
+    order = make_water(api, "receipt-recovery-order", 3, "tickets")
+    payment = "/orders/" + order + "/payment/alipay"
+    trade = api.call(payment, "demo_user", {})
+    assert trade["mode"] == "simulated"
+    api.call(payment + "/confirm", "demo_user", {"trade_no": trade["trade_no"]})
+    scene = api.call("/water/tickets/holder-code", "demo_user")["scene"]
+    receipts = []
+
+    def withhold_first(route):
+        response = route.fetch(max_redirects=0)
+        assert response.status == 200
+        receipts.append(response.json()["data"]["batch_id"])
+        if len(receipts) == 1:
+            route.fulfill(json={"data": None})
+        else:
+            route.fulfill(response=response)
+
+    with signed_in(browser, api, "demo_store", 350) as p:
+        p.route(api.origin + "/mall-api/staff/water-tickets/redeem", withhold_first)
+        hit(p, "水票核销")
+        visible(p, "查询水票")
+        p.locator(".work input:visible").first.fill(scene)
+        hit(p, "查询水票")
+        visible(p, "确认核销")
+        p.locator(".work input:visible").last.fill("2")
+        hit(p, "确认核销")
+        confirm(p)
+        visible(p, "电子票交付待核对 · 2 桶")
+        assert len(receipts) == 1
+        assert api.call("/orders/" + order, "demo_user")["ticket"]["remaining"] == 1
+        # Reissue a new customer QR so a new delivery using the original code would be rejected.
+        assert api.call("/water/tickets/holder-code?refresh=1", "demo_user")["scene"] != scene
+        p.reload(wait_until="networkidle")
+        visible(p, "电子票交付待核对 · 2 桶")
+        visible(p, "批次 " + receipts[0])
+        p.locator(".work input:visible").first.fill(scene)
+        hit(p, "查询水票")
+        visible(p, "已核对，用原编号重试")
+        expect(p.locator(".work input:visible").last).to_be_disabled()
+        hit(p, "已核对，用原编号重试")
+        confirm(p)
+        visible(p, "已确认核销 2 桶 · 批次 " + receipts[0])
+        expect(p.get_by_text("电子票交付待核对 · 2 桶", exact=True)).to_have_count(0)
+        assert len(receipts) == 2 and receipts[0] == receipts[1]
+        assert api.query("SELECT COUNT(*),SUM(quantity) FROM ticket_redemptions WHERE order_id=%s",
+                         (order,))[0] == (1, 2)
+        assert api.call("/orders/" + order, "demo_user")["ticket"]["remaining"] == 1
+        assert api.call("/staff/water-tickets/records", "demo_store")["total"] == 1
+    api.passed("Store recovers a withheld receipt after page reload and QR rotation without a second debit")
 
 
 def live_commerce(browser, api):
@@ -1249,7 +1335,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--only",
-        choices=["local", "server", "cross", "rider", "inbox", "signature", "navigation", "dock", "grants", "print", "tickets"],
+        choices=["local", "server", "cross", "rider", "inbox", "signature", "navigation", "dock", "grants", "print", "tickets", "receipt"],
     )
     args = parser.parse_args()
     with sync_playwright() as driver:
@@ -1267,7 +1353,7 @@ def main():
             if args.only not in ("local", "signature", "navigation", "dock", "grants"):
                 with application(static_dir=ASSETS) as api:
                     handler = {"rider": live_rider, "cross": cross, "inbox": inbox_search,
-                               "print": print_variants, "tickets": live_tickets}
+                               "print": print_variants, "tickets": live_tickets, "receipt": recover_receipt}
                     handler.get(args.only, live)(browser, api)
         finally:
             browser.close()

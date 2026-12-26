@@ -7,8 +7,7 @@ from playwright.sync_api import sync_playwright
 from ip_harness import BrowserProbe, client_target
 from verify_mobile import ready_images
 
-HOME = "/static/liyun/reference-account/promote-hills.jpg"
-SHOP = "/pages/liyun-shop/flow/static/specialty-home/zhangjiajie.jpg"
+SHOP = "/static/liyun/figma/tea-leaves.jpg"
 PROBE = """() => ({
     parsed: performance.getEntriesByType("navigation")[0].domInteractive,
     preloads: [...document.head.querySelectorAll('link[data-ly-start]')].map(x => ({
@@ -21,10 +20,12 @@ PROBE = """() => ({
 
 def check(release):
     with client_target(release, False) as (site, files), sync_playwright() as driver:
+        prefix = "liyun-1215/public"
+        [home] = [key[len(prefix):] for key in files if key.startswith(prefix + "/assets/member-wave-") and key.endswith(".jpg")]
         browser = driver.chromium.launch(channel=os.getenv("MALL_BROWSER_CHANNEL", "chrome"), headless=True)
         probe = BrowserProbe(site)
         try:
-            for path, hero, phone in [("/", HOME, True), ("/pages/liyun-shop/home", HOME, True),
+            for path, hero, phone in [("/", home, True), ("/pages/liyun-shop/home", home, True),
                                       ("/pages/liyun-shop/flow/specialties", SHOP, True),
                                       ("/pages/liyun-work/index", None, True), ("/", None, False)]:
                 page = probe.new_page(browser, 390 if phone else 1440, 844, phone=phone)
@@ -52,7 +53,10 @@ def check(release):
                         assert not any(x.startswith("/desktop") for x in hinted)
                     else:
                         assert hinted == {"/desktop.js", "/desktop.css"}
-                    assert {HOME, SHOP} & hinted == ({hero} if hero else set())
+                    assert {home, SHOP} & hinted == ({hero} if hero else set())
+                    if hero:
+                        container = ".member-banner" if hero == home else ".hero-image"
+                        assert hero in page.locator(container + " img").first.get_attribute("src")
                     if hero:
                         [image] = [x for x in hints if x["path"] == hero]
                         assert image["as"] == "image" and image["priority"] == "high"

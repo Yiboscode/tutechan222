@@ -4,23 +4,24 @@ import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright, expect
-from ip_harness import BrowserProbe, PUBLIC
+from ip_harness import BrowserProbe, PUBLIC, client_target
 
 ICP = "湘ICP备2026063227号-1"
 MIIT = "https://beian.miit.gov.cn/"
 
 
-def check(screens):
-    probe = BrowserProbe(PUBLIC, screens)
+def check(screens, site=PUBLIC):
+    probe = BrowserProbe(site, screens)
     observations = []
     with sync_playwright() as driver:
         browser = driver.chromium.launch(channel="chrome", headless=True)
         try:
-            for path, width, height in [("/", 320, 640), ("/", 390, 844), ("/", 1366, 768), ("/ui/", 1366, 768)]:
+            for path, width, height in [("/", 320, 640), ("/", 390, 844), ("/", 430, 932),
+                                        ("/", 1366, 768), ("/ui/", 1366, 768)]:
                 phone = width < 890
                 page = probe.new_page(browser, width, height, phone=phone)
                 try:
-                    result = page.goto(PUBLIC + path, wait_until="domcontentloaded")
+                    result = page.goto(site + path, wait_until="domcontentloaded")
                     assert result and result.status == 200
                     if path == "/":
                         page.locator(".reference-home" if phone else ".ly-desk").first.wait_for()
@@ -49,6 +50,11 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--screens", type=Path, required=True)
     cli.add_argument("--record", type=Path, required=True)
+    cli.add_argument("--release", type=Path, help="Check a merged web archive on loopback")
     args = cli.parse_args()
-    data=check(args.screens)
+    if args.release:
+        with client_target(args.release) as (origin, _):
+            data = check(args.screens, origin)
+    else:
+        data = check(args.screens)
     args.record.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf8")

@@ -23,6 +23,11 @@ def utc():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class PreviewHTTPServer(ThreadingHTTPServer):
+    # The phone and the embedded desktop viewer preload dozens of assets together.
+    request_queue_size = 128
+
+
 @contextmanager
 def client_target(release, public=False):
     """Keep existing tests local by default. The only external target is the selected preview host."""
@@ -32,7 +37,7 @@ def client_target(release, public=False):
             yield PUBLIC, known
             return
         from client_smoke import Portal
-        with ThreadingHTTPServer(("127.0.0.1", 0), Portal) as server:
+        with PreviewHTTPServer(("127.0.0.1", 0), Portal) as server:
             server.archive = archive
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

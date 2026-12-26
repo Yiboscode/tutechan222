@@ -158,7 +158,7 @@
           </view>
           <view v-if="tab === 'ticket' && tickets.redemptions?.length" class="block">
             <text class="strong">最近核销</text>
-            <view class="pair" v-for="record in tickets.redemptions" :key="record.batch_id">
+            <view class="pair" v-for="record in tickets.redemptions" :key="record.batch_id + ':' + record.store_id">
               <view
                 ><text>{{ record.store_name }}</text
                 ><text class="mini">{{ dateText(record.created_at * 1000, true) }}</text></view

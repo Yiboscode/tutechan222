@@ -42,6 +42,7 @@ class Portal(BaseHTTPRequestHandler):
                 "/mall-api/media/m_honey": "/static/liyun/honey-bottle-display.jpg",
                 "/mall-api/media/m_tea": "/static/liyun/tea-product.jpg",
                 "/": "/index.html", "/mall/": "/mall/index.html",
+                "/ui/": "/ui/index.html", "/view/": "/view/index.html",
             }
             target = mapped.get(path, path)
             if path.startswith("/pages/") and not Path(path).suffix:
