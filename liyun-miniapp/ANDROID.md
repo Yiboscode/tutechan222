@@ -1,6 +1,6 @@
 # 澧沄臻品 Android
 
-首页沿用 R10 的 `pages/liyun-shop/home.vue`，订水、商城、水票共享 `pages/liyun-work/customer.vue` 和后端订单。小程序、H5、Android 使用同一份 uni-app 源代码，分别构建。
+首页位于 `pages/liyun-shop/home.vue`，订水、商城、水票共享 `pages/liyun-work/customer.vue` 和后端订单。小程序、H5、Android 使用同一份 uni-app 源代码，分别构建。
 
 ## 两种交付物
 
@@ -17,10 +17,13 @@
 | `npm run build:app` | 生成 `dist/android-app` 离线 uni-app 工程，关闭 Payment，检查页面注册和无浏览器环境的初始渲染 |
 | `npm run test:app` | 在 `dist/android-fixture` 使用合成应用标识和保留域名编译 Payment 双通道，检查初始渲染。此目录只供测试 |
 | `npm run build:apk:preview` | 在 `dist/android-review` 生成并验证独立的 `Liyun-Android-Preview.apk` |
-| `python android-preview/verify.py` | 用 Playwright 和 Chrome 直接读取 APK 内置资源，检查 360 和 412 两种屏宽、订水取消后重试、两种模拟付款和商城订单保留 |
+| `python android-preview/verify.py` | 用 Playwright 和 Chrome 读取 APK 内置资源，检查 320、360、412 和 480 四档宽度的底栏、10 个视频、商品搜索、购物车、收货地址、订水取消重试、两种模拟付款和订单保留 |
+| `python android-preview/verify.py --preview` | 在临时 Chrome 窗口中操作 APK 内置页面，关闭窗口清除本次体验数据。可用 `--check-preview` 无界面验证启动和钱包选项 |
 | `npm run build:app:release` | 读取下方四个公开配置生成 `dist/android-release-project` 并编译 App-Plus。需另行用企业证书打包 APK |
 
 体验包构建依赖 Python 3、JDK 17、Android SDK platform 35 和 build-tools 35.0.0，设置 `JAVA_HOME` 与 `ANDROID_HOME`。调试签名保存在当前用户本地应用数据目录的 `LiyunPreview` 下，仅用于离线体验。构建会重建对应的生成目录。不要把签名文件或需要保留的改动放进 dist。
+
+体验包构建通过独立编译条件 `LIYUN_ANDROID_REVIEW` 保留两种模拟支付。普通 H5 只提供支付宝，微信小程序只提供微信支付。上述电脑预览不运行 Android 系统、外层 Activity 或支付 SDK，不能据此确认安装、前后台切换、系统返回、相机权限或真实支付。
 
 ## 正式双支付配置
 

@@ -33,7 +33,7 @@
         <view v-else class="panel">
           <text class="section-title">澧沄会员推荐</text>
           <text v-if="referrer" class="meta">好友推荐 {{ referrer }}</text>
-          <text class="meta">分享小程序及推荐码，好友可在推荐页查看来源。</text>
+          <text class="meta">分享推荐码，好友可在推荐页查看来源。</text>
           <view class="actions">
             <button class="button" @tap="shareOpen = true">分享活动</button>
             <button class="button quiet" @tap="openPoster()">查看分享海报</button>

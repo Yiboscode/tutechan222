@@ -222,6 +222,7 @@
       title: '个人信息收集清单',
       body: '可在个人资料与收货地址管理中编辑昵称、头像、手机号、收货人与地址。删除地址后，该地址不会继续提供给结算页。',
     },
+    // #ifdef MP-WEIXIN
     {
       title: '第三方信息共享说明',
       body: '本机数据不发送给第三方。微信地址、相册和分享等设备能力由您主动触发。',
@@ -234,6 +235,17 @@
       title: '微信小程序隐私保护指引',
       body: '分享由微信客户端提供。相册、微信地址和头像授权可以在微信设备设置中管理。',
     },
+    // #endif
+    // #ifndef MP-WEIXIN
+    {
+      title: '第三方信息共享说明',
+      body: '本地体验订单不会发送给支付机构或配送商。请使用虚构的收货信息。',
+    },
+    {
+      title: '设备权限调用列表',
+      body: '收货地址可以手动填写。选择头像时，可按设备提示选择图片或取消操作。',
+    },
+    // #endif
   ];
   function setAgreement(value) {
     if (policy.value?.key) act(() => store.setAgreement(policy.value.key, value), '签署状态已更新');

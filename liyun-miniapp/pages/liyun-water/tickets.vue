@@ -10,11 +10,15 @@
       <template v-if="!selected">
         <template v-if="tab < 3">
           <view v-if="tab === 0" class="reference-list-lead">
-            <view class="reference-broadcast"
-              ><uni-icons type="sound-filled" size="14" color="#5d9b91" /><text
-                >把商城加入我的小程序，方便再次购买和查询水票</text
-              ></view
-            >
+            <view class="reference-broadcast">
+              <uni-icons type="sound-filled" size="14" color="#5d9b91" />
+              <!-- #ifdef MP-WEIXIN -->
+              <text>把商城加入我的小程序，方便再次购买和查询水票</text>
+              <!-- #endif -->
+              <!-- #ifndef MP-WEIXIN -->
+              <text>在“我的水票”查看余额和核销记录</text>
+              <!-- #endif -->
+            </view>
             <button class="reference-hero-wrap" aria-label="水票水卡套餐，查看会员权益" @tap="openMember">
               <WaterPassBanner title="水票水卡套餐" action="查看会员权益" />
             </button>

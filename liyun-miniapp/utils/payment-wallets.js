@@ -1,6 +1,6 @@
 // Checkout, recovery and demo orders must agree on the wallets compiled for this client.
 export const wallets = [
-  // #ifndef H5
+  // #ifdef APP-PLUS || MP-WEIXIN || LIYUN_ANDROID_REVIEW
   { id: 'wechat', name: '微信支付', mark: '微' },
   // #endif
   // #ifndef MP-WEIXIN

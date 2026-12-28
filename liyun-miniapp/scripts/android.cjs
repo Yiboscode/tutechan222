@@ -55,6 +55,8 @@ for (const [density, size] of Object.entries({mdpi:48,hdpi:72,xhdpi:96,xxhdpi:14
 const run = (exe,args,cwd) => execFileSync(exe,args,{cwd,env,stdio:'inherit',windowsHide:true});
 if (mode === 'preview') {
   // Build a fresh offline H5 tree so it cannot inherit a previous release URL.
+  // The embedded site simulates Android wallets. Never enable this flag for the public H5 build.
+  env.UNI_CUSTOM_CONTEXT = JSON.stringify({ LIYUN_ANDROID_REVIEW: true });
   env.UNI_INPUT_DIR = root;
   env.UNI_OUTPUT_DIR = path.join(folder,'assets/site');
   run(process.execPath,[require.resolve('@dcloudio/vite-plugin-uni/bin/uni.js'),'build','-p','h5'],root);
