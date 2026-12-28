@@ -244,8 +244,9 @@ def finish_orders(page, api, tea, honey, products):
     pending.get_by_text("去付款", exact=True).click()
     expect(page.locator(".drawer:visible")).to_contain_text("¥136.00")
     visible(page, "模拟付款不会扣款")
-    button(page, "微信支付（模拟）")
-    with mutation(page, api, "/orders/" + tea + "/sandbox-pay"):
+    expect(page.get_by_text("微信支付")).to_have_count(0)
+    button(page, "支付宝（模拟）")
+    with mutation(page, api, "/orders/" + tea + "/payment/alipay/confirm"):
         confirm(page)
     expect(pending).to_contain_text("待发货")
     assert api.call("/orders/" + tea, BUYER)["paid_cents"] == 13600

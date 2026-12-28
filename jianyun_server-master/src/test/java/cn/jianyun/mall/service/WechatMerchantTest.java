@@ -106,20 +106,26 @@ class WechatMerchantTest {
     }
     @Test void noPaymentIfMerchantIsNotOnboardedOrHasNoChannel() {
         order.setMerchantId("not-bound");
-        assertThatThrownBy(() -> charge("h5")).isInstanceOf(Api.Error.class);
+        assertThatThrownBy(() -> charge("native")).isInstanceOf(Api.Error.class);
         order.setMerchantId("water");
-        env.setProperty("WECHATPAY_CHANNELS", "native");
-        assertThatThrownBy(() -> charge("h5")).isInstanceOf(Api.Error.class);
+        env.setProperty("WECHATPAY_CHANNELS", "jsapi");
+        assertThatThrownBy(() -> charge("native")).isInstanceOf(Api.Error.class);
         assertThat(paths).isEmpty();
         assertThat(saved).isNull();
+    }
+    @Test void h5CannotStartAWechatChargeEvenIfTheOldConfigStillListsIt() {
+        assertThat(context.getBean(PaymentChannels.class).wechatProducts()).containsExactly("jsapi", "native");
+        assertThatThrownBy(() -> charge("h5")).isInstanceOf(Api.Error.class);
+        assertThat(saved).isNull();
+        assertThat(paths).isEmpty();
     }
     @Test void directAccountCannotCollectForThirdParties() {
         env.setProperty("WECHATPAY_MODE","direct");
         env.setProperty("WECHATPAY_SUB_MERCHANTS","");
-        assertThatThrownBy(() -> charge("h5")).isInstanceOf(Api.Error.class);
+        assertThatThrownBy(() -> charge("native")).isInstanceOf(Api.Error.class);
         order.setMerchantId("home");
-        charge("h5");
-        assertThat(paths).containsExactly("/v3/pay/transactions/h5");
+        charge("native");
+        assertThat(paths).containsExactly("/v3/pay/transactions/native");
         assertThat(payload).containsEntry("mchid","1000000000").doesNotContainKey("sub_mchid");
     }
     @Test void eachProviderLocksOutTheOtherAndQueryDoesNotCreatePayments() {

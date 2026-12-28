@@ -5,6 +5,8 @@ import cn.jianyun.mall.dao.PaymentDao;
 import cn.jianyun.mall.mapper.PaymentIntegrationMapper;
 import cn.jianyun.mall.model.Order;
 import cn.jianyun.mall.model.PaymentTrade;
+import cn.jianyun.mall.utils.Api;
+import cn.jianyun.mall.vo.OrderVo;
 import cn.jianyun.mall.vo.WechatPaymentResponses.Reconcile;
 import cn.jianyun.mall.vo.WechatPaymentResponses.ReconcileError;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,9 +15,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class PaymentReconciliationTest {
@@ -42,6 +46,7 @@ class PaymentReconciliationTest {
         trade.setStatus("created");
         when(orders.requireOrder(eq("order1"), anyBoolean())).thenReturn(order);
         when(dao.trade("A11", "order1", "alipay", true)).thenReturn(trade);
+        when(dao.latestAlipay("order1", false)).thenReturn(trade);
         when(attempts.awaitingAlipay(anyLong(), anyLong(), eq(20))).thenReturn(List.of(trade));
         when(channels.live()).thenReturn(true);
         when(channels.value("MALL_ENABLE_ALIPAY")).thenReturn("1");
@@ -106,5 +111,60 @@ class PaymentReconciliationTest {
         when(seller.matches(order,"A11")).thenReturn(false);
         assertThat(payments.reconcileAlipay().errors()).containsExactly(new ReconcileError("order1","PAYMENT_CHANGED"));
         verify(seller,never()).query(anyString());
+    }
+
+    @ParameterizedTest @ValueSource(strings={"WAIT_BUYER_PAY","NOT_FOUND","TRADE_SUCCESS","TRADE_FINISHED"})
+    void buyerRefreshUsesCommittedCallbackWhenStatusChangesWhileQueryIsInFlight(String state) {
+        var latest = new Order();
+        latest.setId(order.getId());
+        latest.setPaidAt(12345L);
+        latest.setStatus("paid");
+        latest.setPaidReference("ref");
+        latest.setPaymentProvider("alipay");
+        var paid = mock(OrderVo.class);
+        when(orders.requireOrder("order1", true)).thenReturn(latest);
+        when(orders.view(latest)).thenReturn(paid);
+        when(seller.query("A11")).thenAnswer(i -> {
+            trade.setStatus("paid");
+            trade.setProviderReference("ref");
+            return new AlipayGateway.Notice("A11", "ref", "68.00", state);
+        });
+        assertThat(payments.refreshAlipay(Map.of("id", "buyer"), "order1")).isSameAs(paid);
+        verify(orders, never()).paymentView(anyString(), any());
+        verify(orders, never()).markPaid(any(), any(), any(), anyLong(), anyBoolean());
+        verify(dao, never()).updateTrade(any(), any(), any(), any(), anyLong());
+    }
+
+    @Test void buyerRefreshRechecksTheRouteAndTotalAfterQuery() {
+        when(seller.matches(order, "A11")).thenReturn(true, false);
+        assertThatThrownBy(() -> payments.refreshAlipay(Map.of("id", "buyer"), "order1"))
+                .isInstanceOf(Api.Error.class);
+        when(seller.matches(order, "A11")).thenReturn(true);
+        when(seller.query("A11")).thenAnswer(i -> {
+            order.setTotalCents(7800L);
+            return new AlipayGateway.Notice("A11", "ref", "68.00", "TRADE_SUCCESS");
+        });
+        assertThatThrownBy(() -> payments.refreshAlipay(Map.of("id", "buyer"), "order1"))
+                .isInstanceOf(Api.Error.class);
+        verify(orders, never()).markPaid(any(), any(), any(), anyLong(), anyBoolean());
+        verify(dao, never()).updateTrade(any(), any(), any(), any(), anyLong());
+    }
+
+    @Test void buyerCanRecoverWhenPaymentArrivedWithoutCallback() {
+        var paid = mock(OrderVo.class);
+        when(orders.view(order)).thenReturn(paid);
+        assertThat(payments.refreshAlipay(Map.of("id", "buyer"), "order1")).isSameAs(paid);
+        verify(orders).markPaid("order1", "ref", "alipay", 6800L, false);
+        verify(dao).updateTrade(eq("t1"), eq("paid"), eq("ref"), anyString(), anyLong());
+    }
+
+    @ParameterizedTest @ValueSource(strings={"WAIT_BUYER_PAY","NOT_FOUND","TRADE_CLOSED","UNKNOWN"})
+    void buyerRefreshOfUnpaidTradeKeepsTheProviderState(String state) {
+        var pending = mock(OrderVo.class);
+        when(seller.query("A11")).thenReturn(new AlipayGateway.Notice("A11", null, null, state));
+        when(orders.paymentView("order1", state)).thenReturn(pending);
+        assertThat(payments.refreshAlipay(Map.of("id", "buyer"), "order1")).isSameAs(pending);
+        verify(orders, never()).markPaid(any(), any(), any(), anyLong(), anyBoolean());
+        verify(dao, never()).updateTrade(any(), any(), any(), any(), anyLong());
     }
 }

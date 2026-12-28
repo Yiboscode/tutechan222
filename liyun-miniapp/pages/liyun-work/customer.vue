@@ -251,12 +251,7 @@
             ><text class="muted">应付金额</text
             ><text class="headline">{{ money(order.total_cents) }}</text></view
           >
-          <template v-if="qr">
-            <image class="code" :src="qr" mode="aspectFit" />
-            <text class="muted center">请使用微信扫码，付款后查询订单状态。</text>
-            <button class="btn gap" @tap="checkPaid" :disabled="busy">查询付款结果</button>
-          </template>
-          <template v-else>
+          <view>
             <view v-if="checking" class="gap">
               <text v-if="methods.length" class="muted center">订单暂未付款，可继续使用原支付方式。若已扣款，请先查询结果。</text>
               <text v-else class="muted center">已发起{{ walletName(checking) }}，请先核对付款结果。</text>
@@ -272,7 +267,7 @@
               >{{ checking ? '继续使用' : '' }}{{ method.name }}</button
             >
             <text v-if="hasSimulation" class="mini center gap">模拟付款不会扣款</text>
-          </template>
+          </view>
         </ShopSheet>
         <ShopSheet v-if="drawer === 'code'" title="电子水票核销码" :busy="busy" @close="close">
           <WaterQr v-if="preview() && holder.scene && seconds > 0" :value="holder.scene" />
@@ -376,7 +371,6 @@
     estimate = ref({}),
     kind = ref('');
   const order = ref({}),
-    qr = ref(''),
     holder = ref({}),
     seconds = ref(0),
     rating = ref(5),
@@ -392,7 +386,7 @@
   client = 'app';
   // #endif
   const paymentHint = client === 'wechat-browser'
-    ? '请进入微信小程序完成支付，或在手机浏览器中打开商城。'
+    ? '请用手机浏览器打开商城，登录后在订单中使用支付宝付款。'
     : '该商家在当前客户端暂无可用的支付方式，订单已保留。';
   const refundType = ref('refund'), refundReason = ref('');
   const checking = ref('');
@@ -430,7 +424,6 @@
     // A list row, SDK callback or cached record cannot authorize a retry. Only a fresh server query can.
     order.value = { ...row };
     if (!verifiedProvider) delete order.value.provider_state;
-    qr.value = '';
     checking.value = provider;
     drawer.value = 'pay';
   }
@@ -513,10 +506,16 @@
     close();
     switchTab('cart');
   }
+  let returnedOrderId;
   onLoad((q) => {
     const target = shoppingEntry(q);
     if (tabKeys.includes(target.tab)) tab.value = target.tab;
     openAddresses = target.tab === 'addresses';
+    // #ifdef H5
+    // Use only the order reference from the return URL. All payment state comes from the server.
+    if (!preview() && target.tab === 'orders' && q?.orderId !== undefined)
+      returnedOrderId = typeof q.orderId === 'string' && /^[\w-]{1,96}$/.test(q.orderId) ? q.orderId : null;
+    // #endif
     if (!preview() && target.tab === 'goods') {
       filter = query.value = target.query || '';
       initialProduct = target.productId || '';
@@ -533,7 +532,6 @@
     drawer.value = '';
     clearProduct();
     clearCode();
-    qr.value = '';
     checking.value = '';
     available.value = [];
     receipt = null;
@@ -554,6 +552,7 @@
     failedPhotos.value = [];
     if (person.id !== account) {
       if (account) {
+        returnedOrderId = undefined;
         query.value = filter = initialProduct = preferredWater = '';
         openAddresses = false;
       }
@@ -588,7 +587,25 @@
       drawer.value = 'address';
       openAddresses = false;
     } else if (tab.value === 'orders' && !preview()) {
-      const pending = resumePayment(person.id);
+      const id = returnedOrderId;
+      returnedOrderId = undefined;
+      if (id === null) return;
+      let pending = resumePayment(person.id, id);
+      // #ifdef H5
+      // A different browser may receive the return URL without the checkout cache.
+      if (id && !pending) {
+        const known = list.value.find((row) => row.id === id);
+        if (known?.user_id !== person.id || known.status !== 'pending_payment') return;
+        try {
+          const info = await request('/payments/methods?orderId=' + path(id));
+          if (current !== loadSequence || info.pending_provider !== 'alipay') return;
+          pending = { id, method: 'alipay' };
+        } catch {
+          toast('付款状态待确认，请从订单中重新查询');
+          return;
+        }
+      }
+      // #endif
       if (pending) {
         try {
           const known = list.value.find((item) => item.id === pending.id);
@@ -600,7 +617,7 @@
           else await paid(row, person);
         } catch (e) {
           // A transport 404 does not certify that the provider has no transaction.
-          if (e.status === 404 && client !== 'app') clearPayment(pending.id, person.id);
+          if (e.status === 404 && client === 'mp-weixin') clearPayment(pending.id, person.id);
           toast('付款状态待确认，请从订单中重新查询');
         }
       }
@@ -879,7 +896,6 @@
     if (!result?.id || result.user_id !== person.id) throw new Error('请重新核对订单');
     if (result.status === 'pending_payment') {
       order.value = result;
-      if (qr.value && result.provider_state !== 'NOTPAY') qr.value = '';
       toast('暂未确认付款，请稍后查询，避免重复付款');
       return;
     }
@@ -902,7 +918,7 @@
       }
       let result;
       // Returning from a native wallet can re-open the page with a different session.
-      const active = () => method.channel !== 'app' || (currentSession() &&
+      const active = () => !['app', 'wap', 'page'].includes(method.channel) || (currentSession() &&
         drawer.value === 'pay' && account === person.id && order.value.id === current.id);
       try {
         result = await payOrder(current, method, active);
@@ -914,10 +930,8 @@
         }
       }
       if (!result || !active()) return;
-      if (result.redirected || result.qr) checking.value = method.id;
-      if (result.redirected) return;
-      if (result.qr) {
-        qr.value = result.qr;
+      if (result.redirected) {
+        checking.value = method.id;
         return;
       }
       if (result.id !== current.id) throw new Error('订单信息有变化，请刷新核对');

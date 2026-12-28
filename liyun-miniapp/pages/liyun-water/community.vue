@@ -240,7 +240,7 @@
   // #ifdef H5
   appPreview = window.__LIYUN_ANDROID_REVIEW__ === true;
   // #endif
-  const wallet = ref('wechat');
+  const wallet = ref(wallets[0].id);
   const walletLabel = (id) => wallets.find((m) => m.id === id)?.label || '模拟支付';
   const orders = ref([]);
   const progress = ref(online.value ? {} : water.giftProgress(waterCustomer()));

@@ -159,17 +159,23 @@ class WebPaymentTest {
     void emitsSignedPostParametersFromStoredOrder(String channel, String method, String product) throws Exception {
         var trade = checkout(channel);
         assertThat(trade.path("mode").asText()).isEqualTo("gateway");
+        assertThat(trade.path("channel").asText()).isEqualTo(channel);
+        assertThat(trade.path("order_id").asText()).isEqualTo(order.getId());
+        assertThat(trade.path("sandbox").asBoolean(true)).isFalse();
         assertThat(trade.at("/form/action").asText()).isEqualTo(LIVE);
         var params = trade.at("/form/fields");
         assertThat(params.path("method").asText()).isEqualTo(method);
-        assertThat(params.path("return_url").asText()).isEqualTo(ORIGIN + "/pages/liyun-work/customer?tab=orders");
+        assertThat(params.path("return_url").asText()).isEqualTo(ORIGIN + "/pages/liyun-work/customer?tab=orders&orderId=o_1");
         assertThat(params.path("notify_url").asText()).isEqualTo(ORIGIN + "/mall-api/payments/alipay/notify");
         var biz = json.readTree(params.path("biz_content").asText());
         assertThat(biz.path("product_code").asText()).isEqualTo(product);
         assertThat(biz.path("total_amount").asText()).isEqualTo("12.05");
         assertThat(biz.path("out_trade_no").asText()).isEqualTo(trade.path("trade_no").asText());
         assertThat(biz.path("time_expire").asText()).isNotBlank();
-        if ("wap".equals(channel)) assertThat(biz.path("quit_url").asText()).isEqualTo(params.path("return_url").asText());
+        if ("wap".equals(channel)) {
+            assertThat(biz.path("quit_url").asText()).isEqualTo(params.path("return_url").asText());
+            assertThat(biz.path("seller_id").asText()).isEqualTo(env.getProperty("ALIPAY_SELLER_ID"));
+        }
         var fields = new TreeMap<String, String>();
         params.fields().forEachRemaining(e -> fields.put(e.getKey(), e.getValue().asText()));
         var signature = Base64.getDecoder().decode(fields.remove("sign"));
@@ -178,6 +184,38 @@ class WebPaymentTest {
         verifier.update(content(fields));
         assertThat(verifier.verify(signature)).isTrue();
         assertThat(checkout(channel).path("trade_no").asText()).isEqualTo(trade.path("trade_no").asText());
+    }
+
+    @ParameterizedTest @CsvSource({"m_water", "m_home"})
+    void oneCentWapUsesOnlyStoredOrderAndRejectsSimulatedConfirmation(String merchant) throws Exception {
+        env.setProperty("ALIPAY_CHANNELS", "wap");
+        order.setMerchantId(merchant);
+        order.setTotalCents(1L);
+        assertThat(methods().at("/0/channels").toString()).isEqualTo("[\"wap\"]");
+        var receipt = checkout("wap");
+        var biz = json.readTree(receipt.at("/form/fields/biz_content").asText());
+        assertThat(biz.path("total_amount").asText()).isEqualTo("0.01");
+        assertThat(receipt.path("amount_cents").asLong()).isOne();
+        assertThat(biz.path("out_trade_no").asText()).isEqualTo(gateway.tradeNumber(order));
+        assertThatThrownBy(() -> api.perform(post("/mall-api/orders/o_1/payment/alipay/confirm")
+                .contentType("application/json").content(json.createObjectNode()
+                        .put("trade_no", receipt.get("trade_no").asText()).toString())))
+                .hasRootCauseInstanceOf(Api.Error.class);
+        verify(orders, never()).markPaid(any(), any(), any(), anyLong(), anyBoolean());
+    }
+
+    @Test void webCashierRejectsMismatchedOrderOrMerchantBeforeSigning() {
+        String number = gateway.tradeNumber(order);
+        assertThatThrownBy(() -> gateway.web(order, number + "0", "wap")).isInstanceOf(Api.Error.class);
+        order.setMerchantId("unrelated");
+        assertThatThrownBy(() -> gateway.web(order, gateway.tradeNumber(order), "wap")).isInstanceOf(Api.Error.class);
+    }
+
+    @Test void cashierCallbackRoutesCannotBeChosenByTheBrowser() {
+        assertThatThrownBy(() -> api.perform(post("/mall-api/orders/o_1/payment/alipay")
+                .contentType("application/json").content("{\"channel\":\"wap\",\"return_url\":\"https://other.example\"}")))
+                .hasRootCauseInstanceOf(Api.Error.class);
+        verify(dao, never()).insert(any(PaymentTrade.class));
     }
 
     @Test void anInvalidSignerMustNotLeaveAnOrderLockedToThatProvider() throws Exception {

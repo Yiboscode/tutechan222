@@ -70,26 +70,29 @@ export function allowedPayments(capabilities, client) {
   const app = client === 'app';
   if (app && capabilities?.sandbox) return [];
   const list = Array.isArray(capabilities?.payment_methods) ? capabilities.payment_methods : [];
+  // #ifndef H5
   const wechat = list.find((m) => m?.id === 'wechat' && m.mode === 'real');
-  const wx = { 'mp-weixin': 'jsapi', mobile: 'h5', desktop: 'native', app: 'app' }[client];
+  const wx = { 'mp-weixin': 'jsapi', app: 'app' }[client];
   if (wx && capabilities?.payments && Array.isArray(wechat?.channels) && wechat.channels.includes(wx) &&
       !(app && wechat.sandbox))
     methods.push({ id: 'wechat', name: '微信支付', channel: wx });
-  else if (capabilities?.sandbox)
+  else if (client === 'mp-weixin' && capabilities?.sandbox)
     methods.push({ id: 'test', name: '微信支付（模拟）', simulated: true });
+  // #endif
 
   // The server shares a method list across clients, including sandbox methods.
   if (client === 'mp-weixin') return methods;
   // #ifndef MP-WEIXIN
   const alipay = list.find((m) => m?.id === 'alipay');
   const ali = { mobile: 'wap', 'alipay-browser': 'wap', desktop: 'page', app: 'app' }[client];
-  if (ali && alipay?.mode === 'gateway' && Array.isArray(alipay.channels) && alipay.channels.includes(ali) &&
+  if (ali && alipay?.mode === 'gateway' && (app || typeof alipay.sandbox === 'boolean') &&
+      Array.isArray(alipay.channels) && alipay.channels.includes(ali) &&
       !(app && alipay.sandbox))
     methods.push({
       id: 'alipay', name: alipay.sandbox ? '支付宝（沙箱）' : '支付宝',
       channel: ali, sandbox: !!alipay.sandbox,
     });
-  if (alipay?.mode === 'simulated' && capabilities?.sandbox)
+  if (ali && alipay?.mode === 'simulated' && capabilities?.sandbox)
     methods.push({ id: 'alipay', name: '支付宝（模拟）', simulated: true });
   // #endif
   return methods;
@@ -97,9 +100,13 @@ export function allowedPayments(capabilities, client) {
 
 // A redirect, a cancelled native dialog or a timeout cannot establish whether money moved.
 export function retryPayments(methods, provider, state) {
+  if (!supportsWallet(provider)) return [];
+  let unpaid = false;
+  // #ifndef H5
   if (provider === 'wechat' && state === 'NOT_FOUND')
     return methods.filter((m) => m.id === 'wechat' && m.channel === 'app' && !m.simulated && !m.sandbox);
-  let unpaid = provider === 'wechat' && state === 'NOTPAY';
+  unpaid = provider === 'wechat' && state === 'NOTPAY';
+  // #endif
   // #ifndef MP-WEIXIN
   if (provider === 'alipay') unpaid = ['WAIT_BUYER_PAY', 'NOT_FOUND'].includes(state);
   // #endif
@@ -115,32 +122,31 @@ export function pendingPayment(row, buyer, now) {
 }
 
 // #ifdef H5
-export function wechatH5Url(url, origin) {
-  const target = new URL(url);
-  if (target.origin !== 'https://wx.tenpay.com' || target.pathname !== '/cgi-bin/mmpayweb-bin/checkmweb' ||
-      target.username || target.password || target.hash || !target.searchParams.get('prepay_id') ||
-      target.searchParams.has('redirect_url') || new URL(origin).origin !== origin || !origin.startsWith('https://'))
-    throw new Error('微信支付地址不正确，请返回订单核对');
-  return url + '&redirect_url=' + encodeURIComponent(origin + '/pages/liyun-work/customer?tab=orders');
-}
-
-export function alipayForm(trade, order, channel, sandbox) {
+export function alipayForm(trade, order, channel, sandbox, site) {
   const gateway = sandbox
     ? 'https://openapi-sandbox.dl.alipaydev.com/gateway.do'
     : 'https://openapi.alipay.com/gateway.do';
   const expected = { wap: 'QUICK_WAP_WAY', page: 'FAST_INSTANT_TRADE_PAY' }[channel];
-  const { action, fields } = trade.form || {};
+  const { action, fields } = trade?.form || {};
   const error = new Error('支付宝收银信息与订单不一致，请刷新订单');
-  if (!expected || trade.mode !== 'gateway' || trade.sandbox !== sandbox ||
+  if (!expected || trade?.method !== 'alipay' || trade.order_id !== order.id || trade.channel !== channel ||
+      trade.mode !== 'gateway' || typeof sandbox !== 'boolean' || trade.sandbox !== sandbox ||
       !Number.isSafeInteger(order.total_cents) || order.total_cents <= 0 ||
       trade.amount_cents !== order.total_cents || action !== gateway ||
-      !fields?.sign || !fields.app_id || fields.sign_type !== 'RSA2' ||
+      !fields?.sign || !/^\d{16}$/.test(fields.app_id) || fields.sign_type !== 'RSA2' ||
       fields.method !== 'alipay.trade.' + channel + '.pay') throw error;
   const allowed = ['app_id', 'method', 'charset', 'format', 'sign_type', 'version',
     'timestamp', 'sign', 'notify_url', 'return_url', 'biz_content'];
   if (Object.entries(fields).some(([key, value]) => !allowed.includes(key) || typeof value !== 'string')) throw error;
   let biz;
   try { biz = JSON.parse(fields.biz_content); } catch { throw error; }
+  let origin;
+  try { origin = new URL(fields.return_url).origin; } catch { throw error; }
+  if (site !== origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(site)) throw error;
+  const back = origin + '/pages/liyun-work/customer?tab=orders&orderId=' + encodeURIComponent(order.id);
+  if (!origin.startsWith('https://') || fields.return_url !== back ||
+      fields.notify_url !== origin + '/mall-api/payments/alipay/notify' ||
+      (channel === 'wap' && (biz?.quit_url !== back || !/^\d{16}$/.test(biz?.seller_id)))) throw error;
   const amount = Math.floor(order.total_cents / 100) + '.' + String(order.total_cents % 100).padStart(2, '0');
   if (!trade.trade_no || biz?.out_trade_no !== trade.trade_no || biz.product_code !== expected ||
       biz.total_amount !== amount) throw error;

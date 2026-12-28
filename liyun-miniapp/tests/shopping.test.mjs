@@ -43,13 +43,13 @@ test('支付方式按客户端能力过滤，只显示可用的微信和支付�
   const sandbox = allowedPayments({ payment_methods: methods, sandbox: true }, 'desktop');
   assert.deepEqual(
     sandbox.map((m) => m.name),
-    ['微信支付（模拟）', '支付宝（模拟）'],
+    ['支付宝（模拟）'],
   );
   const real = {
     payments: true,
     payment_methods: [
       { id: 'wechat', mode: 'real', channels: ['jsapi'] },
-      { id: 'alipay', mode: 'gateway', channels: ['wap'] },
+      { id: 'alipay', mode: 'gateway', channels: ['wap'], sandbox: false },
     ],
   };
   assert.deepEqual(

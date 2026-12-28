@@ -127,7 +127,9 @@ class AlipayAppPaymentTest {
         rejectApp();
         JsonNode web = json.valueToTree(payments.createAlipay(BUYER, order.getId(), "page"));
         assertThat(web.has("form")).isTrue();
-        assertThat(web.has("order_info") || web.has("app_id") || web.has("channel")).isFalse();
+        assertThat(web.has("order_info") || web.has("app_id")).isFalse();
+        assertThat(web.path("channel").asText()).isEqualTo("page");
+        assertThat(web.path("order_id").asText()).isEqualTo(order.getId());
     }
 
     @Test void independentMerchantMayUseWebButNotCompanyApp() {

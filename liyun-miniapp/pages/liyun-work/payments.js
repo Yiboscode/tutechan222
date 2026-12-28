@@ -3,7 +3,7 @@ import { money } from './model.js';
 import { pendingPayment } from './shopping.js';
 import { supportsWallet } from '../../utils/payment-wallets.js';
 // #ifdef H5
-import { alipayForm, wechatH5Url } from './shopping.js';
+import { alipayForm } from './shopping.js';
 // #endif
 // #ifdef APP-PLUS
 import { appPayment, installedPayments, openAppPayment } from './app-pay.js';
@@ -40,7 +40,7 @@ export function clearPayment(id, buyer) {
 function remember(order, method, channel) {
   uni.setStorageSync(pendingKey(order.user_id, order.id),
     { id: order.id, buyer: order.user_id, method, at: Date.now(),
-      ...(channel === 'app' ? { total_cents: order.total_cents } : {}) });
+      ...(channel ? { total_cents: order.total_cents } : {}) });
 }
 
 function checkPaymentContext(id, method, order) {
@@ -55,7 +55,10 @@ function checkPaymentContext(id, method, order) {
 export async function refreshPayment(id, method, expected) {
   if (!supportsWallet(method) || preview()) throw new Error('请进入原支付渠道查询');
   const amount = expected && checkPaymentContext(id, method, expected);
-  let endpoint = '/payment/refresh';
+  let endpoint;
+  // #ifndef H5
+  if (method === 'wechat') endpoint = '/payment/refresh';
+  // #endif
   // #ifndef MP-WEIXIN
   if (method === 'alipay') endpoint = '/payment/alipay/refresh';
   // #endif
@@ -88,16 +91,19 @@ function submitAlipay(payment) {
 }
 // #endif
 
+// #ifdef MP-WEIXIN
 function checkWechat(response, order, channel) {
   if (response?.order_id !== order.id || response?.mode !== channel || response?.provider !== 'wechatpay')
     throw new Error('微信收银信息与当前订单不一致，请刷新订单');
 }
+// #endif
 
 export async function payOrder(order, method, current = () => true) {
   if (preview() || !order?.user_id || !order.id || order.status !== 'pending_payment' ||
       !Number.isSafeInteger(order.total_cents) || order.total_cents <= 0)
     throw new Error('请先刷新并确认待付款订单');
-  if (!supportsWallet(method?.id) && !(method?.id === 'test' && method.simulated))
+  const simulatedWechat = supportsWallet('wechat') && method?.id === 'test' && method.simulated;
+  if (!supportsWallet(method?.id) && !simulatedWechat)
     throw new Error('当前客户端暂不支持该支付方式');
   const base = '/orders/' + path(order.id);
   const hint = method.simulated || method.sandbox
@@ -106,11 +112,11 @@ export async function payOrder(order, method, current = () => true) {
     ? '将使用当前微信身份付款，未关联时将与本账号关联。'
     : '请核实收款商家和金额。发起后请使用同一支付方式继续。';
   if (!(await confirm(method.name, '应付 ' + money(order.total_cents) + '。' + hint, '继续'))) return;
+  const assertCurrent = () => {
+    if (preview() || !current()) throw new Error('账户或订单已切换，请重新核对');
+  };
   // #ifdef APP-PLUS
   if (method.channel === 'app') {
-    const assertCurrent = () => {
-      if (preview() || !current()) throw new Error('账户或订单已切换，请重新核对');
-    };
     if (!(await installedPayments([method])).length)
       throw new Error('当前设备无法使用所选支付方式，请检查应用安装及配置');
     assertCurrent();
@@ -128,10 +134,14 @@ export async function payOrder(order, method, current = () => true) {
     return verified;
   }
   // #endif
-  if (method.id === 'test' && method.simulated) return request(base + '/sandbox-pay', {});
+  // #ifndef H5
+  if (simulatedWechat) return request(base + '/sandbox-pay', {});
+  // #endif
   // #ifndef MP-WEIXIN
   if (method.id === 'alipay' && method.simulated) {
+    assertCurrent();
     const trade = await request(base + '/payment/alipay', {});
+    assertCurrent();
     if (trade.mode !== 'simulated' || trade.amount_cents !== order.total_cents)
       throw new Error('支付信息已变更，请重新核对');
     return request(base + '/payment/alipay/confirm', { trade_no: trade.trade_no });
@@ -139,24 +149,13 @@ export async function payOrder(order, method, current = () => true) {
   // #endif
   // #ifdef H5
   if (method.id === 'alipay' && ['page', 'wap'].includes(method.channel)) {
+    assertCurrent();
+    checkPaymentContext(order.id, method.id, order);
     const trade = await request(base + '/payment/alipay', { channel: method.channel });
-    const form = alipayForm(trade, order, method.channel, method.sandbox);
-    remember(order, 'alipay');
+    assertCurrent();
+    const form = alipayForm(trade, order, method.channel, method.sandbox, window.location.origin);
+    remember(order, 'alipay', method.channel);
     submitAlipay(form);
-    return { redirected: true };
-  }
-  if (method.id === 'wechat' && ['h5', 'native'].includes(method.channel)) {
-    const response = await request(base + '/payment', { mode: method.channel });
-    checkWechat(response, order, method.channel);
-    if (method.channel === 'native') {
-      if (!/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(response.qr_data_url))
-        throw new Error('未获取到微信付款码，请刷新重试');
-      remember(order, 'wechat');
-      return { qr: response.qr_data_url };
-    }
-    const url = wechatH5Url(response.h5_url, window.location.origin);
-    remember(order, 'wechat');
-    window.location.assign(url);
     return { redirected: true };
   }
   // #endif

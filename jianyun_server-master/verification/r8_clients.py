@@ -121,7 +121,8 @@ def refund(browser, api):
         expect(pending).to_contain_text("待付款")
         expect(pending.get_by_text("申请退款", exact=True)).to_have_count(0)
         expect(pending.get_by_text("售后进度", exact=True)).to_have_count(0)
-        button(buyer, "微信支付（模拟）")
+        expect(buyer.get_by_text("微信支付")).to_have_count(0)
+        button(buyer, "支付宝（模拟）")
         confirm(buyer)
         visible(buyer, "待发货")
         [retained] = api.call("/cart", BUYER)["items"]

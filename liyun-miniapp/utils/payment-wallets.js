@@ -1,7 +1,8 @@
-// Keep WeChat checkout, saved orders and the demo on the same platform allowlist.
-// Android and web still need both wallets. The server further restricts each order.
+// Checkout, recovery and demo orders must agree on the wallets compiled for this client.
 export const wallets = [
+  // #ifndef H5
   { id: 'wechat', name: '微信支付', mark: '微' },
+  // #endif
   // #ifndef MP-WEIXIN
   { id: 'alipay', name: '支付宝支付', mark: '支' },
   // #endif

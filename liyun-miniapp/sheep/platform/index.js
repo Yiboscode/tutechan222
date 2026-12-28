@@ -19,7 +19,9 @@ import alipay from './provider/alipay/index';
 // #endif
 import apple from './provider/apple';
 import share from './share';
+// #ifndef H5
 import Pay from './pay';
+// #endif
 
 const device = uni.getWindowInfo();
 
@@ -100,7 +102,13 @@ const useProvider = (_provider = '') => {
 
 // 支付服务转发
 const pay = (payment, orderType, orderSN) => {
+  // #ifdef H5
+  // Mobile web uses the order-bound cashier in pages/liyun-work, not the legacy SDK.
+  return uni.showToast({ title: '请从商城订单页发起付款', icon: 'none' });
+  // #endif
+  // #ifndef H5
   return new Pay(payment, orderType, orderSN);
+  // #endif
 };
 
 /**

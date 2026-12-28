@@ -185,16 +185,22 @@ public class AlipayGateway {
     }
 
     public CashierForm web(Order order, String trade, String channel) {
-        require(("wap".equals(channel) || "page".equals(channel)) && products().contains(channel),
+        require(("wap".equals(channel) || "page".equals(channel)) && products().contains(channel)
+                        && prefix.equals(channels.alipayRoutes().get(order.getMerchantId()))
+                        && tradeNumber(order).equals(trade),
                 "ALIPAY_PRODUCT", "此商户未开通对应的支付宝网站支付产品", 409);
         require(order.getExpiresAt() != null && order.getExpiresAt() > now(), "ORDER_EXPIRED", "订单已过期", 409);
         boolean wap = "wap".equals(channel);
-        String back = channels.origin() + "/pages/liyun-work/customer?tab=orders";
+        // The return page uses this ID to check the buyer's order. Neither redirect confirms payment.
+        String back = channels.origin() + "/pages/liyun-work/customer?tab=orders&orderId=" + encode(order.getId());
         var business = new TreeMap<>(Map.of("out_trade_no", trade, "total_amount", yuan(order.getTotalCents()),
                 "subject", "澧沄臻品商城订单 " + order.getNumber(),
                 "time_expire", LocalDateTime.ofEpochSecond(order.getExpiresAt(), 0, CHINA).format(TIME),
                 "product_code", wap ? "QUICK_WAP_WAY" : "FAST_INSTANT_TRADE_PAY"));
-        if (wap) business.put("quit_url", back);
+        if (wap) {
+            business.put("quit_url", back);
+            business.put("seller_id", seller());
+        }
         return new CashierForm(endpoint(), signed(keys(), wap ? "alipay.trade.wap.pay" : "alipay.trade.page.pay",
                 business, true, back));
     }

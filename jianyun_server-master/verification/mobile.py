@@ -328,12 +328,14 @@ def buy_water(p, kind, count):
     hit(p, "提交订单")
     visible(p, "收银台")
     visible(p, "支付宝（模拟）")
-    visible(p, "微信支付（模拟）")
+    assert "微信支付" not in p.locator("body").inner_text()
     assert "银行卡" not in p.locator("body").inner_text()
     if kind == "water":
         capture(p, "24-payment")
-    button(p, "支付宝（模拟）" if kind == "ticket" else "微信支付（模拟）")
-    confirm(p)
+    button(p, "支付宝（模拟）")
+    with p.expect_response(lambda r: urlparse(r.url).path.endswith("/payment/alipay/confirm")) as paid:
+        confirm(p)
+    assert paid.value.status == 200
     visible(p, "待核销" if kind == "ticket" else "待发货")
 
 
@@ -428,7 +430,7 @@ def live_rider(browser, api):
     with signed_in(browser, api, "demo_user") as p:
         buy_water(p, "water", 2)
         rows = api.query("SELECT id,total_cents,payment_provider FROM orders WHERE kind='water' AND status='paid'")
-        assert len(rows) == 1 and rows[0][1:] == (3200, "sandbox"), rows
+        assert len(rows) == 1 and rows[0][1:] == (3200, "alipay_sim"), rows
         order = rows[0][0]
     with signed_in(browser, api, "demo_store") as p:
         hit(p, "门店履约")
@@ -742,16 +744,23 @@ def live_commerce(browser, api):
         expect(entry).to_contain_text("澧沄臻品商城")
         entry.evaluate("(button) => button.scrollIntoView({block:'center'})")
         entry.click()
-        visible(p, "产地好物")
-        visible(p, "武陵山百花蜜 · 500g")
-        visible(p, "张家界莓茶 · 春芽")
+        catalog = p.locator(".catalog-results:visible")
+        expect(catalog).to_contain_text("武陵山百花蜜 · 500g")
+        expect(catalog).to_contain_text("张家界莓茶 · 春芽")
         capture(p, "28-specialties")
-        p.locator(".search input:visible").first.fill("莓茶")
-        hit(p, "搜索")
-        expect(p.locator(".offer:visible")).to_have_count(1)
-        hit(p, "加购")
-        expect(p.locator(".market .tabs .tab:visible").nth(3)).to_contain_text("1")
-        p.locator(".market .tabs .tab:visible").nth(3).click()
+        p.locator(".catalog-panel .search-pill:visible").click()
+        p.locator(".search-field input:visible").fill("莓茶")
+        p.locator(".search-action:visible").click()
+        tea = p.locator(".catalog-results .ly-product-card:visible")
+        expect(tea).to_have_count(1)
+        expect(tea).to_contain_text("张家界莓茶 · 春芽")
+        tea.click()
+        expect(p.locator(".drawer:visible")).to_contain_text("张家界莓茶 · 春芽")
+        with p.expect_response(api.origin + "/mall-api/cart/items") as added:
+            button(p, "加入购物车")
+        assert added.value.status == 200
+        button(p, "查看购物车")
+        visible(p, "共 1 种商品")
         visible(p, "去结算")
         button(p, "＋")
         visible(p, "¥136.00")
@@ -1335,7 +1344,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--only",
-        choices=["local", "server", "cross", "rider", "inbox", "signature", "navigation", "dock", "grants", "print", "tickets", "receipt"],
+        choices=["local", "server", "cross", "rider", "inbox", "signature", "navigation", "dock", "grants", "print", "tickets", "receipt", "commerce"],
     )
     args = parser.parse_args()
     with sync_playwright() as driver:
@@ -1353,7 +1362,8 @@ def main():
             if args.only not in ("local", "signature", "navigation", "dock", "grants"):
                 with application(static_dir=ASSETS) as api:
                     handler = {"rider": live_rider, "cross": cross, "inbox": inbox_search,
-                               "print": print_variants, "tickets": live_tickets, "receipt": recover_receipt}
+                               "print": print_variants, "tickets": live_tickets, "receipt": recover_receipt,
+                               "commerce": live_commerce}
                     handler.get(args.only, live)(browser, api)
         finally:
             browser.close()

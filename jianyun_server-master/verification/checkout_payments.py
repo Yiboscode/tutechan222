@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from application import application
-from business import goods
+from business import goods, make_water
 from localdb import free_port
 
 ALIPAY_TEST = "https://openapi-sandbox.dl.alipaydev.com/gateway.do"
@@ -108,32 +108,42 @@ def reconcilable(api, before, since):
     return {row[1] for row in api.query(sql, (before, since, 20))}
 
 
-def one_cent_checkout(api, accounts, buyer):
+def one_cent_checkout(api, accounts, buyer, kind, channel):
     # Only price a synthetic SKU in the disposable test database. The normal checkout
     # calculates the total. Do not override an order amount or submit a gateway form.
     assert api.base.name.startswith("liyun-isolated-") and api.scalar("SELECT DATABASE()") == "mall_test"
     assert api.env["MALL_MYSQL_HOST"] == "127.0.0.1" and api.env["SPRING_PROFILES_ACTIVE"] == "test"
-    price = api.scalar("SELECT price_cents FROM products WHERE id=%s", (api.goods,))
+    product = api.goods if kind == "goods" else api.water
+    price = api.scalar("SELECT price_cents FROM products WHERE id=%s", (product,))
+    key = f"local-one-cent-{kind}-{channel}"
+    def purchase():
+        if kind == "goods":
+            return api.call("/orders", buyer, goods(api, key))["orders"][0]["id"]
+        return make_water(api, key, 1, "tickets" if kind == "ticket" else "orders")
+
     try:
-        api.query("UPDATE products SET price_cents=1 WHERE id=%s", (api.goods,))
-        cart = goods(api, "local-one-cent-page-001")
-        order = api.call("/orders", buyer, cart)["orders"][0]
-        assert api.call("/orders", buyer, cart)["orders"][0]["id"] == order["id"]
+        api.query("UPDATE products SET price_cents=1 WHERE id=%s", (product,))
+        order_id = purchase()
+        assert purchase() == order_id
     finally:
-        api.query("UPDATE products SET price_cents=%s WHERE id=%s", (price, api.goods))
-    path = "/orders/" + order["id"]
+        api.query("UPDATE products SET price_cents=%s WHERE id=%s", (price, product))
+    path = "/orders/" + order_id
     order = api.call(path, buyer)
     assert order["total_cents"] == 1 and order["status"] == "pending_payment"
     issuer = accounts[order["merchant_id"]]
     start = path + "/payment/alipay"
-    receipt = api.call(start, buyer, {"channel": "page"})
+    receipt = api.call(start, buyer, {"channel": channel})
     assert receipt["sandbox"] and receipt["amount_cents"] == 1 and receipt["form"]["action"] == ALIPAY_TEST
     params = receipt["form"]["fields"].copy()
     issuer[2].verify(base64.b64decode(params.pop("sign")), message(params), padding.PKCS1v15(), hashes.SHA256())
     biz = json.loads(params["biz_content"])
-    assert params["app_id"] == issuer[0] and params["method"] == "alipay.trade.page.pay"
+    assert params["app_id"] == issuer[0] and params["method"] == f"alipay.trade.{channel}.pay"
+    assert receipt["channel"] == channel and receipt["order_id"] == order_id
+    assert params["return_url"] == "https://shop.example/pages/liyun-work/customer?tab=orders&orderId=" + order_id
+    if channel == "wap":
+        assert biz["quit_url"] == params["return_url"] and biz["seller_id"] == issuer[1]
     assert biz["out_trade_no"] == receipt["trade_no"] and biz["total_amount"] == "0.01"
-    assert api.call(start, buyer, {"channel": "page"})["trade_no"] == receipt["trade_no"]
+    assert api.call(start, buyer, {"channel": channel})["trade_no"] == receipt["trade_no"]
     for wrong in ("0.00", "0.02", "0.001"):
         assert callback(api, receipt, issuer, wrong)[0] == 400
     assert api.call(path, buyer)["status"] == "pending_payment"
@@ -141,10 +151,13 @@ def one_cent_checkout(api, accounts, buyer):
         replies = list(pool.map(lambda _: callback(api, receipt, issuer, "0.01"), range(12)))
     assert set(replies) == {(200, "success")}
     paid = api.call(start + "/refresh", buyer, {})
-    assert paid["status"] == "paid" and paid["paid_cents"] == 1 and paid["payment_provider"] == "alipay"
+    assert paid["status"] == "paid"
+    if kind == "ticket":
+        assert paid["ticket"]["remaining"] == 1
+    assert paid["paid_cents"] == 1 and paid["payment_provider"] == "alipay"
     assert api.query("SELECT COUNT(*),MIN(amount_cents),MAX(amount_cents) FROM ledgers WHERE event_key=%s",
                      ("payment:" + order["id"],))[0] == (2, -1, 1)
-    api.passed("Local CNY 0.01 PAGE: one order, verified signed form, three incorrect amounts rejected, "
+    api.passed(f"Local CNY 0.01 {channel.upper()} {kind}: one order, verified signed form, three incorrect amounts rejected, "
                "12 signed notifications, one balanced payment. No gateway submission.")
 
 
@@ -224,7 +237,9 @@ def run(api):
         assert api.query("SELECT COUNT(*),SUM(amount_cents) FROM ledgers WHERE event_key=%s",
                          ("payment:" + late["id"],))[0] == (2, 0)
         api.passed("Cancelled transaction: 12 signed late notifications produced one refund job and one balanced ledger")
-        one_cent_checkout(api, accounts, buyer)
+        one_cent_checkout(api, accounts, buyer, "goods", "page")
+        for kind in ("goods", "water", "ticket"):
+            one_cent_checkout(api, accounts, buyer, kind, "wap")
 
 
 if __name__ == "__main__":

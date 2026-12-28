@@ -129,9 +129,10 @@ public class PaymentService {
             require(trade == null || (number.equals(trade.getOutTradeNo()) && "created".equals(trade.getStatus())
                             && trade.getAmountCents().equals(order.getTotalCents())),
                     "PAYMENT_CHANGED", "订单收款信息已变更，请联系商家核实", 409);
-            // App signing is local. Do it before reserving the provider so a rejected launch leaves no new trade.
+            // Finish local signing before reserving the payment provider. Network calls stay outside the transaction.
             var app = "app".equals(product) ? account.app(order, number) : null;
-            return new GatewayTrade(order, trade == null ? newTrade(order, "alipay", number, null) : trade, account, app);
+            var form = "wap".equals(product) || "page".equals(product) ? account.web(order, number, product) : null;
+            return new GatewayTrade(order, trade == null ? newTrade(order, "alipay", number, null) : trade, account, app, form);
         });
         PaymentTrade trade = payment.trade();
         boolean sandbox = payment.account().sandbox();
@@ -140,10 +141,10 @@ public class PaymentService {
                     "付款后请返回应用核对订单状态", sandbox, null, null, null,
                     "app", payment.order().getId(), payment.app().orderInfo(), payment.app().appId());
         }
-        if (!"precreate".equals(product)) {
-            var form = payment.account().web(payment.order(), trade.getOutTradeNo(), product);
+        if (payment.form() != null) {
             return new AlipayTradeVo("alipay", "gateway", trade.getOutTradeNo(), trade.getAmountCents(), null,
-                    "请在支付宝收银台确认收款方和付款金额", sandbox, null, null, form);
+                    "请在支付宝收银台确认收款方和付款金额", sandbox, null, null, payment.form(),
+                    product, payment.order().getId(), null, null);
         }
         String qr = payment.account().precreate(payment.order(), trade.getOutTradeNo());
         return new AlipayTradeVo("alipay", "gateway", trade.getOutTradeNo(), trade.getAmountCents(), null,
@@ -151,7 +152,8 @@ public class PaymentService {
                 sandbox, qr, QrImage.dataUrl(qr), null);
     }
 
-    private record GatewayTrade(Order order, PaymentTrade trade, AlipayGateway account, AlipayGateway.AppOrder app) {}
+    private record GatewayTrade(Order order, PaymentTrade trade, AlipayGateway account,
+                                AlipayGateway.AppOrder app, CashierForm form) {}
 
     private AlipayGateway originalAccount(Order order, PaymentTrade trade) {
         AlipayGateway account = alipay.merchant(order.getMerchantId());
@@ -173,8 +175,22 @@ public class PaymentService {
         PaymentTrade trade = dao.latestAlipay(id, false);
         require(trade != null, "PAYMENT_TRADE", "尚未发起支付宝付款", 404);
         AlipayGateway.Notice notice = originalAccount(order, trade).query(trade.getOutTradeNo());
-        if (!notice.paid()) return orders.paymentView(id, notice.state());
-        return db.transaction(() -> orders.view(acceptAlipay(trade(id, trade.getOutTradeNo(), "alipay", true), notice)));
+        // The callback or reconciler may have settled this order during the network round trip.
+        // Use their lock order and never write an older query over an accepted notification.
+        return db.transaction(() -> {
+            PaymentTrade current = trade(id, trade.getOutTradeNo(), "alipay", true);
+            Order locked = orders.requireOrder(id, true);
+            if (locked.getPaidAt() != null) return orders.view(locked);
+            verifyAlipayOrder(locked, current);
+            if (!notice.paid()) return orders.paymentView(id, notice.state());
+            return orders.view(acceptAlipay(current, notice));
+        });
+    }
+
+    private void verifyAlipayOrder(Order locked, PaymentTrade current) {
+        originalAccount(locked, current);
+        require(current.getAmountCents().equals(locked.getTotalCents()),
+                "PAYMENT_CHANGED", "原订单金额不匹配，请核对交易", 409);
     }
 
     /** The provider call runs outside the transaction. The callback may win while it is in flight. */
@@ -194,10 +210,7 @@ public class PaymentService {
                     boolean applied = db.transaction(() -> {
                         PaymentTrade current = trade(id, item.getOutTradeNo(), "alipay", true);
                         if (!"created".equals(current.getStatus())) return false;
-                        Order locked = orders.requireOrder(id, true);
-                        originalAccount(locked, current);
-                        require(current.getAmountCents().equals(locked.getTotalCents()),
-                                "PAYMENT_CHANGED", "原订单金额不匹配，请核对交易", 409);
+                        verifyAlipayOrder(orders.requireOrder(id, true), current);
                         if (notice.paid()) {
                             acceptAlipay(current, notice);
                             return true;

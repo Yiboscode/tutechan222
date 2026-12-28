@@ -76,7 +76,8 @@ public class PaymentChannels {
         return company().stream().collect(Collectors.toMap(id -> id, id -> ""));
     }
     List<String> wechatProducts() {
-        return products("WECHATPAY_CHANNELS", "jsapi", "h5", "native", "app").stream()
+        // 暂停微信 H5 新支付。既有订单仍可接收通知、查单及退款。
+        return products("WECHATPAY_CHANNELS", "jsapi", /* "h5", */ "native", "app").stream()
                 .filter(s -> !"app".equals(s) || androidWechatReady())
                 .filter(s -> !"jsapi".equals(s) || !value("WECHAT_MINIAPP_SECRET").isBlank()).toList();
     }

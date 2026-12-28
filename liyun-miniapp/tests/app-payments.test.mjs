@@ -83,8 +83,8 @@ beforeEach(() => {
 test('安卓只展示已配置的正式 App 渠道，网页与微信小程序保持各自的支付方式', async () => {
   assert.deepEqual(allowedPayments(caps, 'app').map((m) => m.channel), ['app', 'app']);
   assert.deepEqual(allowedPayments(caps, 'mp-weixin').map((m) => m.channel), ['jsapi']);
-  assert.deepEqual(allowedPayments(caps, 'mobile').map((m) => m.channel), ['h5', 'wap']);
-  assert.deepEqual(allowedPayments(caps, 'desktop').map((m) => m.channel), ['native', 'page']);
+  assert.deepEqual(allowedPayments(caps, 'mobile').map((m) => m.channel), ['wap']);
+  assert.deepEqual(allowedPayments(caps, 'desktop').map((m) => m.channel), ['page']);
   for (const invalid of [
     { ...caps, sandbox: true },
     { ...caps, payment_methods: channels.map((m) => ({ ...m, sandbox: true })) },

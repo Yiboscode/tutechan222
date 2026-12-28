@@ -42,7 +42,8 @@ export default {
         nonceStr: data.nonceStr,
         signature: data.signature,
         jsApiList: [
-          'chooseWXPay',
+          // H5 暂停微信支付，保留分享、定位和扫码。
+          // 'chooseWXPay',
           'openLocation',
           'getLocation',
           'updateAppMessageShareData',
@@ -177,6 +178,7 @@ export default {
     });
   },
 
+  // #ifndef H5
   // 微信支付
   wxpay(data, callback) {
     this.isReady(() => {
@@ -199,6 +201,7 @@ export default {
     });
   },
 
+  // #endif
   // 商家转账，用户确认收款（H5 / 公众号）
   // 可见 https://pay.weixin.qq.com/doc/v3/merchant/4012716430 文档
   requestMerchantTransfer(data, callback) {
